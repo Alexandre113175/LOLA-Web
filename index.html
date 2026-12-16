@@ -1,447 +1,254 @@
 
 <!DOCTYPE html>
 <html lang="fr">
-
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#101d32">
+    <meta name="theme-color" content="#101d30">
 
     <title>LOLA — Immobilier & Patrimoine</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="style.css?v=3.1">
-
-    <style id="lola-v3-layout">
-
-        /* =========================================
-           LOLA — PRIVATE EDITION
-           VERSION 3
-           ========================================= */
-
-        :root {
-            --lola-navy: #101d30;
-            --lola-blue: #203451;
-            --lola-gold: #bba17a;
-            --lola-paper: #f2f3f6;
-            --lola-border: #dce1e9;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: "Inter", -apple-system,
-                BlinkMacSystemFont, sans-serif;
-            font-size: 15px !important;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        [hidden] {
-            display: none !important;
-        }
-
-        /* ESPACE DE TRAVAIL */
-
-        #main-content {
-            min-width: 0 !important;
-            max-width: none !important;
-        }
-
-        .dashboard {
-            width: 100% !important;
-            max-width: 1600px !important;
-            min-width: 0 !important;
-            margin-inline: auto;
-        }
-
-        /* SECTIONS VERTICALES */
-
-        #page-summary .summary-grid,
-        #page-analysis .analysis-grid,
-        #strategy-results {
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: stretch !important;
-            grid-template-columns: minmax(0, 1fr) !important;
-            gap: 18px !important;
-            width: 100% !important;
-            min-width: 0 !important;
-        }
-
-        #page-summary .summary-grid > section,
-        #page-analysis .analysis-grid > section,
-        #strategy-results > section {
-            width: 100% !important;
-            max-width: none !important;
-            min-width: 0 !important;
-            flex: 0 0 auto !important;
-            grid-column: 1 / -1 !important;
-        }
-
-        #page-summary .financial-section,
-        #page-analysis .financial-section,
-        #page-strategy .financial-section {
-            padding: 22px !important;
-            border: 1px solid var(--lola-border);
-            border-radius: 14px;
-            background: #ffffff;
-            box-shadow: 0 3px 12px rgba(16,29,48,.025);
-            min-width: 0 !important;
-        }
-
-        /* TABLEAUX INTERNES */
-
-        #acquisition-statement .two-columns,
-        #personal-statement .two-columns {
-            display: flex !important;
-            flex-direction: column !important;
-            grid-template-columns: minmax(0, 1fr) !important;
-            gap: 14px !important;
-        }
-
-        #main-content .statement {
-            width: 100% !important;
-            min-width: 0 !important;
-            margin-bottom: 12px !important;
-            border: 1px solid var(--lola-border);
-            border-radius: 7px;
-            overflow: hidden;
-        }
-
-        #main-content .statement-row,
-        #main-content .ledger-row {
-            display: flex !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            gap: 18px !important;
-            min-height: 32px !important;
-            padding: 6px 14px !important;
-            font-size: 15px !important;
-            line-height: 1.4 !important;
-        }
-
-        #main-content .statement-label,
-        #main-content .ledger-label {
-            flex: 1 1 auto;
-            min-width: 0;
-            font-size: 15px !important;
-            line-height: 1.4 !important;
-            overflow-wrap: normal;
-        }
-
-        #main-content .statement-value,
-        #main-content .ledger-value {
-            flex: 0 0 auto;
-            font-size: 15px !important;
-            font-variant-numeric: tabular-nums;
-            text-align: right;
-            white-space: nowrap !important;
-        }
-
-        #main-content .statement-title {
-            margin: 0 !important;
-            padding: 10px 14px !important;
-            font-size: 15px !important;
-            font-weight: 600 !important;
-            color: #ffffff !important;
-            background: var(--lola-blue) !important;
-        }
-
-        #main-content .statement-group {
-            padding: 7px 14px !important;
-            font-size: 12px !important;
-            font-weight: 600;
-            letter-spacing: .045em;
-            background: #eef0f4;
-        }
-
-        #main-content .statement-row.subtotal {
-            background: #e7ebf2 !important;
-            font-weight: 600 !important;
-        }
-
-        #main-content .statement-row.total {
-            background: var(--lola-navy) !important;
-            color: #ffffff !important;
-            font-weight: 600 !important;
-            min-height: 38px !important;
-        }
-
-        #main-content .statement-row.total span {
-            color: #ffffff !important;
-        }
-
-        #main-content .financial-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px !important;
-        }
-
-        #main-content .financial-table th,
-        #main-content .financial-table td {
-            padding: 8px 12px !important;
-            font-size: 14px !important;
-            line-height: 1.4;
-        }
-
-        #main-content .table-container {
-            overflow-x: auto;
-            max-width: 100%;
-        }
-
-        /* TITRES ET TYPOGRAPHIE */
-
-        #main-content .section-heading {
-            margin-bottom: 18px !important;
-        }
-
-        #main-content .section-heading h2 {
-            font-size: 22px !important;
-            line-height: 1.3;
-            letter-spacing: -.035em;
-            font-weight: 600;
-        }
-
-        #main-content .section-heading p {
-            font-size: 13px !important;
-            line-height: 1.5;
-        }
-
-        #main-content .section-number {
-            font-size: 13px !important;
-        }
-
-        #main-content .statement-note,
-        #main-content .caption {
-            font-size: 12px !important;
-            line-height: 1.6;
-        }
-
-        #main-content .interpretation {
-            font-size: 14px !important;
-            line-height: 1.6;
-        }
-
-        #main-content .detail-panel {
-            margin-top: 10px !important;
-            margin-bottom: 10px !important;
-        }
-
-        #main-content .detail-panel summary {
-            font-size: 14px !important;
-            padding: 12px 14px !important;
-            cursor: pointer;
-        }
-
-        /* INDICATEURS PRINCIPAUX */
-
-        #main-content .kpi-grid {
-            display: grid !important;
-            grid-template-columns:
-                repeat(4, minmax(0, 1fr)) !important;
-            gap: 12px !important;
-            margin-bottom: 18px !important;
-        }
-
-        #main-content .kpi-card {
-            min-width: 0 !important;
-            padding: 16px !important;
-            border-radius: 12px;
-        }
-
-        #main-content .kpi-card strong {
-            font-size: clamp(20px, 2vw, 30px) !important;
-            line-height: 1.2;
-            letter-spacing: -.045em;
-            font-variant-numeric: tabular-nums;
-            overflow-wrap: normal;
-        }
-
-        #main-content .kpi-card > span {
-            font-size: 12px !important;
-        }
-
-        #main-content .kpi-card small {
-            font-size: 11px !important;
-        }
-
-        /* CONFIGURATION */
-
-        #settings-panel .form-field label {
-            font-size: 13px !important;
-            line-height: 1.4;
-        }
-
-        #settings-panel input,
-        #settings-panel select {
-            font-size: 14px !important;
-        }
-
-        #settings-panel .field-help {
-            font-size: 11px !important;
-            line-height: 1.5;
-        }
-
-        #settings-panel .settings-navigation button {
-            font-size: 13px !important;
-        }
-
-        /* NAVIGATION */
-
-        .main-navigation .nav-item {
-            font-size: 14px !important;
-            font-weight: 500;
-        }
-
-        .sub-navigation .subnav-item {
-            font-size: 14px !important;
-        }
-
-        .main-navigation,
-        .sub-navigation {
-            overflow-x: auto;
-            scrollbar-width: none;
-        }
-
-        .main-navigation button,
-        .sub-navigation button {
-            flex-shrink: 0;
-        }
-
-        /* RESPONSIVE */
-
-        @media (max-width: 1100px) {
-
-            #main-content .kpi-grid {
-                grid-template-columns:
-                    repeat(2, minmax(0, 1fr)) !important;
-            }
-
-        }
-
-        @media (max-width: 760px) {
-
-            #main-content .financial-section {
-                padding: 14px !important;
-            }
-
-            #main-content .section-heading h2 {
-                font-size: 19px !important;
-            }
-
-            #main-content .statement-row,
-            #main-content .ledger-row {
-                padding: 7px 10px !important;
-                gap: 10px !important;
-            }
-
-            #main-content .statement-label,
-            #main-content .statement-value {
-                font-size: 13px !important;
-            }
-
-            #main-content .kpi-card {
-                padding: 13px !important;
-            }
-
-            #main-content .kpi-card strong {
-                font-size: 22px !important;
-            }
-
-            #main-content .kpi-grid {
-                gap: 9px !important;
-            }
-
-        }
-
-    </style>
-
-    <script src="finance.js" defer></script>
-    <script src="storage.js" defer></script>
-    <script src="charts.js" defer></script>
-    <script src="app.js" defer></script>
-    <script src="tests.js" defer></script>
-    <script src="interface.js" defer></script>
-
+    <link rel="stylesheet" href="style.css?v=4.0">
+
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23101d30'/%3E%3Cg transform='translate(32 32) rotate(-32)' fill='none' stroke='%23bba17a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='-12' y='-16' width='24' height='32' rx='10'/%3E%3Cpath d='M-12 -8L-25 -13L-21 0L-25 13L-12 8M12 -8L25 -13L21 0L25 13L12 8M-4 -11Q4 0 -4 11'/%3E%3C/g%3E%3C/svg%3E">
+
+    <script src="finance.js?v=4.0" defer></script>
+    <script src="storage.js?v=4.0" defer></script>
+    <script src="charts.js?v=4.0" defer></script>
+    <script src="app.js?v=4.0" defer></script>
+    <script src="interface.js?v=4.0" defer></script>
+    <script src="tests.js?v=4.0" defer></script>
 </head>
 
-<body data-theme="paris">
+<body data-theme="neutral">
 
-    <!-- =========================================
-         EN-TÊTE
-         ========================================= -->
+    <!-- IDENTITÉ VISUELLE -->
 
     <header class="site-header">
 
-        <a class="brand" href="./" aria-label="LOLA">
+        <a class="brand" href="./" aria-label="LOLA Accueil">
 
-            <svg class="brand-symbol"
-                 viewBox="0 0 80 60"
-                 fill="none"
-                 aria-hidden="true">
+            <svg class="brand-logo"
+                viewBox="0 0 84 70"
+                fill="none"
+                aria-hidden="true">
 
-                <g transform="translate(40 30) rotate(-30)"
-                   stroke="currentColor"
-                   stroke-width="1.6"
-                   stroke-linejoin="round">
+                <g transform="translate(42 35) rotate(-32)"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round">
 
-                    <rect x="-17" y="-19"
-                          width="34" height="38" rx="15"/>
+                    <path d="
+                        M-15 -11
+                        L-31 -17
+                        L-26 0
+                        L-31 17
+                        L-15 11
+                    "/>
 
-                    <path d="M-16 -9 L-32 -16 L-27 0 L-32 16 L-16 9"/>
+                    <path d="
+                        M15 -11
+                        L31 -17
+                        L26 0
+                        L31 17
+                        L15 11
+                    "/>
 
-                    <path d="M16 -9 L32 -16 L27 0 L32 16 L16 9"/>
+                    <rect
+                        x="-16"
+                        y="-21"
+                        width="32"
+                        height="42"
+                        rx="14"
+                    />
 
-                    <path d="M-7 -12 Q-12 0 -7 12"
-                          opacity=".55"/>
-
-                    <path d="M7 -12 Q12 0 7 12"
-                          opacity=".55"/>
+                    <path d="M-6 -15 C8 -7 -8 7 6 15"/>
+                    <path d="M-26 0 L-16 0"/>
+                    <path d="M26 0 L16 0"/>
 
                 </g>
 
             </svg>
 
             <div class="brand-text">
-
                 <span class="brand-name">LOLA</span>
-
                 <span class="brand-subtitle">
                     IMMOBILIER & PATRIMOINE
                 </span>
-
             </div>
 
         </a>
 
-        <div class="header-right">
+        <!-- FILIGRANE ARCHITECTURAL PARISIEN -->
 
-            <span class="header-edition">
+        <svg class="paris-watermark"
+            viewBox="0 0 760 110"
+            fill="none"
+            preserveAspectRatio="xMidYMax meet"
+            aria-hidden="true">
+
+            <g stroke="currentColor"
+                stroke-width="0.9"
+                stroke-linejoin="round">
+
+                <path d="M0 105H760"/>
+
+                <!-- Immeuble haussmannien -->
+
+                <path d="
+                    M15 105V45H145V105
+                    M5 45L30 17H130L155 45
+                    M30 17V8H43V17
+                    M118 17V5H130V17
+                    M15 65H145
+                    M15 85H145
+                    M9 48H151
+                "/>
+
+                <g>
+                    <rect x="30" y="51" width="12" height="11"/>
+                    <rect x="56" y="51" width="12" height="11"/>
+                    <rect x="82" y="51" width="12" height="11"/>
+                    <rect x="108" y="51" width="12" height="11"/>
+                    <rect x="30" y="70" width="12" height="12"/>
+                    <rect x="56" y="70" width="12" height="12"/>
+                    <rect x="82" y="70" width="12" height="12"/>
+                    <rect x="108" y="70" width="12" height="12"/>
+                    <rect x="30" y="90" width="12" height="15"/>
+                    <rect x="56" y="90" width="12" height="15"/>
+                    <rect x="82" y="90" width="12" height="15"/>
+                    <rect x="108" y="90" width="12" height="15"/>
+                </g>
+
+                <!-- Arc de Triomphe -->
+
+                <path d="
+                    M170 105V44H254V105
+                    M165 44H259V34H165Z
+                    M170 28H254V34H170Z
+                    M190 105V73
+                    A22 22 0 0 1 234 73
+                    V105
+                    M177 51H185V96H177Z
+                    M239 51H247V96H239Z
+                "/>
+
+                <!-- Tour Eiffel -->
+
+                <path d="
+                    M337 2V13
+                    M334 13H340
+                    M334 13
+                    C331 42 319 77 298 105
+                    M340 13
+                    C343 42 355 77 376 105
+                    M313 105
+                    Q337 65 361 105
+                    M317 71H357
+                    M310 76H364
+                    M326 43H348
+                    M324 47H350
+                    M330 28H344
+                    M317 71L350 47
+                    M357 71L324 47
+                    M326 43L344 28
+                    M348 43L330 28
+                    M298 105L317 76
+                    M376 105L357 76
+                "/>
+
+                <!-- Toits parisiens -->
+
+                <path d="
+                    M395 105V58H480V105
+                    M388 58L411 33H464L487 58
+                    M416 33V20H426V33
+                    M451 33V24H461V33
+                    M395 80H480
+                    M410 64H423V76H410Z
+                    M438 64H451V76H438Z
+                    M410 86H423V100H410Z
+                    M438 86H451V100H438Z
+                "/>
+
+                <!-- Notre-Dame -->
+
+                <path d="
+                    M500 105V27H533V105
+                    M555 105V27H588V105
+                    M497 27H536
+                    M552 27H591
+                    M533 49H555
+                    M533 105V49
+                    M555 105V49
+                    M500 66H588
+                    M508 36V52
+                    M525 36V52
+                    M563 36V52
+                    M580 36V52
+                    M510 105V88
+                    Q517 74 524 88V105
+                    M537 105V88
+                    Q544 74 551 88V105
+                    M564 105V88
+                    Q571 74 578 88V105
+                "/>
+
+                <circle cx="544" cy="58" r="8"/>
+
+                <!-- Dernier immeuble -->
+
+                <path d="
+                    M610 105V46H745V105
+                    M600 46L630 20H725L755 46
+                    M630 20V8H642V20
+                    M710 20V10H722V20
+                    M610 65H745
+                    M610 85H745
+                "/>
+
+                <g>
+                    <rect x="625" y="51" width="13" height="11"/>
+                    <rect x="653" y="51" width="13" height="11"/>
+                    <rect x="681" y="51" width="13" height="11"/>
+                    <rect x="709" y="51" width="13" height="11"/>
+                    <rect x="625" y="70" width="13" height="12"/>
+                    <rect x="653" y="70" width="13" height="12"/>
+                    <rect x="681" y="70" width="13" height="12"/>
+                    <rect x="709" y="70" width="13" height="12"/>
+                    <rect x="625" y="90" width="13" height="15"/>
+                    <rect x="653" y="90" width="13" height="15"/>
+                    <rect x="681" y="90" width="13" height="15"/>
+                    <rect x="709" y="90" width="13" height="15"/>
+                </g>
+
+            </g>
+
+        </svg>
+
+        <div class="header-actions">
+
+            <span class="private-edition">
                 PARIS · PRIVATE EDITION
             </span>
 
             <button type="button"
-                    class="button-secondary"
-                    id="import-project-button">
+                class="header-button"
+                id="import-project-button">
                 Importer
             </button>
 
             <button type="button"
-                    class="button-secondary"
-                    id="export-project">
+                class="header-button"
+                id="export-project">
                 Exporter
             </button>
 
             <button type="button"
-                    class="button-primary"
-                    id="open-settings">
+                class="header-button mobile-settings-button"
+                id="open-settings">
                 Hypothèses
             </button>
 
@@ -450,162 +257,195 @@
     </header>
 
 
-    <div class="workspace">
+    <!-- ESPACE DE TRAVAIL -->
 
-        <div id="settings-overlay" hidden></div>
+    <div class="workspace" id="workspace">
+
+        <div id="settings-overlay"
+            class="settings-overlay"
+            hidden>
+        </div>
 
 
-        <!-- =====================================
-             PANNEAU DE CONFIGURATION
-             ===================================== -->
+        <!-- PANNEAU GAUCHE -->
 
-        <aside id="settings-panel"
-               class="settings-panel"
-               aria-label="Hypothèses du projet"
-               hidden>
+        <aside class="settings-panel"
+            id="settings-panel"
+            aria-label="Hypothèses du projet">
 
             <div class="settings-header">
 
                 <div>
-
-                    <span class="eyebrow">
-                        CONFIGURATION
-                    </span>
-
+                    <span class="eyebrow">CONFIGURATION</span>
                     <h2>Votre projet</h2>
-
                 </div>
 
-                <button type="button"
+                <div class="settings-header-actions">
+
+                    <button type="button"
                         class="icon-button"
+                        id="expand-settings"
+                        aria-label="Agrandir les hypothèses"
+                        title="Agrandir les hypothèses"
+                        aria-expanded="false">
+
+                        <svg viewBox="0 0 24 24"
+                            width="18" height="18"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6">
+
+                            <path d="M14 4H20V10M20 4L13 11"/>
+                            <path d="M10 20H4V14M4 20L11 13"/>
+
+                        </svg>
+
+                    </button>
+
+                    <button type="button"
+                        class="icon-button mobile-close"
                         id="close-settings"
-                        aria-label="Fermer">
-                    ×
-                </button>
+                        aria-label="Fermer les hypothèses">
+                        ×
+                    </button>
+
+                </div>
 
             </div>
 
-            <div class="settings-body">
+            <div class="settings-layout">
 
-                <div class="settings-layout">
+                <nav class="settings-navigation"
+                    aria-label="Catégories d'hypothèses">
 
-                    <div class="settings-navigation">
+                    <button type="button"
+                        data-settings="acquisition"
+                        class="active">
+                        <span>01</span> Acquisition
+                    </button>
 
-                        <button type="button"
-                                data-settings="acquisition"
-                                class="active">
-                            <span>01</span>
-                            Acquisition
-                        </button>
+                    <button type="button"
+                        data-settings="financing">
+                        <span>02</span> Financement
+                    </button>
 
-                        <button type="button"
-                                data-settings="financing">
-                            <span>02</span>
-                            Financement
-                        </button>
+                    <button type="button"
+                        data-settings="rental">
+                        <span>03</span> Location
+                    </button>
 
-                        <button type="button"
-                                data-settings="rental">
-                            <span>03</span>
-                            Location
-                        </button>
+                    <button type="button"
+                        data-settings="expenses">
+                        <span>04</span> Charges et travaux
+                    </button>
 
-                        <button type="button"
-                                data-settings="expenses">
-                            <span>04</span>
-                            Charges et travaux
-                        </button>
+                    <button type="button"
+                        data-settings="resale">
+                        <span>05</span> Revente
+                    </button>
 
-                        <button type="button"
-                                data-settings="resale">
-                            <span>05</span>
-                            Revente
-                        </button>
+                    <button type="button"
+                        data-settings="personal">
+                        <span>06</span> Situation personnelle
+                    </button>
 
-                        <button type="button"
-                                data-settings="personal">
-                            <span>06</span>
-                            Situation personnelle
-                        </button>
+                    <button type="button"
+                        data-settings="savings">
+                        <span>07</span> Épargne
+                    </button>
 
-                        <button type="button"
-                                data-settings="savings">
-                            <span>07</span>
-                            Épargne
-                        </button>
+                    <button type="button"
+                        data-settings="objectives">
+                        <span>08</span> Objectifs
+                    </button>
 
-                        <button type="button"
-                                data-settings="objectives">
-                            <span>08</span>
-                            Objectifs
-                        </button>
+                </nav>
 
+                <div class="settings-body">
+
+                    <div class="settings-progress">
+                        <span id="settings-step">
+                            Étape 1 sur 8
+                        </span>
+                        <div class="progress-track">
+                            <div id="settings-progress-bar"></div>
+                        </div>
                     </div>
 
+                    <section id="settings-acquisition">
+                        <div id="inputs-acquisition"></div>
+                    </section>
 
-                    <div class="settings-content">
+                    <section id="settings-financing" hidden>
+                        <div id="inputs-financing"></div>
+                    </section>
 
-                        <section id="settings-acquisition">
-                            <div id="inputs-acquisition"></div>
-                        </section>
+                    <section id="settings-rental" hidden>
+                        <div id="inputs-rental"></div>
+                    </section>
 
-                        <section id="settings-financing" hidden>
-                            <div id="inputs-financing"></div>
-                        </section>
+                    <section id="settings-expenses" hidden>
+                        <div id="inputs-expenses"></div>
+                    </section>
 
-                        <section id="settings-rental" hidden>
-                            <div id="inputs-rental"></div>
-                        </section>
+                    <section id="settings-resale" hidden>
+                        <div id="inputs-resale"></div>
+                    </section>
 
-                        <section id="settings-expenses" hidden>
-                            <div id="inputs-expenses"></div>
-                        </section>
+                    <section id="settings-personal" hidden>
+                        <div id="inputs-personal"></div>
+                    </section>
 
-                        <section id="settings-resale" hidden>
-                            <div id="inputs-resale"></div>
-                        </section>
+                    <section id="settings-savings" hidden>
+                        <div id="inputs-savings"></div>
+                    </section>
 
-                        <section id="settings-personal" hidden>
-                            <div id="inputs-personal"></div>
-                        </section>
+                    <section id="settings-objectives" hidden>
+                        <div id="inputs-objectives"></div>
+                    </section>
 
-                        <section id="settings-savings" hidden>
-                            <div id="inputs-savings"></div>
-                        </section>
+                    <div class="settings-pagination">
 
-                        <section id="settings-objectives" hidden>
-                            <div id="inputs-objectives"></div>
-                        </section>
+                        <button type="button"
+                            id="previous-settings"
+                            class="button-secondary">
+                            ← Précédent
+                        </button>
+
+                        <button type="button"
+                            id="next-settings"
+                            class="button-secondary">
+                            Suivant →
+                        </button>
 
                     </div>
 
                 </div>
 
             </div>
-
 
             <div class="settings-footer">
 
-                <span id="settings-save-status">
-                    Sauvegarde locale
-                </span>
+                <div class="save-status">
+                    <span class="status-dot"></span>
+                    <span id="settings-save-status">
+                        Sauvegarde locale
+                    </span>
+                </div>
 
                 <button type="button"
-                        class="button-primary"
-                        id="apply-settings">
+                    class="button-primary"
+                    id="apply-settings">
 
                     Actualiser le projet
-
-                    <span aria-hidden="true">↗</span>
+                    <span>↗</span>
 
                 </button>
 
                 <button type="button"
-                        class="text-button"
-                        id="reset-project">
-
+                    class="text-button"
+                    id="reset-project">
                     Réinitialiser les hypothèses
-
                 </button>
 
             </div>
@@ -613,18 +453,13 @@
         </aside>
 
 
-        <!-- =====================================
-             TABLEAU DE BORD
-             ===================================== -->
+        <!-- ESPACE PRINCIPAL -->
 
-        <main id="main-content">
+        <main class="main-content" id="main-content">
 
             <div class="dashboard">
 
-
-                <!-- BANDEAU PARISIEN -->
-
-                <section class="dashboard-hero">
+                <section class="hero">
 
                     <div class="hero-content">
 
@@ -639,205 +474,206 @@
                             votre patrimoine.
                         </p>
 
-                        <div id="project-identity"></div>
-
                     </div>
 
-
-                    <svg class="paris-watermark"
-                         viewBox="0 0 600 210"
-                         fill="none"
-                         aria-hidden="true">
-
-                        <g stroke="currentColor"
-                           stroke-width="1.2">
-
-                            <path d="M0 190H600"/>
-
-                            <path d="M10 190V105H130V190
-                                     M0 105L70 62L140 105
-                                     M20 94V70H32V86
-                                     M40 105V190
-                                     M95 105V190"/>
-
-                            <path d="M145 190V124H220V190
-                                     M137 124L182 89L228 124"/>
-
-                            <path d="M275 190
-                                     Q310 137 329 25
-                                     Q348 137 383 190
-                                     M329 25V5
-                                     M310 105H348
-                                     M297 145H361
-                                     M281 181H377
-                                     M298 190Q329 143 360 190
-                                     M310 105L344 145
-                                     M348 105L314 145
-                                     M297 145L365 181
-                                     M361 145L293 181"/>
-
-                            <path d="M410 190V95H515V190
-                                     M400 95L462 48L525 95
-                                     M430 72V48H443V62
-                                     M432 95V190
-                                     M490 95V190"/>
-
-                            <path d="M530 190V120H600
-                                     M525 120L565 85L605 120"/>
-
-                            <g opacity=".7">
-
-                                <path d="M20 120H31V140H20Z
-                                         M52 120H67V140H52Z
-                                         M77 120H91V140H77Z
-                                         M106 120H120V140H106Z
-                                         M20 155H31V175H20Z
-                                         M52 155H67V175H52Z
-                                         M77 155H91V175H77Z
-                                         M106 155H120V175H106Z
-                                         M157 140H170V160H157Z
-                                         M190 140H205V160H190Z
-                                         M420 110H430V132H420Z
-                                         M445 110H459V132H445Z
-                                         M468 110H482V132H468Z
-                                         M500 110H510V132H500Z
-                                         M445 150H459V175H445Z
-                                         M468 150H482V175H468Z
-                                         M545 138H559V160H545Z
-                                         M575 138H589V160H575Z"/>
-
-                            </g>
-
-                        </g>
-
-                    </svg>
+                    <div id="project-identity"
+                        class="project-identity">
+                    </div>
 
                 </section>
 
 
                 <!-- NAVIGATION PRINCIPALE -->
 
-                <nav class="main-navigation"
-                     aria-label="Navigation principale">
+                <div class="dashboard-navigation">
 
-                    <button type="button"
+                    <nav class="main-navigation"
+                        aria-label="Navigation principale">
+
+                        <button type="button"
                             class="nav-item active"
-                            data-page="summary"
-                            aria-selected="true">
-                        Synthèse
-                    </button>
+                            data-page="summary">
+                            Synthèse
+                        </button>
 
-                    <button type="button"
+                        <button type="button"
                             class="nav-item"
-                            data-page="analysis"
-                            aria-selected="false">
-                        Analyse financière
-                    </button>
+                            data-page="analysis">
+                            Analyse financière
+                        </button>
 
-                    <button type="button"
+                        <button type="button"
                             class="nav-item"
-                            data-page="strategy"
-                            aria-selected="false">
-                        Stratégie patrimoniale
-                    </button>
+                            data-page="strategy">
+                            Stratégie patrimoniale
+                        </button>
 
-                </nav>
+                    </nav>
 
+                    <nav id="summary-navigation"
+                        class="section-navigation"
+                        aria-label="Sections de la synthèse">
 
-                <!-- =============================
-                     PAGE 1 — SYNTHÈSE
-                     ============================= -->
+                        <button type="button"
+                            class="active"
+                            data-scroll="overview">
+                            Vue d'ensemble
+                        </button>
 
-                <section id="page-summary">
+                        <button type="button"
+                            data-scroll="section-acquisition">
+                            Acquisition
+                        </button>
 
+                        <button type="button"
+                            data-scroll="section-operating">
+                            Trésorerie
+                        </button>
 
-                    <!-- INDICATEURS -->
+                        <button type="button"
+                            data-scroll="section-wealth">
+                            Patrimoine
+                        </button>
 
-                    <div class="kpi-grid">
+                        <button type="button"
+                            data-scroll="section-personal">
+                            Budget personnel
+                        </button>
 
-                        <article class="kpi-card featured"
-                                 id="kpi-net-wealth">
+                    </nav>
 
-                            <span>Enrichissement net</span>
-
-                            <strong>—</strong>
-
-                            <small>
-                                Sur la durée de détention
-                            </small>
-
-                        </article>
-
-
-                        <article class="kpi-card"
-                                 id="kpi-cashflow">
-
-                            <span>Cash-flow mensuel</span>
-
-                            <strong>—</strong>
-
-                            <small>
-                                Moyenne de la première année
-                            </small>
-
-                        </article>
+                </div>
 
 
-                        <article class="kpi-card"
-                                 id="kpi-irr">
+                <!-- PAGE 1 : SYNTHÈSE -->
 
-                            <span>TRI investisseur</span>
+                <section id="page-summary"
+                    class="page-section">
 
-                            <strong>—</strong>
+                    <div id="overview"
+                        class="overview">
 
-                            <small>Rendement annualisé</small>
+                        <div class="overview-heading">
 
-                        </article>
+                            <div>
+                                <span class="eyebrow">
+                                    VUE D'ENSEMBLE
+                                </span>
+                                <h2>Votre investissement</h2>
+                            </div>
 
+                            <span class="caption">
+                                Avant fiscalité immobilière
+                            </span>
 
-                        <article class="kpi-card"
-                                 id="kpi-equity">
+                        </div>
 
-                            <span>Apport personnel</span>
+                        <div id="empty-project"
+                            class="empty-project"
+                            hidden>
 
-                            <strong>—</strong>
+                            <h3>Construisez votre simulation</h3>
 
-                            <small>Capital initial engagé</small>
+                            <p>
+                                Renseignez les hypothèses
+                                de votre projet pour obtenir
+                                une analyse patrimoniale.
+                            </p>
 
-                        </article>
+                            <button type="button"
+                                id="start-project"
+                                class="button-primary">
+                                Configurer mon projet
+                            </button>
+
+                        </div>
+
+                        <div class="kpi-grid">
+
+                            <article class="kpi-card kpi-primary">
+
+                                <span class="kpi-label">
+                                    Enrichissement net
+                                </span>
+
+                                <strong id="kpi-net-wealth">—</strong>
+
+                                <span class="kpi-caption">
+                                    Sur la durée de détention
+                                </span>
+
+                            </article>
+
+                            <article class="kpi-card">
+
+                                <span class="kpi-label">
+                                    Cash-flow mensuel
+                                </span>
+
+                                <strong id="kpi-cashflow">—</strong>
+
+                                <span class="kpi-caption">
+                                    Moyenne de la première année
+                                </span>
+
+                            </article>
+
+                            <article class="kpi-card">
+
+                                <span class="kpi-label">
+                                    TRI investisseur
+                                </span>
+
+                                <strong id="kpi-irr">—</strong>
+
+                                <span class="kpi-caption">
+                                    Rendement annualisé
+                                </span>
+
+                            </article>
+
+                            <article class="kpi-card">
+
+                                <span class="kpi-label">
+                                    Patrimoine immobilier net
+                                </span>
+
+                                <strong id="kpi-property-net">—</strong>
+
+                                <span class="kpi-caption">
+                                    À l'horizon de détention
+                                </span>
+
+                            </article>
+
+                        </div>
+
+                        <span id="kpi-equity" hidden></span>
 
                     </div>
 
 
-                    <!-- SECTIONS VERTICALES -->
+                    <div class="summary-grid summary-stack">
 
-                    <div class="summary-grid"
-                         style="display:flex;flex-direction:column;">
+                        <!-- ACQUISITION -->
 
-
-                        <!-- 01 — STRUCTURE -->
-
-                        <section class="financial-section">
+                        <section class="financial-section"
+                            id="section-acquisition">
 
                             <div class="section-heading">
 
-                                <span class="section-number">
-                                    01
-                                </span>
+                                <span class="section-number">01</span>
 
                                 <div>
-
                                     <h2>Structure du projet</h2>
-
-                                    <p>
-                                        Acquisition et financement
-                                    </p>
-
+                                    <p>Acquisition et financement</p>
                                 </div>
 
                             </div>
 
                             <div id="acquisition-statement"></div>
+
+                            <div id="financing-distribution"></div>
 
                             <details class="detail-panel">
 
@@ -852,56 +688,62 @@
                         </section>
 
 
-                        <!-- 02 — BUDGET -->
+                        <!-- TRÉSORERIE -->
 
-                        <section class="financial-section">
+                        <section class="financial-section"
+                            id="section-operating">
 
                             <div class="section-heading">
 
-                                <span class="section-number">
-                                    02
-                                </span>
+                                <span class="section-number">02</span>
 
                                 <div>
-
                                     <h2>Budget immobilier</h2>
-
-                                    <p>
-                                        Revenus, charges et trésorerie
-                                    </p>
-
+                                    <p>Revenus, charges et trésorerie</p>
                                 </div>
 
                             </div>
 
                             <div id="operating-statement"></div>
 
+                            <div id="self-financing"></div>
+                            <div id="cashflow-reading"></div>
+
+                            <details class="detail-panel">
+
+                                <summary>
+                                    Évolution du cash-flow
+                                </summary>
+
+                                <div id="cashflow-evolution-chart"
+                                    class="chart-container">
+                                </div>
+
+                            </details>
+
                         </section>
 
 
-                        <!-- 03 — PATRIMOINE -->
+                        <!-- PATRIMOINE -->
 
-                        <section class="financial-section">
+                        <section class="financial-section"
+                            id="section-wealth">
 
                             <div class="section-heading">
 
-                                <span class="section-number">
-                                    03
-                                </span>
+                                <span class="section-number">03</span>
 
                                 <div>
-
                                     <h2>Création de patrimoine</h2>
-
-                                    <p>
-                                        Valeur nette et enrichissement
-                                    </p>
-
+                                    <p>Valeur nette et enrichissement</p>
                                 </div>
 
                             </div>
 
                             <div id="wealth-statement"></div>
+
+                            <div id="economic-bridge"></div>
+                            <div id="economic-bridge-total"></div>
 
                             <details class="detail-panel">
 
@@ -909,36 +751,62 @@
                                     Contribution du locataire
                                 </summary>
 
-                                <div id="funding-statement"></div>
+                                <div id="tenant-contribution">
+                                    <div id="funding-statement"></div>
+                                </div>
+
+                            </details>
+
+                            <details class="detail-panel">
+
+                                <summary>
+                                    Évolution du patrimoine immobilier
+                                </summary>
+
+                                <div id="property-wealth-chart"
+                                    class="chart-container">
+                                </div>
+
+                            </details>
+
+                            <details class="detail-panel">
+
+                                <summary>
+                                    Seuil de rentabilité
+                                </summary>
+
+                                <div id="enrichment-chart"
+                                    class="chart-container">
+                                </div>
+
+                                <div id="break-even-reading"></div>
 
                             </details>
 
                         </section>
 
 
-                        <!-- 04 — SITUATION PERSONNELLE -->
+                        <!-- SITUATION PERSONNELLE -->
 
-                        <section class="financial-section">
+                        <section class="financial-section"
+                            id="section-personal">
 
                             <div class="section-heading">
 
-                                <span class="section-number">
-                                    04
-                                </span>
+                                <span class="section-number">04</span>
 
                                 <div>
-
                                     <h2>Situation personnelle</h2>
-
-                                    <p>
-                                        Épargne et capacité financière
-                                    </p>
-
+                                    <p>Épargne et capacité financière</p>
                                 </div>
 
                             </div>
 
                             <div id="personal-statement"></div>
+
+                            <div id="personal-budget"></div>
+                            <div id="personal-liquidity"></div>
+                            <div id="personal-reading"></div>
 
                         </section>
 
@@ -947,59 +815,53 @@
                 </section>
 
 
-                <!-- =============================
-                     PAGE 2 — ANALYSE FINANCIÈRE
-                     ============================= -->
+                <!-- PAGE 2 : ANALYSE FINANCIÈRE -->
 
-                <section id="page-analysis" hidden>
-
-
-                    <!-- DIAGNOSTIC -->
+                <section id="page-analysis"
+                    class="page-section"
+                    hidden>
 
                     <section class="financial-section">
 
                         <div class="section-heading">
 
-                            <span class="section-number">
-                                01
-                            </span>
+                            <span class="section-number">01</span>
 
                             <div>
-
                                 <h2>Diagnostic financier</h2>
-
                                 <p>
                                     Les principaux enseignements
                                     du projet
                                 </p>
-
                             </div>
 
                         </div>
 
-                        <div id="analysis-diagnostic"></div>
+                        <div id="investment-diagnostic">
+                            <div id="analysis-diagnostic"></div>
+                        </div>
+
+                        <div id="diagnostic-reading"></div>
 
                     </section>
 
-
-                    <nav class="sub-navigation"
-                         aria-label="Analyse financière">
+                    <nav class="analysis-navigation">
 
                         <button type="button"
-                                class="subnav-item active"
-                                data-analysis="performance">
+                            class="subnav-item active"
+                            data-analysis="performance">
                             Performance
                         </button>
 
                         <button type="button"
-                                class="subnav-item"
-                                data-analysis="risk">
+                            class="subnav-item"
+                            data-analysis="risk">
                             Risques
                         </button>
 
                         <button type="button"
-                                class="subnav-item"
-                                data-analysis="optimization">
+                            class="subnav-item"
+                            data-analysis="optimization">
                             Optimisation
                         </button>
 
@@ -1008,125 +870,178 @@
 
                     <!-- PERFORMANCE -->
 
-                    <section id="analysis-performance">
+                    <div id="analysis-performance">
 
-                        <div class="analysis-grid"
-                             style="display:flex;flex-direction:column;">
+                        <section class="financial-section">
 
-                            <section class="financial-section">
+                            <div class="section-heading">
 
-                                <div class="section-heading">
+                                <span class="section-number">02</span>
 
-                                    <h2>
-                                        Rendement et effet de levier
-                                    </h2>
-
+                                <div>
+                                    <h2>Rendement et effet de levier</h2>
+                                    <p>
+                                        Performance économique
+                                        et financière
+                                    </p>
                                 </div>
 
-                                <div id="leverage-statement"></div>
+                            </div>
 
-                            </section>
+                            <div id="performance-statement"></div>
+                            <div id="leverage-statement"></div>
+                            <div id="performance-reading"></div>
+                            <div id="leverage-reading"></div>
+                            <div id="technical-indicators"></div>
 
+                            <details class="detail-panel">
 
-                            <section class="financial-section">
+                                <summary>
+                                    Amortissement du crédit
+                                </summary>
 
-                                <div class="section-heading">
+                                <div id="loan-amortization-chart"
+                                    class="chart-container">
+                                </div>
 
+                                <div id="loan-statement"></div>
+
+                            </details>
+
+                        </section>
+
+                        <section class="financial-section">
+
+                            <div class="section-heading">
+
+                                <span class="section-number">03</span>
+
+                                <div>
                                     <h2>Coût d'opportunité</h2>
-
+                                    <p>
+                                        Immobilier et placement financier
+                                    </p>
                                 </div>
 
+                            </div>
+
+                            <div id="alternative-investment">
                                 <div id="alternative-statement"></div>
+                            </div>
 
-                            </section>
+                            <div id="alternative-wealth-chart"
+                                class="chart-container">
+                            </div>
 
-                        </div>
+                            <div id="alternative-reading"></div>
 
-                    </section>
+                        </section>
+
+                    </div>
 
 
                     <!-- RISQUES -->
 
-                    <section id="analysis-risk" hidden>
+                    <div id="analysis-risk" hidden>
 
-                        <div class="financial-section"
-                             id="risk-controls">
-                        </div>
+                        <section class="financial-section">
 
-                        <div class="analysis-grid"
-                             style="display:flex;flex-direction:column;">
+                            <div class="section-heading">
 
-                            <section class="financial-section">
+                                <span class="section-number">02</span>
 
-                                <div id="risk-sensitivity"></div>
+                                <div>
+                                    <h2>Risques et sensibilité</h2>
+                                    <p>
+                                        Résistance aux hypothèses
+                                        défavorables
+                                    </p>
+                                </div>
 
-                            </section>
+                            </div>
 
-                            <section class="financial-section">
+                            <div id="risk-controls"></div>
+                            <div id="risk-sensitivity"></div>
+                            <div id="risk-reading"></div>
 
-                                <div id="risk-reserve"></div>
-
-                            </section>
-
-                        </div>
+                        </section>
 
                         <section class="financial-section">
 
                             <div id="risk-scenarios"></div>
+                            <div id="scenario-reading"></div>
+
+                        </section>
+
+                        <section class="financial-section">
+
+                            <div id="risk-reserve"></div>
+                            <div id="liquidity-reading"></div>
 
                         </section>
 
                         <section class="financial-section">
 
                             <div id="resale-statement"></div>
+                            <div id="resale-risk-chart"></div>
 
                         </section>
 
-                    </section>
+                    </div>
 
 
                     <!-- OPTIMISATION -->
 
-                    <section id="analysis-optimization" hidden>
+                    <div id="analysis-optimization" hidden>
 
-                        <div class="financial-section"
-                             id="optimization-statement">
-                        </div>
+                        <section class="financial-section">
 
-                    </section>
+                            <div class="section-heading">
+
+                                <span class="section-number">02</span>
+
+                                <div>
+                                    <h2>Optimiser votre investissement</h2>
+                                    <p>
+                                        Objectifs et leviers de négociation
+                                    </p>
+                                </div>
+
+                            </div>
+
+                            <div id="optimization-statement"></div>
+                            <div id="optimization-chart"></div>
+
+                        </section>
+
+                    </div>
 
                 </section>
 
 
-                <!-- =============================
-                     PAGE 3 — STRATÉGIE
-                     ============================= -->
+                <!-- PAGE 3 : STRATÉGIE -->
 
-                <section id="page-strategy" hidden>
+                <section id="page-strategy"
+                    class="page-section"
+                    hidden>
 
                     <section class="financial-section">
 
                         <div class="section-heading">
 
-                            <span class="section-number">
-                                01
-                            </span>
+                            <span class="section-number">01</span>
 
                             <div>
-
                                 <h2>Votre résidence principale</h2>
-
                                 <p>
                                     Comparer les stratégies
                                     à ressources identiques
                                 </p>
-
                             </div>
 
                         </div>
 
                         <div id="residence-settings"></div>
-
                         <div id="strategy-options"></div>
 
                     </section>
@@ -1140,11 +1055,15 @@
 
                 <footer class="site-footer">
 
-                    <span>
-                        LOLA — Immobilier & Patrimoine
-                    </span>
+                    <div>
 
-                    <span id="app-version">Web V3.1</span>
+                        <strong>LOLA</strong>
+
+                        <span>Immobilier & Patrimoine</span>
+
+                        <span id="app-version">Web V4.0</span>
+
+                    </div>
 
                     <p>
                         Simulations indicatives avant fiscalité
@@ -1161,19 +1080,12 @@
     </div>
 
 
-    <!-- =========================================
-         IMPORTATION
-         ========================================= -->
+    <!-- COMPOSANTS UTILITAIRES -->
 
     <input type="file"
-           id="import-project"
-           accept=".json,application/json"
-           hidden>
-
-
-    <!-- =========================================
-         DÉFINITION DES INDICATEURS
-         ========================================= -->
+        id="import-project"
+        accept=".json,application/json"
+        hidden>
 
     <dialog id="metric-dialog" class="metric-dialog">
 
@@ -1184,9 +1096,8 @@
             </h2>
 
             <button type="button"
-                    class="icon-button"
-                    id="close-metric-dialog"
-                    aria-label="Fermer">
+                class="icon-button"
+                id="close-metric-dialog">
                 ×
             </button>
 
@@ -1196,62 +1107,11 @@
 
     </dialog>
 
-
     <div id="notification"
-         class="notification"
-         role="status"
-         hidden>
+        class="notification"
+        role="status"
+        hidden>
     </div>
 
-
-    <!-- =========================================
-         PRIORITÉ DE LA MISE EN PAGE V3
-         ========================================= -->
-
-    <script>
-
-        window.addEventListener("load", function () {
-
-            const layout = document.getElementById(
-                "lola-v3-layout"
-            );
-
-            if (layout) {
-                document.head.appendChild(layout);
-            }
-
-            document.querySelectorAll(
-                ".summary-grid, .analysis-grid"
-            ).forEach(function (element) {
-
-                element.style.setProperty(
-                    "display", "flex", "important"
-                );
-
-                element.style.setProperty(
-                    "flex-direction", "column", "important"
-                );
-
-                element.style.setProperty(
-                    "grid-template-columns",
-                    "minmax(0, 1fr)",
-                    "important"
-                );
-
-            });
-
-            const version = document.getElementById(
-                "app-version"
-            );
-
-            if (version) {
-                version.textContent = "LOLA Web V3.1";
-            }
-
-        });
-
-    </script>
-
 </body>
-
 </html>
