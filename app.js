@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V5.0 — Obsidienne
+ Web V5.1 — Architecture
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -127,6 +127,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!element) return;
     const target = element.querySelector("strong")
       || element;
+    if (target.textContent !== String(content)) {
+      target.classList.remove("lola-value-update");
+      void target.offsetWidth;
+      target.classList.add("lola-value-update");
+    }
     target.textContent = content;
     target.classList.toggle("kpi-loss", /^\s*[-−]/.test(String(content)));
     target.classList.toggle("kpi-gain", /^\s*\+/.test(String(content)));
@@ -780,6 +785,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     renderCurrentPage();
+    const activePage = $(`page-${page}`);
+    if (activePage && scroll) {
+      activePage.classList.remove("lola-enter");
+      void activePage.offsetWidth;
+      activePage.classList.add("lola-enter");
+    }
     if (scroll) {
       window.scrollTo({
         top: 0,
@@ -2563,7 +2574,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V5.0 — Obsidienne");
+  text("app-version", "LOLA Web V5.1 — Architecture");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
