@@ -1,8 +1,7 @@
-
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Interface et interactions
-   Web V1.0
+   Web V4.0
    ========================================================= */
 
 "use strict";
@@ -281,17 +280,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 type: "text"
             }),
 
-            field("theme", "Thème visuel", "", "", {
-                type: "select",
-                choices: [
-                    ["neutral", "Neutre"],
-                    ["paris", "Paris"],
-                    ["toulouse", "Toulouse"],
-                    ["montpellier", "Montpellier"],
-                    ["london", "Londres"],
-                    ["geneva", "Genève"]
-                ]
-            }),
 
             group("Acquisition"),
 
@@ -940,58 +928,47 @@ document.addEventListener("DOMContentLoaded", () => {
         const body = document.querySelector(".settings-body");
 
         if (body) body.scrollTop = 0;
+        const keys = Object.keys(FIELDS);
+        const index = keys.indexOf(section);
+        text("settings-step", `${index + 1} / ${keys.length}`);
+        if ($("settings-progress-bar")) $("settings-progress-bar").style.width = `${(index + 1) / keys.length * 100}%`;
+        if ($("previous-settings")) $("previous-settings").disabled = index <= 0;
+        if ($("next-settings")) $("next-settings").disabled = index >= keys.length - 1;
     }
 
+    const mobileSettings = window.matchMedia("(max-width: 1000px)");
+
     function openSettings() {
-
         lastFocus = document.activeElement;
-
-        draft = JSON.parse(
-            JSON.stringify(state.inputs)
-        );
-
-        renderSettings();
-
-        if ($("settings-panel")) {
-            $("settings-panel").hidden = false;
-            $("settings-panel").setAttribute(
-                "aria-modal", "true"
-            );
+        if (!draft) {
+            draft = JSON.parse(JSON.stringify(state.inputs));
+            renderSettings();
         }
-
-        if ($("settings-overlay")) {
+        $("settings-panel").hidden = false;
+        if (mobileSettings.matches) {
             $("settings-overlay").hidden = false;
-        }
-
-        document.body.classList.add("settings-open");
-
-        if ($("main-content")) {
+            document.body.classList.add("settings-open");
             $("main-content").inert = true;
+            $("settings-panel").setAttribute("aria-modal", "true");
+            $("close-settings")?.focus();
         }
-
-        $("close-settings")?.focus();
     }
 
     function closeSettings() {
-
-        if ($("settings-panel")) {
-            $("settings-panel").hidden = true;
-        }
-
-        if ($("settings-overlay")) {
-            $("settings-overlay").hidden = true;
-        }
-
+        $("settings-panel").hidden = mobileSettings.matches;
+        $("settings-overlay").hidden = true;
         document.body.classList.remove("settings-open");
-
-        if ($("main-content")) {
-            $("main-content").inert = false;
-        }
-
-        draft = null;
-
-        lastFocus?.focus();
+        $("main-content").inert = false;
+        $("settings-panel").removeAttribute("aria-modal");
+        if (mobileSettings.matches) lastFocus?.focus();
     }
+
+    function refreshDraft() {
+        draft = JSON.parse(JSON.stringify(state.inputs));
+        renderSettings();
+    }
+
+    mobileSettings.addEventListener("change", closeSettings);
 
     function applySettings() {
 
@@ -1007,7 +984,7 @@ document.addEventListener("DOMContentLoaded", () => {
             Finance.projection(next);
 
             state.inputs = next;
-
+            refreshDraft();
             closeSettings();
 
             recalculate();
@@ -1040,7 +1017,7 @@ document.addEventListener("DOMContentLoaded", () => {
         state.futureRate = null;
         state.futureEquity = null;
         state.futureYears = null;
-
+        refreshDraft();
         closeSettings();
 
         recalculate();
@@ -1530,6 +1507,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setKpi("kpi-irr", percent(a.irr));
 
         setKpi("kpi-equity", money(a.equity));
+        setKpi("kpi-property-net", money(a.exit));
 
         html("project-identity", p.city || p.surface ? `
             <p class="caption">
@@ -2308,7 +2286,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     Finance.riskAnalysis(p, next);
 
                     state.risk = next;
-
+                    persist();
                     renderRisk();
 
                     requestCharts();
@@ -2733,8 +2711,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 Finance.optimization(p, next);
 
                 state.optimization = next;
-
+                persist();
                 renderOptimization();
+                requestCharts();
 
             } catch (error) {
                 notify(error.message);
@@ -3711,8 +3690,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             state.result = Finance.analyze(state.inputs);
 
-            document.body.dataset.theme =
-                state.inputs.theme || "neutral";
+            document.body.dataset.theme = "paris";
 
             renderCurrentPage();
 
@@ -3734,6 +3712,15 @@ document.addEventListener("DOMContentLoaded", () => {
        ===================================================== */
 
     bind("open-settings", "click", openSettings);
+    bind("start-project", "click", openSettings);
+    bind("previous-settings", "click", () => {
+        const keys = Object.keys(FIELDS);
+        showSettingsSection(keys[Math.max(0, keys.indexOf(state.settings) - 1)]);
+    });
+    bind("next-settings", "click", () => {
+        const keys = Object.keys(FIELDS);
+        showSettingsSection(keys[Math.min(keys.length - 1, keys.indexOf(state.settings) + 1)]);
+    });
 
     bind("close-settings", "click", closeSettings);
 
@@ -3798,7 +3785,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const panel = $("settings-panel");
 
-        if (!panel || panel.hidden) return;
+        if (!panel || panel.hidden || !document.body.classList.contains("settings-open")) return;
 
         if (event.key === "Escape") {
 
@@ -3870,6 +3857,9 @@ document.addEventListener("DOMContentLoaded", () => {
         openSettings,
 
         closeSettings,
+        showSettingsSection,
+        refreshDraft,
+        persist,
 
         format: {
 
@@ -3888,16 +3878,17 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     restore();
+    refreshDraft();
 
     if ($("settings-panel")) {
-        $("settings-panel").hidden = true;
+        $("settings-panel").hidden = mobileSettings.matches;
     }
 
     if ($("settings-overlay")) {
         $("settings-overlay").hidden = true;
     }
 
-    text("app-version", "LOLA Web V1.0");
+    text("app-version", "LOLA Web V4.0");
 
     recalculate();
 
