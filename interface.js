@@ -2,6 +2,7 @@
     'use strict';
     document.addEventListener('DOMContentLoaded', () => {
         const $ = id => document.getElementById(id), app = window.LolaApp, panel = $('settings-panel'), workspace = $('workspace'), overlay = $('settings-overlay'), main = $('main-content'), mobile = matchMedia('(max-width:950px)');
+        if (!app?.ready || !panel || !workspace || !overlay || !main) return;
         let mode = 'standard', previousFocus = null;
         function setMode(next) {
             if (mobile.matches && next === 'reduced')
@@ -43,7 +44,7 @@
                 e.preventDefault();
                 const target = $(b.dataset.scroll);
                 if (target) {
-                    target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+                    target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                 }
             }
         }, true);
@@ -57,7 +58,8 @@
             if (mode === 'expanded' && overlay.hidden)
                 setMode('standard');
         }).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
-        mobile.addEventListener('change', () => setMode('standard'));
+        if (mobile.addEventListener) mobile.addEventListener('change', () => setMode('standard'));
+        else mobile.addListener(() => setMode('standard'));
         function nav() {
             const summary = app.state.page === 'summary';
             $('summary-navigation').hidden = !summary;
@@ -124,21 +126,18 @@
                 }
             }
             if (panel.contains(el)) {
-                $('settings-save-status').textContent = 'Modifications non appliquÃ©es';
+                $('settings-save-status').textContent = 'Modifications non appliquées';
                 panel.classList.add('dirty');
             }
         });
-        for (const id of ['apply-settings', 'reset-project'])
-            $(id).addEventListener('click', () => {
-                if (!panel.querySelector('[aria-invalid=true]'))
-                    panel.classList.remove('dirty');
-            });
+        
         $('export-project').addEventListener('click', () => {
-            app.persist();
-            if (window.LolaStorage?.exportProject)
-                window.LolaStorage.exportProject(window.LolaStorage.load());
-            else
-                alert('Export indisponible.');
+            try {
+                app.persist();
+                const data = window.LolaStorage?.load();
+                if (!data) throw Error('Projet indisponible pour le moment.');
+                window.LolaStorage.exportProject(data);
+            } catch (error) { alert(error.message); }
         });
         $('import-project-button').addEventListener('click', () => $('import-project').click());
         $('import-project').addEventListener('change', async (e) => {
@@ -175,6 +174,6 @@
         }, true);
         setMode('standard');
         nav();
-        window.LolaInterface = { version: '4.1', expandSettings: () => setMode('expanded'), collapseSettings: () => setMode('standard'), isExpanded: () => mode === 'expanded' };
+        window.LolaInterface = { version: '4.3', expandSettings: () => setMode('expanded'), collapseSettings: () => setMode('standard'), isExpanded: () => mode === 'expanded' };
     });
 })();
