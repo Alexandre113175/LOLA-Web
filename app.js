@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V4.3
+ Web V5.0 — Obsidienne
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -1074,7 +1074,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderAcquisition() {
     const a = state.result.result;
     const content = `
-      <div class="two-columns">
+      <div class="two-columns acquisition-ledgers">
         ${statement("Emplois", [
           ["Prix d'acquisition", money(a.price)],
           ["Frais d'acquisition", money(a.notary)],
@@ -1106,6 +1106,8 @@ document.addEventListener("DOMContentLoaded", () => {
       "Conditions du financement",
       [
         ["Capital emprunté", money(a.debt)],
+        ["Durée du crédit", number(state.inputs.years) + " ans"],
+        ["Taux nominal annuel", percent(state.inputs.rate)],
         [
           "Mensualité hors assurance",
           money(a.payment)
@@ -1377,10 +1379,12 @@ document.addEventListener("DOMContentLoaded", () => {
         : `Le placement alternatif devance l'immobilier de ${money(-d.alternative.difference)} à l'horizon choisi.`
     ];
     html("analysis-diagnostic", `
+      <div class="analysis-lead">
+        <div class="analysis-lead-main"><span class="caption">Rendement annualisé des capitaux personnels</span><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr-p.required_return)} pts` : ""}</span></div>
+        <div class="analysis-lead-secondary"><span class="caption">Valeur actuelle nette</span><strong>${signed(a.van)}</strong><span class="caption">Au taux d’actualisation choisi</span></div>
+      </div>
       <div class="diagnostic-grid">
         ${[
-          ["VAN au rendement exigé", signed(a.van)],
-          ["TRI investisseur", percent(a.irr)],
           ["Cash-flow mensuel", signed(a.cf_month)],
           ["VAN sans appréciation", signed(d.flat.van)]
         ].map(([label, value]) => `
@@ -1397,6 +1401,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const p = state.inputs;
     const a = state.result.result;
     const alt = state.result.alternative;
+    const metrics = [["Rendement brut", a.gross_yield], ["Rendement net", a.net_yield], ["TRI immobilier hors dette", a.asset_irr], ["TRI investisseur", a.irr]];
+    const values = metrics.map(x => x[1]).filter(valid);
+    const lo = Math.min(0, ...values), hi = Math.max(0, ...values), span = hi-lo || 1;
+    html("performance-visual", `<section class="performance-visual"><h3>Lecture des rendements</h3><p class="caption">Rendements locatifs annuels et TRI sur la durée de détention : mesures distinctes, même échelle en %.</p>${metrics.map(([label,v]) => `<div class="return-row"><div><span>${label}</span><strong>${percent(v)}</strong></div><div class="return-track"><i style="left:${-lo/span*100}%"></i>${valid(v) ? `<b class="${v<0?'loss':''}" style="left:${(Math.min(v,0)-lo)/span*100}%;width:${Math.abs(v)/span*100}%"></b>` : ''}</div></div>`).join('')}<div class="return-conclusion"><span>Écart de TRI avec / sans dette</span><strong>${valid(a.leverage_spread)?number(a.leverage_spread)+' pts':'—'}</strong></div></section>`);
     html("leverage-statement", `
       ${statement("Performance économique du bien", [
         ["Rendement brut sur coût total", percent(a.gross_yield)],
@@ -2555,7 +2563,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V4.3");
+  text("app-version", "LOLA Web V5.0 — Obsidienne");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
