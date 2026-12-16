@@ -1,0 +1,924 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f7f8f5">
+    <meta name="description" content="LOLA — Analyse immobilière et stratégie patrimoniale.">
+
+    <title>LOLA | Analyse patrimoniale</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- EN-TÊTE -->
+
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-name">LOLA</span>
+            <span class="brand-description">
+                Immobilier & Patrimoine
+            </span>
+        </div>
+
+        <div class="header-actions">
+            <button id="export-project" class="button-secondary">
+                Exporter
+            </button>
+
+            <button id="open-settings" class="button-primary"
+                    aria-controls="settings-panel"
+                    aria-expanded="false">
+                Hypothèses
+            </button>
+        </div>
+    </header>
+
+    <!-- NAVIGATION -->
+
+    <nav class="main-navigation" aria-label="Navigation principale">
+
+        <button class="nav-item active"
+                data-page="summary"
+                aria-current="page">
+            Synthèse du projet
+        </button>
+
+        <button class="nav-item"
+                data-page="analysis">
+            Analyse financière
+        </button>
+
+        <button class="nav-item"
+                data-page="strategy">
+            Stratégie patrimoniale
+        </button>
+
+    </nav>
+
+    <!-- CONTENU PRINCIPAL -->
+
+    <main id="main-content" class="main-content">
+
+        <!-- PAGE 1 : SYNTHÈSE -->
+
+        <section id="page-summary" class="page active">
+
+            <div class="page-introduction">
+                <span class="eyebrow">Investment overview</span>
+                <h1>Synthèse du projet</h1>
+                <p>
+                    Comprendre la structure de votre investissement,
+                    sa rentabilité et son impact sur votre patrimoine.
+                </p>
+            </div>
+
+            <div id="project-identity"></div>
+
+            <!-- INDICATEURS PRINCIPAUX -->
+
+            <div class="kpi-grid">
+
+                <article class="kpi kpi-primary">
+                    <span class="kpi-label">
+                        Enrichissement net
+                    </span>
+                    <strong id="kpi-net-wealth">—</strong>
+                    <span class="kpi-description">
+                        Sur la durée de détention
+                    </span>
+                </article>
+
+                <article class="kpi">
+                    <span class="kpi-label">
+                        Cash-flow mensuel
+                    </span>
+                    <strong id="kpi-cashflow">—</strong>
+                    <span class="kpi-description">
+                        Moyenne de la première année
+                    </span>
+                </article>
+
+                <article class="kpi">
+                    <span class="kpi-label">
+                        Rendement annualisé
+                    </span>
+                    <strong id="kpi-irr">—</strong>
+                    <span class="kpi-description">
+                        TRI des capitaux personnels
+                    </span>
+                </article>
+
+                <article class="kpi">
+                    <span class="kpi-label">
+                        Patrimoine immobilier net
+                    </span>
+                    <strong id="kpi-equity">—</strong>
+                    <span class="kpi-description">
+                        À la fin de la détention
+                    </span>
+                </article>
+
+            </div>
+
+            <!-- STRUCTURE DU PROJET -->
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">01</span>
+                    <div>
+                        <h2>Structure du projet</h2>
+                        <p>
+                            Coût global de l'acquisition et
+                            répartition du financement.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="two-columns">
+                    <div id="acquisition-statement"
+                         class="financial-statement"></div>
+
+                    <div id="financing-statement"
+                         class="financial-statement"></div>
+                </div>
+
+                <div id="financing-distribution"
+                     class="chart-container"></div>
+
+            </section>
+
+            <!-- COMPTE D'EXPLOITATION -->
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">02</span>
+                    <div>
+                        <h2>Équilibre financier</h2>
+                        <p>
+                            Des revenus locatifs jusqu'au
+                            cash-flow réellement disponible.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="section-toolbar">
+
+                    <div class="segmented-control"
+                         id="period-selector">
+
+                        <button data-period="monthly"
+                                class="active">
+                            Mensuel
+                        </button>
+
+                        <button data-period="annual">
+                            Annuel
+                        </button>
+
+                        <button data-period="cumulative">
+                            Cumulé
+                        </button>
+
+                    </div>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox"
+                               id="show-expense-details">
+                        Détail des charges
+                    </label>
+
+                </div>
+
+                <div id="operating-statement"
+                     class="financial-statement"></div>
+
+                <div id="self-financing"
+                     class="chart-container"></div>
+
+                <div id="cashflow-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+            <!-- CRÉATION DE PATRIMOINE -->
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">03</span>
+                    <div>
+                        <h2>Création de patrimoine</h2>
+                        <p>
+                            Comprendre l'origine de
+                            l'enrichissement et son évolution.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="wealth-statement"
+                     class="financial-statement"></div>
+
+                <div class="chart-container">
+                    <h3>Origine économique du gain</h3>
+                    <div id="economic-bridge"></div>
+                    <div id="economic-bridge-total"></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>Qui finance votre patrimoine ?</h3>
+                    <div id="tenant-contribution"></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>Évolution de l'enrichissement net</h3>
+                    <div id="wealth-chart"></div>
+                </div>
+
+                <div id="break-even-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+            <!-- SITUATION PERSONNELLE -->
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">04</span>
+                    <div>
+                        <h2>Impact sur votre situation personnelle</h2>
+                        <p>
+                            Épargne, liquidités et capacité
+                            financière après investissement.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="personal-budget"
+                     class="financial-statement"></div>
+
+                <div id="personal-liquidity"
+                     class="financial-statement"></div>
+
+                <div id="personal-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+        </section>
+
+        <!-- PAGE 2 : ANALYSE FINANCIÈRE -->
+
+        <section id="page-analysis" class="page" hidden>
+
+            <div class="page-introduction">
+                <span class="eyebrow">Investment analysis</span>
+                <h1>Analyse financière</h1>
+                <p>
+                    Évaluer la qualité économique du projet,
+                    identifier ses fragilités et ses leviers
+                    d'amélioration.
+                </p>
+            </div>
+
+            <div id="investment-diagnostic"
+                 class="diagnostic-container"></div>
+
+            <div id="diagnostic-reading"
+                 class="interpretation"></div>
+
+            <nav class="secondary-navigation"
+                 aria-label="Sections de l'analyse">
+
+                <button class="subnav-item active"
+                        data-analysis="performance">
+                    Performance et levier
+                </button>
+
+                <button class="subnav-item"
+                        data-analysis="risk">
+                    Risques et robustesse
+                </button>
+
+                <button class="subnav-item"
+                        data-analysis="optimization">
+                    Optimisation
+                </button>
+
+            </nav>
+
+            <!-- PERFORMANCE -->
+
+            <section id="analysis-performance"
+                     class="analysis-section">
+
+                <section class="financial-section">
+
+                    <h2>Qualité économique de l'investissement</h2>
+
+                    <div id="performance-statement"
+                         class="financial-statement"></div>
+
+                    <div id="performance-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Effet de levier bancaire</h2>
+
+                    <div id="leverage-statement"
+                         class="financial-statement"></div>
+
+                    <div id="leverage-chart"
+                         class="chart-container"></div>
+
+                    <div id="leverage-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Immobilier ou placement financier ?</h2>
+
+                    <div id="alternative-investment"
+                         class="financial-statement"></div>
+
+                    <div id="alternative-chart"
+                         class="chart-container"></div>
+
+                    <div id="alternative-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <details class="detail-panel">
+
+                    <summary>
+                        Indicateurs financiers complémentaires
+                    </summary>
+
+                    <div id="technical-indicators"></div>
+
+                </details>
+
+                <details class="detail-panel">
+
+                    <summary>
+                        Évolution du crédit et des annuités
+                    </summary>
+
+                    <div id="loan-chart"></div>
+                    <div id="loan-statement"></div>
+
+                </details>
+
+            </section>
+
+            <!-- RISQUES -->
+
+            <section id="analysis-risk"
+                     class="analysis-section" hidden>
+
+                <section class="financial-section">
+
+                    <h2>Sensibilité aux risques</h2>
+
+                    <p class="section-description">
+                        Mesurer les conséquences financières
+                        d'une dégradation des hypothèses.
+                    </p>
+
+                    <details class="detail-panel">
+
+                        <summary>
+                            Hypothèses des stress tests
+                        </summary>
+
+                        <div id="stress-inputs"
+                             class="form-grid"></div>
+
+                    </details>
+
+                    <div id="risk-sensitivity-chart"
+                         class="chart-container"></div>
+
+                    <div id="risk-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Comparaison des scénarios</h2>
+
+                    <div id="scenario-comparison"
+                         class="table-container"></div>
+
+                    <div id="scenario-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Résistance financière personnelle</h2>
+
+                    <div id="liquidity-risk"
+                         class="financial-statement"></div>
+
+                    <div id="liquidity-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Marges de sécurité à la revente</h2>
+
+                    <div id="resale-risk"
+                         class="financial-statement"></div>
+
+                    <div id="resale-risk-chart"
+                         class="chart-container"></div>
+
+                </section>
+
+            </section>
+
+            <!-- OPTIMISATION -->
+
+            <section id="analysis-optimization"
+                     class="analysis-section" hidden>
+
+                <section class="financial-section">
+
+                    <h2>Objectifs et seuils de négociation</h2>
+
+                    <div id="investment-objectives"
+                         class="financial-statement"></div>
+
+                    <div id="optimization-reading"
+                         class="interpretation"></div>
+
+                </section>
+
+                <section class="financial-section">
+
+                    <h2>Quels leviers privilégier ?</h2>
+
+                    <div id="optimization-inputs"
+                         class="form-grid"></div>
+
+                    <div id="optimization-comparison"
+                         class="table-container"></div>
+
+                    <div id="optimization-chart"
+                         class="chart-container"></div>
+
+                </section>
+
+            </section>
+
+        </section>
+
+        <!-- PAGE 3 : STRATÉGIE PATRIMONIALE -->
+
+        <section id="page-strategy" class="page" hidden>
+
+            <div class="page-introduction">
+                <span class="eyebrow">Wealth strategy</span>
+                <h1>Stratégie patrimoniale</h1>
+                <p>
+                    Comparer l'acquisition d'une résidence
+                    principale et l'investissement locatif
+                    à ressources personnelles identiques.
+                </p>
+            </div>
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">01</span>
+                    <div>
+                        <h2>Construction des stratégies</h2>
+                        <p>
+                            Définir les caractéristiques de
+                            votre résidence principale.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="residence-settings"></div>
+
+                <div id="strategy-options"></div>
+
+            </section>
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">02</span>
+                    <div>
+                        <h2>Comparaison patrimoniale</h2>
+                        <p>
+                            Patrimoine immobilier et financier
+                            à horizon identique.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="strategy-winner"
+                     class="diagnostic-container"></div>
+
+                <div id="strategy-wealth-table"
+                     class="table-container"></div>
+
+                <div id="strategy-wealth-chart"
+                     class="chart-container"></div>
+
+                <div id="strategy-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">03</span>
+                    <div>
+                        <h2>Effort financier personnel</h2>
+                        <p>
+                            Comparer les dépenses, les revenus
+                            et l'épargne disponible.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="strategy-monthly-budget"
+                     class="table-container"></div>
+
+                <div id="strategy-cumulative-budget"
+                     class="table-container"></div>
+
+                <div id="strategy-budget-chart"
+                     class="chart-container"></div>
+
+            </section>
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">04</span>
+                    <div>
+                        <h2>Financement du patrimoine</h2>
+                        <p>
+                            Distinguer les capitaux financés
+                            personnellement et par les locataires.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="strategy-funding-chart"
+                     class="chart-container"></div>
+
+                <div id="strategy-funding-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+            <section class="financial-section">
+
+                <div class="section-heading">
+                    <span class="section-number">05</span>
+                    <div>
+                        <h2>Capacité d'emprunt restante</h2>
+                        <p>
+                            Évaluer les possibilités de
+                            financement des projets futurs.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="borrowing-capacity"
+                     class="table-container"></div>
+
+                <div id="borrowing-reading"
+                     class="interpretation"></div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+    <!-- PANNEAU DES HYPOTHÈSES -->
+
+    <div id="settings-overlay"
+         class="settings-overlay" hidden></div>
+
+    <aside id="settings-panel"
+           class="settings-panel"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="settings-title"
+           hidden>
+
+        <header class="settings-header">
+
+            <div>
+                <span class="eyebrow">Project configuration</span>
+                <h2 id="settings-title">
+                    Hypothèses du projet
+                </h2>
+                <p>
+                    Configurez votre investissement.
+                </p>
+            </div>
+
+            <button id="close-settings"
+                    class="icon-button"
+                    aria-label="Fermer les hypothèses">
+                &times;
+            </button>
+
+        </header>
+
+        <div class="settings-body">
+
+            <div class="settings-layout">
+
+                <nav class="settings-navigation"
+                     aria-label="Catégories des hypothèses">
+
+                    <button data-settings="acquisition"
+                            class="active">
+                        <span>01</span> Acquisition
+                    </button>
+
+                    <button data-settings="financing">
+                        <span>02</span> Financement
+                    </button>
+
+                    <button data-settings="rental">
+                        <span>03</span> Revenus locatifs
+                    </button>
+
+                    <button data-settings="expenses">
+                        <span>04</span> Détention et charges
+                    </button>
+
+                    <button data-settings="resale">
+                        <span>05</span> Patrimoine et revente
+                    </button>
+
+                    <button data-settings="personal">
+                        <span>06</span> Situation personnelle
+                    </button>
+
+                    <button data-settings="savings">
+                        <span>07</span> Liquidités et épargne
+                    </button>
+
+                    <button data-settings="objectives">
+                        <span>08</span> Objectifs
+                    </button>
+
+                </nav>
+
+                <div class="settings-content">
+
+                    <section id="settings-acquisition"
+                             class="settings-section">
+
+                        <h3>Acquisition</h3>
+
+                        <p>
+                            Caractéristiques du bien et
+                            coût total de l'investissement.
+                        </p>
+
+                        <div id="inputs-acquisition"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-financing"
+                             class="settings-section" hidden>
+
+                        <h3>Financement</h3>
+
+                        <p>
+                            Structure du crédit et
+                            capitaux personnels mobilisés.
+                        </p>
+
+                        <div id="inputs-financing"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-rental"
+                             class="settings-section" hidden>
+
+                        <h3>Revenus locatifs</h3>
+
+                        <p>
+                            Loyers, occupation et évolution
+                            des revenus.
+                        </p>
+
+                        <div id="inputs-rental"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-expenses"
+                             class="settings-section" hidden>
+
+                        <h3>Détention et charges</h3>
+
+                        <p>
+                            Charges récurrentes et dépenses
+                            exceptionnelles.
+                        </p>
+
+                        <div id="inputs-expenses"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-resale"
+                             class="settings-section" hidden>
+
+                        <h3>Patrimoine et revente</h3>
+
+                        <p>
+                            Horizon d'investissement,
+                            valorisation et conditions de sortie.
+                        </p>
+
+                        <div id="inputs-resale"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-personal"
+                             class="settings-section" hidden>
+
+                        <h3>Situation personnelle</h3>
+
+                        <p>
+                            Revenus, dépenses et engagements
+                            financiers existants.
+                        </p>
+
+                        <div id="inputs-personal"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-savings"
+                             class="settings-section" hidden>
+
+                        <h3>Liquidités et épargne</h3>
+
+                        <p>
+                            Capital disponible, logement
+                            et rendement financier alternatif.
+                        </p>
+
+                        <div id="inputs-savings"
+                             class="form-grid"></div>
+
+                    </section>
+
+                    <section id="settings-objectives"
+                             class="settings-section" hidden>
+
+                        <h3>Objectifs d'investissement</h3>
+
+                        <p>
+                            Rendement cible et contraintes
+                            financières personnelles.
+                        </p>
+
+                        <div id="inputs-objectives"
+                             class="form-grid"></div>
+
+                    </section>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <footer class="settings-footer">
+
+            <span id="settings-save-status"
+                  class="save-status"
+                  role="status">
+                Configuration du projet
+            </span>
+
+            <button id="reset-project"
+                    class="button-secondary">
+                Réinitialiser
+            </button>
+
+            <button id="apply-settings"
+                    class="button-primary">
+                Voir les résultats
+            </button>
+
+        </footer>
+
+    </aside>
+
+    <!-- IMPORTATION DES SIMULATIONS -->
+
+    <input type="file"
+           id="import-project"
+           accept=".json,application/json"
+           hidden>
+
+    <!-- FENÊTRE D'EXPLICATION DES INDICATEURS -->
+
+    <dialog id="metric-dialog"
+            class="metric-dialog">
+
+        <div class="dialog-header">
+
+            <h2 id="metric-dialog-title">
+                Comprendre cet indicateur
+            </h2>
+
+            <button id="close-metric-dialog"
+                    class="icon-button"
+                    aria-label="Fermer">
+                &times;
+            </button>
+
+        </div>
+
+        <div id="metric-dialog-content"></div>
+
+    </dialog>
+
+    <!-- NOTIFICATIONS -->
+
+    <div id="notification"
+         class="notification"
+         role="status"
+         aria-live="polite"
+         hidden></div>
+
+    <!-- PIED DE PAGE -->
+
+    <footer class="site-footer">
+
+        <div class="footer-brand">
+            <strong>LOLA</strong>
+            <span>Analyse immobilière et patrimoniale</span>
+        </div>
+
+        <div class="footer-actions">
+
+            <button id="import-project-button"
+                    class="text-button">
+                Importer une simulation
+            </button>
+
+            <span id="app-version">
+                Web · V1.0
+            </span>
+
+        </div>
+
+        <p class="legal-note">
+            Simulations indicatives réalisées avant fiscalité
+            immobilière, sur la base des hypothèses renseignées.
+            Les résultats ne constituent pas une garantie
+            de performance future.
+        </p>
+
+    </footer>
+
+    <!-- BIBLIOTHÈQUES INTERNES -->
+
+    <script src="finance.js" defer></script>
+    <script src="storage.js" defer></script>
+    <script src="charts.js" defer></script>
+    <script src="app.js" defer></script>
+
+</body>
+</html>
