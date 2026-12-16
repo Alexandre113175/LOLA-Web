@@ -6,18 +6,18 @@
         <title>
             LOLA — Immobilier & Patrimoine
         </title>
-        <link rel="stylesheet" href="style.css?v=4.1">
-        <script defer src="finance.js?v=4.1">
+        <link rel="stylesheet" href="style.css?v=4.2">
+        <script defer src="finance.js?v=4.2">
         </script>
-        <script defer src="storage.js?v=4.1">
+        <script defer src="storage.js?v=4.2">
         </script>
-        <script defer src="charts.js?v=4.1">
+        <script defer src="charts.js?v=4.2">
         </script>
-        <script defer src="app.js?v=4.1">
+        <script defer src="app.js?v=4.2">
         </script>
-        <script defer src="interface.js?v=4.1">
+        <script defer src="interface.js?v=4.2">
         </script>
-        <script defer src="tests.js?v=4.1">
+        <script defer src="tests.js?v=4.2">
         </script>
     </head>
     <body data-theme="paris">
@@ -134,13 +134,17 @@
                                 <div class="section-heading">
                                     <span class="section-number">01</span>
                                     <div>
-                                        <h2>Structure du projet</h2><p>Acquisition et financement</p>
+                                        <h2>Structure du projet</h2><p>Combien coûte le projet et comment est-il financé ?</p>
                                     </div>
-                                </div>
-                                <div id="acquisition-statement">
                                 </div>
                                 <div id="financing-distribution">
                                 </div>
+                                <details class="detail-panel financial-detail">
+                                    <summary>Détail des emplois et ressources</summary>
+                                    <div id="acquisition-statement">
+                                </div>
+                                </details>
+                                
                                 <details class="detail-panel">
                                     <summary>Conditions détaillées du crédit</summary>
                                     <div id="financing-statement" class="chart-container">
@@ -151,13 +155,14 @@
                                 <div class="section-heading">
                                     <span class="section-number">02</span>
                                     <div>
-                                        <h2>Trésorerie locative</h2><p>Revenus et charges</p>
+                                        <h2>Trésorerie locative</h2><p>Quel effort mensuel faut-il prévoir ?</p>
                                     </div>
-                                </div>
-                                <div id="operating-statement">
                                 </div>
                                 <div id="self-financing">
                                 </div>
+                                <div id="operating-statement">
+                                </div>
+                                
                                 <div id="cashflow-reading">
                                 </div>
                                 <details class="detail-panel">
@@ -170,30 +175,26 @@
                                 <div class="section-heading">
                                     <span class="section-number">03</span>
                                     <div>
-                                        <h2>Patrimoine</h2><p>Enrichissement et financement</p>
+                                        <h2>Patrimoine</h2><p>Comment se constitue votre patrimoine ?</p>
                                     </div>
                                 </div>
-                                <div id="wealth-statement">
+                                <div id="property-wealth-chart" class="chart-container">
+                                    </div>
+                                <div id="enrichment-chart" class="chart-container">
+                                    </div>
+                                <details class="detail-panel financial-detail">
+                                    <summary>Détail du bilan patrimonial</summary>
+                                    <div id="wealth-statement">
                                 </div>
+                                </details>
                                 <div id="economic-bridge">
                                 </div>
                                 <div id="economic-bridge-total">
                                 </div>
-                                <details class="detail-panel" id="tenant-contribution">
-                                    <summary>Contribution du locataire</summary>
-                                    <div id="funding-statement">
+                                <div id="funding-statement">
                                     </div>
-                                </details>
-                                <details class="detail-panel">
-                                    <summary>Patrimoine immobilier</summary>
-                                    <div id="property-wealth-chart" class="chart-container">
-                                    </div>
-                                </details>
-                                <details class="detail-panel">
-                                    <summary>Enrichissement net</summary>
-                                    <div id="enrichment-chart" class="chart-container">
-                                    </div>
-                                </details>
+                                
+                                
                                 <div id="break-even-reading">
                                 </div>
                             </section>
@@ -201,7 +202,7 @@
                                 <div class="section-heading">
                                     <span class="section-number">04</span>
                                     <div>
-                                        <h2>Budget personnel</h2><p>Capacité financière</p>
+                                        <h2>Budget personnel</h2><p>Le projet est-il compatible avec votre budget ?</p>
                                     </div>
                                 </div>
                                 <div id="personal-statement">
@@ -332,7 +333,7 @@
                         </div>
                     </section>
                     <footer class="site-footer">
-                        <strong>LOLA</strong> · <span id="app-version">V4.1</span><p>Simulation indicative avant fiscalité immobilière.</p>
+                        <strong>LOLA</strong> · <span id="app-version">V4.2</span><p>Simulation indicative avant fiscalité immobilière.</p>
                     </footer>
                 </div>
             </main>
