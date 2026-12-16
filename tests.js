@@ -1,4 +1,3 @@
-
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
@@ -1321,6 +1320,7 @@
 
                         [
 
+                            "asset",
                             "assets",
 
                             "asset_series",
