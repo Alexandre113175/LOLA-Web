@@ -6,18 +6,18 @@
         <title>
             LOLA — Immobilier & Patrimoine
         </title>
-        <link rel="stylesheet" href="style.css?v=4.3.2">
-        <script defer src="finance.js?v=4.3.2">
+        <link rel="stylesheet" href="style.css?v=5.0.0">
+        <script defer src="finance.js?v=5.0.0">
         </script>
-        <script defer src="storage.js?v=4.3.2">
+        <script defer src="storage.js?v=5.0.0">
         </script>
-        <script defer src="charts.js?v=4.3.2">
+        <script defer src="charts.js?v=5.0.0">
         </script>
-        <script defer src="app.js?v=4.3.2">
+        <script defer src="app.js?v=5.0.0">
         </script>
-        <script defer src="interface.js?v=4.3.2">
+        <script defer src="interface.js?v=5.0.0">
         </script>
-        <script defer src="tests.js?v=4.3.2">
+        <script defer src="tests.js?v=5.0.0">
         </script>
         <script>
             // Diagnostic visible si un fichier a été tronqué ou est manquant.
@@ -32,7 +32,7 @@
                 const box = document.getElementById("startup-error");
                 box.hidden = false;
                 box.textContent = "LOLA : chargement incomplet (" + missing.join(", ") +
-                    "). Vérifiez que les fichiers V4.3 ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+                    "). Vérifiez que les fichiers V5.0 — Obsidienne ont été copiés en entier, sans extension .txt, puis rechargez la page.";
             });
         </script>
     </head>
@@ -117,7 +117,7 @@
                 <div class="dashboard">
                     <div class="hero">
                         <div>
-                            <small class="eyebrow">LOLA / PATRIMOINE</small><h1>Investir avec perspective.</h1><p>Votre immobilier, votre stratégie, votre patrimoine.</p>
+                            <small class="eyebrow">LOLA / ÉDITION OBSIDIENNE</small><h1>Investir avec perspective.</h1><p>Votre immobilier, votre stratégie, votre patrimoine.</p>
                         </div>
                         <div id="project-identity">
                         </div>
@@ -144,6 +144,7 @@
                             <div class="kpi-grid">
                                 <article class="kpi-card kpi-primary"><span>Enrichissement net</span><strong id="kpi-net-wealth">—</strong><small>Sur la durée de détention</small></article><article class="kpi-card "><span>Cash-flow mensuel</span><strong id="kpi-cashflow">—</strong><small>Moyenne de la première année</small></article><article class="kpi-card "><span>TRI investisseur</span><strong id="kpi-irr">—</strong><small>Rendement annualisé</small></article><article class="kpi-card "><span>Patrimoine immobilier net</span><strong id="kpi-property-net">—</strong><small>À l’horizon de détention</small></article>
                             </div>
+                            <div id="overview-trajectory" class="overview-trajectory"></div>
                             <span id="kpi-equity" hidden></span>
                         </div>
                         <div class="summary-stack">
@@ -156,17 +157,11 @@
                                 </div>
                                 <div id="financing-distribution">
                                 </div>
-                                <details class="detail-panel financial-detail">
-                                    <summary>Détail des emplois et ressources</summary>
-                                    <div id="acquisition-statement">
+                                <div id="acquisition-statement">
                                 </div>
-                                </details>
                                 
-                                <details class="detail-panel">
-                                    <summary>Conditions détaillées du crédit</summary>
-                                    <div id="financing-statement" class="chart-container">
+                                <div id="financing-statement" class="chart-container">
                                     </div>
-                                </details>
                             </section>
                             <section id="section-operating" class="financial-section">
                                 <div class="section-heading">
@@ -257,6 +252,7 @@
                                         <h2>Performance financière</h2><p>Rendement et levier</p>
                                     </div>
                                 </div>
+                                <div id="performance-visual"></div>
                                 <div id="performance-statement">
                                 </div>
                                 <div id="leverage-statement">
@@ -350,7 +346,7 @@
                         </div>
                     </section>
                     <footer class="site-footer">
-                        <strong>LOLA</strong> · <span id="app-version">V4.3</span><p>Simulation indicative avant fiscalité immobilière.</p>
+                        <strong>LOLA</strong> · <span id="app-version">V5.0 — Obsidienne</span><p>Simulation indicative avant fiscalité immobilière.</p>
                     </footer>
                 </div>
             </main>
