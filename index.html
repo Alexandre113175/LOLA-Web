@@ -6,21 +6,38 @@
         <title>
             LOLA — Immobilier & Patrimoine
         </title>
-        <link rel="stylesheet" href="style.css?v=4.2">
-        <script defer src="finance.js?v=4.2">
+        <link rel="stylesheet" href="style.css?v=4.3.2">
+        <script defer src="finance.js?v=4.3.2">
         </script>
-        <script defer src="storage.js?v=4.2">
+        <script defer src="storage.js?v=4.3.2">
         </script>
-        <script defer src="charts.js?v=4.2">
+        <script defer src="charts.js?v=4.3.2">
         </script>
-        <script defer src="app.js?v=4.2">
+        <script defer src="app.js?v=4.3.2">
         </script>
-        <script defer src="interface.js?v=4.2">
+        <script defer src="interface.js?v=4.3.2">
         </script>
-        <script defer src="tests.js?v=4.2">
+        <script defer src="tests.js?v=4.3.2">
+        </script>
+        <script>
+            // Diagnostic visible si un fichier a été tronqué ou est manquant.
+            window.addEventListener("load", function () {
+                const missing = [];
+                if (!window.Finance) missing.push("finance.js");
+                if (!window.LolaStorage) missing.push("storage.js");
+                if (!window.LolaCharts) missing.push("charts.js");
+                if (!window.LolaApp?.ready) missing.push("app.js");
+                if (!window.LolaInterface) missing.push("interface.js");
+                if (!missing.length) return;
+                const box = document.getElementById("startup-error");
+                box.hidden = false;
+                box.textContent = "LOLA : chargement incomplet (" + missing.join(", ") +
+                    "). Vérifiez que les fichiers V4.3 ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+            });
         </script>
     </head>
     <body data-theme="paris">
+        <div id="startup-error" role="alert" hidden></div>
         <header class="site-header">
             <a class="brand" href="./"><svg class="brand-logo" viewBox="0 0 84 70" fill="none" stroke="currentColor" stroke-width="1.7"><g transform="rotate(-32 42 35)"><rect x="24" y="15" width="36" height="40" rx="16"/><path d="M24 24L7 17L12 35L7 53L24 46M60 24L77 17L72 35L77 53L60 46M35 16Q24 35 49 54"/></g></svg><span><strong class="brand-name">LOLA</strong><small class="brand-subtitle">IMMOBILIER &amp; PATRIMOINE</small></span></a><svg class="paris-watermark" viewBox="0 0 650 100" fill="none" stroke="currentColor"><path d="M5 100V45L47 12L89 45V100M5 45H89M15 25V10H25V20"/><rect x="17" y="52" width="10" height="12"/><rect x="17" y="73" width="10" height="12"/><rect x="40" y="52" width="10" height="12"/><rect x="40" y="73" width="10" height="12"/><rect x="63" y="52" width="10" height="12"/><rect x="63" y="73" width="10" height="12"/><path d="M275 100V45L317 12L359 45V100M275 45H359M285 25V10H295V20"/><rect x="287" y="52" width="10" height="12"/><rect x="287" y="73" width="10" height="12"/><rect x="310" y="52" width="10" height="12"/><rect x="310" y="73" width="10" height="12"/><rect x="333" y="52" width="10" height="12"/><rect x="333" y="73" width="10" height="12"/><path d="M460 100V45L502 12L544 45V100M460 45H544M470 25V10H480V20"/><rect x="472" y="52" width="10" height="12"/><rect x="472" y="73" width="10" height="12"/><rect x="495" y="52" width="10" height="12"/><rect x="495" y="73" width="10" height="12"/><rect x="518" y="52" width="10" height="12"/><rect x="518" y="73" width="10" height="12"/><path d="M560 100V45L602 12L644 45V100M560 45H644M570 25V10H580V20"/><rect x="572" y="52" width="10" height="12"/><rect x="572" y="73" width="10" height="12"/><rect x="595" y="52" width="10" height="12"/><rect x="595" y="73" width="10" height="12"/><rect x="618" y="52" width="10" height="12"/><rect x="618" y="73" width="10" height="12"/><path d="M105 100V38H175V100M100 38V28H180V38M123 100V67A17 17 0 0 1 157 67V100M195 100Q230 63 239 5Q248 63 283 100M217 68H261M226 43H252M212 80H266M222 100Q239 70 256 100M370 100V30H395V100M420 100V30H445V100M395 45H420M395 100V77Q407 56 420 77V100"/></svg>
             <div class="header-actions">
@@ -333,7 +350,7 @@
                         </div>
                     </section>
                     <footer class="site-footer">
-                        <strong>LOLA</strong> · <span id="app-version">V4.2</span><p>Simulation indicative avant fiscalité immobilière.</p>
+                        <strong>LOLA</strong> · <span id="app-version">V4.3</span><p>Simulation indicative avant fiscalité immobilière.</p>
                     </footer>
                 </div>
             </main>
