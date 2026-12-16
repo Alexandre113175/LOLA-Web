@@ -888,3 +888,34 @@ input:not([type=checkbox]),select {
         transition: none!important;
     }
 }
+
+
+/* V4.2 â HiÃ©rarchie de lecture et graphiques */
+.summary-stack { gap: 30px; }
+.summary-stack .financial-section { margin-bottom: 0; padding: 30px; }
+.section-heading { margin-bottom: 24px; padding-bottom: 18px; }
+.section-heading h2 { font-size: clamp(20px, 2vw, 26px); line-height: 1.25; }
+.section-heading p, .visual-note, .statement-note { color: #586575; font-size: 13px; line-height: 1.65; }
+.section-navigation { gap: 5px; padding: 9px 0; }
+.section-navigation button { padding: 9px 13px; font-size: 13px; border-radius: 6px; }
+.section-navigation button.active { background: #203451; color: white; }
+.financial-detail { margin-top: 20px; }
+.visual-block { margin: 0 0 24px; padding: 22px 0; border-bottom: 1px solid var(--border); }
+.visual-block h3 { font-size: 18px; margin: 0 0 6px; }
+.visual-total { font-size: clamp(24px, 3vw, 34px); font-weight: 800; font-variant-numeric: tabular-nums; margin: 14px 0; }
+.contribution-bar { display: flex; height: 36px; border-radius: 6px; overflow: hidden; background: #edf0f4; }
+.contribution-bar > div { display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; overflow: hidden; }
+.contribution-tenant { background: #203451; color: white; }
+.contribution-owner { background: #bba17a; color: #101d30; }
+.contribution-labels { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 16px 0; }
+.contribution-labels > div { display: flex; flex-direction: column; gap: 4px; }
+.contribution-labels strong { font-size: clamp(17px,2.4vw,25px); font-variant-numeric: tabular-nums; }
+.contribution-labels small { color: #586575; font-size: 12px; }
+.contribution-labels span { font-size: 13px; font-weight: 700; }
+.visual-block .chart-track { height: 13px; }
+@media (max-width: 600px) {
+    .summary-stack { gap: 22px; }
+    .summary-stack .financial-section { padding: 18px 14px; }
+    .section-navigation button { padding: 8px 10px; }
+    .statement-row { font-size: 13px; gap: 8px; }
+}
