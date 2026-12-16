@@ -174,6 +174,6 @@
         }, true);
         setMode('standard');
         nav();
-        window.LolaInterface = { version: '4.3', expandSettings: () => setMode('expanded'), collapseSettings: () => setMode('standard'), isExpanded: () => mode === 'expanded' };
+        window.LolaInterface = { version: '5.0', expandSettings: () => setMode('expanded'), collapseSettings: () => setMode('standard'), isExpanded: () => mode === 'expanded' };
     });
 })();
