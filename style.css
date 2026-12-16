@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 :root {
     --navy: #101d30;
     --navy-light: #24364d;
@@ -665,7 +664,7 @@ input:not([type=checkbox]),select {
     margin: 12px 0;
 }
 .chart-container:empty {
-    display: none;
+    margin: 0;
 }
 .chart-row {
     display: grid;
@@ -890,7 +889,7 @@ input:not([type=checkbox]),select {
 }
 
 
-/* V4.2 â HiÃ©rarchie de lecture et graphiques */
+/* V4.3 — Hiérarchie de lecture et graphiques */
 .summary-stack { gap: 30px; }
 .summary-stack .financial-section { margin-bottom: 0; padding: 30px; }
 .section-heading { margin-bottom: 24px; padding-bottom: 18px; }
@@ -919,3 +918,6 @@ input:not([type=checkbox]),select {
     .section-navigation button { padding: 8px 10px; }
     .statement-row { font-size: 13px; gap: 8px; }
 }
+
+/* Message de secours si un script n'a pas été chargé. */
+#startup-error { padding: 16px 24px; background: #fff3e4; color: #713b12; border-bottom: 1px solid #c99b62; font-weight: 650; line-height: 1.6; }
