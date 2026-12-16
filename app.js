@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V5.3 — Équilibre
+ Web V5.4 — Espaces
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -2584,7 +2584,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V5.3 — Équilibre");
+  text("app-version", "LOLA Web V5.4 — Espaces");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
