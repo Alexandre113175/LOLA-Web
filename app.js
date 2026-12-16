@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V5.1 — Architecture
+ Web V5.2 — Perspective
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -1075,6 +1075,14 @@ document.addEventListener("DOMContentLoaded", () => {
         · Détention ${p.horizon} ans
       </p>
     ` : "");
+    const configured = p.price > 0;
+    const lead = (id, label, value, note, secondary) => html("lead-" + id, `
+      <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
+      <div class="reading-secondary">${secondary.map(([l,v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`);
+    lead("acquisition", "Investissement total", money(a.total), "Tous frais initiaux compris", [["Apport personnel",money(a.equity)],["Dette bancaire",money(a.debt)]]);
+    lead("operating", a.cf_month < 0 ? "Effort mensuel" : "Excédent mensuel", money(Math.abs(a.cf_month)), "Moyenne mensuelle de la première année", [["Cash-flow net",signed(a.cf_month)],["Couverture des dépenses",percent(a.self_financing)]]);
+    lead("wealth", "Enrichissement net", signed(a.gain), `À ${p.horizon} ans · avant fiscalité immobilière`, [["Valeur nette terminale",money(a.exit)],["Capitaux personnels engagés",money(a.equity+a.effort)]]);
+    lead("personal", "Épargne mensuelle après projet", signed(personal.savings_after), "Après dépenses personnelles et cash-flow immobilier", [["Épargne avant projet",signed(personal.savings_before)],["Liquidités hors réserve",signed(personal.available_liquidity)]]);
     renderAcquisition();
     renderOperating();
     renderWealth();
@@ -2574,7 +2582,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V5.1 — Architecture");
+  text("app-version", "LOLA Web V5.2 — Perspective");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
