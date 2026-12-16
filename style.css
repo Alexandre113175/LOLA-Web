@@ -1137,3 +1137,68 @@ button:focus-visible { outline-offset:3px; }
 @media(max-width:600px){.reading-lead {grid-template-columns:1fr;gap:14px;}.reading-secondary {grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid #d5d1c8;padding:12px 0 0;}.summary-stack .financial-section {padding:14px;}.main-navigation button {font-size:13px;padding:9px 8px;}.section-navigation button {font-size:12px;padding:7px 9px;}.summary-stack {gap:18px;}}
 @media(prefers-reduced-motion:reduce){.reading-progress span {transition:none;}}
 @media print{.reading-progress{display:none;}#section-wealth .reading-lead{background:white;color:#20313d;}#section-wealth .reading-lead span,#section-wealth .reading-lead small{color:#626862;}}
+
+
+/* V5.3 — Équilibre : cartes distinctes et tableaux institutionnels. */
+:root { --card-gap: 26px; --card-padding: clamp(18px,2.5vw,30px); --card-border:#d8d8d1; --table-head:#253745; --table-subtotal:#e9eeef; }
+.summary-stack { gap: 58px; }
+.financial-section, .summary-stack .financial-section, #section-wealth {
+  background: transparent; border:0; border-radius:0; padding:0; margin:0 0 48px;
+  min-width:0;
+}
+.summary-stack .financial-section { margin:0; }
+.section-heading,.summary-stack .section-heading { margin:0 0 24px; padding:0 0 16px; border-bottom:1px solid #bcbab2; }
+.financial-section > div:not(.section-heading):not(:empty), .financial-section > details { margin-top:var(--card-gap); }
+.financial-section > .section-heading + div { margin-top:0; }
+.statement,.table-container,.visual-block,.reading-lead,.detail-panel,.interpretation,.diagnostic-grid,.analysis-lead {
+  border:1px solid var(--card-border); border-radius:12px; padding:var(--card-padding);
+  margin:var(--card-gap) 0; background:#fff; box-shadow:0 4px 14px #25374509; min-width:0;
+}
+.reading-lead { margin:0; }
+#section-wealth .reading-lead,.analysis-lead { background:#243b3a; color:#fff; border-radius:12px; }
+#section-wealth .reading-lead { padding:var(--card-padding); }
+.statement-title { color:#203342; font-size:19px; font-weight:650; border:0; padding:0; margin:0 0 20px; }
+.statement-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:auto; font-size:14px; border:1px solid #d8deda; border-radius:5px; overflow:hidden; }
+.statement-table thead th,.financial-table thead th { background:var(--table-head); color:white; font-weight:600; text-align:left; padding:12px 14px; border-bottom:0; }
+.statement-table thead th:last-child { text-align:right; }
+.statement-table .statement-row { display:table-row; padding:0; border:0; }
+.statement-table .statement-row > th,.statement-table .statement-row > td { padding:13px 14px; border-bottom:1px solid #e1e4e3; vertical-align:middle; }
+.statement-table .statement-label { text-align:left; font-weight:450; overflow-wrap:anywhere; }
+.statement-table .statement-value { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:600; }
+.statement-table .statement-group { display:table-row; }
+.statement-table .statement-group th { text-align:left; padding:19px 14px 9px; font-size:11px; font-weight:750; letter-spacing:.08em; background:#f7f7f4; color:#59666a; border-bottom:1px solid #c7cecc; }
+.statement-table .indented .statement-label { padding-left:26px; color:#59666a; }
+.statement .statement-table .subtotal > * { background:var(--table-subtotal); border-top:1px solid #aab9b8; font-weight:700; }
+.statement .statement-table .total > * { background:var(--table-head); color:white!important; border-top:1px solid var(--table-head); font-weight:750; }
+.statement .statement-table .total .statement-value,.statement .statement-table .total .statement-label { color:white!important; }
+.statement .statement-table .total .statement-value { font-size:16px; }
+.statement-table .total .metric-help { background:#fff; color:#253745; }
+.statement-table tr:last-child > * { border-bottom:0; }
+.financial-table th,.financial-table td { padding:13px 14px; }
+.financial-table thead th:not(:first-child) { text-align:right; }
+.financial-table tr.subtotal td { background:var(--table-subtotal); font-weight:700; }
+.financial-table tr.total td { background:var(--table-head); color:white!important; font-weight:700; }
+.two-columns,.acquisition-ledgers { gap:var(--card-gap); align-items:start; }
+.acquisition-ledgers .statement:first-child,.acquisition-ledgers .statement:last-child { border:1px solid var(--card-border); border-radius:12px; padding:var(--card-padding); margin:0; }
+.two-columns > .statement { margin:0; }
+#section-wealth .chart-container,.chart-container:not(:empty):not(#financing-statement) { background:#fff; border:1px solid var(--card-border); border-radius:12px; padding:var(--card-padding); margin:var(--card-gap) 0; }
+#financing-statement { padding:0; border:0; background:transparent; }
+.interpretation { border-left:3px solid #a58f70; line-height:1.7; }
+.detail-panel summary { padding:4px 0; }
+.detail-panel .statement,.detail-panel .chart-container:not(:empty) { box-shadow:none; }
+.diagnostic-grid { gap:16px; }
+.section-toolbar { margin:0 0 18px; gap:12px; flex-wrap:wrap; }
+@media(max-width:1050px) { .acquisition-ledgers { grid-template-columns:1fr; } }
+@media(max-width:600px) {
+ :root { --card-gap:18px; --card-padding:14px; }
+ .summary-stack { gap:38px; }
+ .summary-stack .financial-section,#section-wealth { padding:0; }
+ .statement-table { font-size:12px; }
+ .statement-table .statement-row > th,.statement-table .statement-row > td,.statement-table thead th { padding:11px 9px; }
+ .statement-table .indented .statement-label { padding-left:17px; }
+ .statement .statement-table .total .statement-value { font-size:14px; }
+ .financial-table { min-width:440px; }
+ .table-container { max-width:100%; overflow-x:auto; }
+ .statement-title { font-size:17px; }
+}
+@media print { .statement,.table-container,.visual-block,.reading-lead,.detail-panel,.interpretation { box-shadow:none; break-inside:avoid; } .statement-table thead th,.statement .statement-table .total > *, .financial-table thead th,.financial-table tr.total td { background:#e9eeef!important; color:#203342!important; } .statement .statement-table .total .statement-value,.statement .statement-table .total .statement-label { color:#203342!important; } }
