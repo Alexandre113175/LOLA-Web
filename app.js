@@ -188,6 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
             || element;
 
         target.textContent = content;
+        target.classList.toggle("kpi-loss", /^\s*[-−]/.test(String(content)));
+        target.classList.toggle("kpi-gain", /^\s*\+/.test(String(content)));
     }
 
     function notify(message) {
@@ -706,6 +708,21 @@ document.addEventListener("DOMContentLoaded", () => {
             return element.checked;
         }
 
+        if (element.dataset.grouped === "true") {
+            const raw = element.value.replace(/[\s\u202f\u00a0]/g, "").replace(",", ".");
+            if (!raw) return element.dataset.optional === "true" ? null : 0;
+            const n = Number(raw);
+            const probe = document.createElement("input");
+            probe.type = "number";
+            for (const k of ["min", "max", "step"]) if (element.hasAttribute(k)) probe.setAttribute(k, element.getAttribute(k));
+            probe.value = raw;
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) || !Number.isFinite(n) || !probe.value || !probe.checkValidity()) {
+                element.setAttribute("aria-invalid", "true");
+                throw new Error("Vérifiez la valeur de " + (element.id || "ce champ"));
+            }
+            element.removeAttribute("aria-invalid");
+            return n;
+        }
         if (element.type === "number") {
 
             if (element.value === "") {
@@ -936,7 +953,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if ($("next-settings")) $("next-settings").disabled = index >= keys.length - 1;
     }
 
-    const mobileSettings = window.matchMedia("(max-width: 1000px)");
+    const mobileSettings = window.matchMedia("(max-width: 950px)");
 
     function openSettings() {
         lastFocus = document.activeElement;
@@ -3860,6 +3877,7 @@ document.addEventListener("DOMContentLoaded", () => {
         showSettingsSection,
         refreshDraft,
         persist,
+        restore,
 
         format: {
 
@@ -3888,7 +3906,7 @@ document.addEventListener("DOMContentLoaded", () => {
         $("settings-overlay").hidden = true;
     }
 
-    text("app-version", "LOLA Web V4.0");
+    text("app-version", "LOLA Web V4.1");
 
     recalculate();
 
