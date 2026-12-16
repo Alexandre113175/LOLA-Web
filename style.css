@@ -1583,3 +1583,385 @@ input[type="checkbox"] {
         max-width: none;
     }
 }
+
+
+/* =====================================================
+   LOLA V2.2
+   LECTURE VERTICALE & CONFORT TYPOGRAPHIQUE
+   ===================================================== */
+
+
+/* 01 — TYPOGRAPHIE GENERALE */
+
+body {
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+#main-content {
+    font-size: 16px;
+    min-width: 0;
+}
+
+
+/* 02 — ORGANISATION VERTICALE */
+
+.summary-grid,
+.analysis-grid,
+#page-summary .summary-grid,
+#page-analysis .analysis-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 22px;
+    width: 100%;
+}
+
+.summary-grid > *,
+.analysis-grid > * {
+    grid-column: 1 / -1 !important;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+#main-content .two-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+}
+
+
+/* 03 — SECTIONS FINANCIERES */
+
+.financial-section {
+    padding: 22px;
+    border-radius: 14px;
+    min-width: 0;
+}
+
+.section-heading {
+    margin-bottom: 18px;
+    gap: 14px;
+    align-items: center;
+}
+
+.section-heading h2 {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.65px;
+    line-height: 1.25;
+    margin-bottom: 4px;
+}
+
+.section-heading p,
+.section-description {
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.section-number {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+
+/* 04 — TABLEAUX FINANCIERS */
+
+.statement {
+    width: 100%;
+    margin-bottom: 16px;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.statement-title {
+    font-size: 16px !important;
+    font-weight: 650;
+    padding: 12px 16px !important;
+    line-height: 1.4;
+}
+
+.statement-row,
+.ledger-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 24px;
+    padding: 9px 16px !important;
+    min-height: 38px;
+    font-size: 15px !important;
+    line-height: 1.4;
+}
+
+.statement-label,
+.ledger-label {
+    font-size: 15px !important;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.statement-value,
+.ledger-value {
+    font-size: 15px !important;
+    font-weight: 550;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.statement-group {
+    font-size: 12px !important;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    padding: 10px 16px !important;
+}
+
+.statement-row.subtotal,
+.ledger-row.subtotal {
+    font-weight: 650;
+    padding: 11px 16px !important;
+}
+
+.statement-row.total,
+.ledger-row.total {
+    padding: 13px 16px !important;
+    font-weight: 700;
+}
+
+.statement-row.total .statement-label,
+.statement-row.total .statement-value {
+    font-size: 16px !important;
+    font-weight: 700;
+}
+
+.statement-row.indented .statement-label {
+    padding-left: 16px;
+}
+
+.statement-note {
+    font-size: 13px !important;
+    line-height: 1.6;
+}
+
+
+/* 05 — TABLEAUX COMPARATIFS */
+
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.financial-table {
+    width: 100%;
+    font-size: 15px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.financial-table th {
+    font-size: 14px;
+    font-weight: 650;
+    padding: 13px 16px;
+}
+
+.financial-table td {
+    font-size: 15px;
+    padding: 10px 16px;
+    line-height: 1.4;
+}
+
+.financial-table td:not(:first-child),
+.financial-table th:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.financial-table tr.total td {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+
+/* 06 — INDICATEURS PRINCIPAUX */
+
+.kpi-grid {
+    gap: 14px;
+}
+
+.kpi-card {
+    padding: 20px;
+    min-width: 0;
+}
+
+.kpi-card strong {
+    font-size: clamp(22px, 2vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.9px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: normal;
+}
+
+.kpi-card small,
+.kpi-card .caption {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* 07 — NAVIGATION ET BOUTONS */
+
+.nav-item,
+.subnav-item {
+    font-size: 15px;
+    font-weight: 550;
+}
+
+.segmented-control button {
+    font-size: 14px;
+    padding: 9px 15px;
+}
+
+.button-primary,
+.button-secondary {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.checkbox-label {
+    font-size: 14px;
+}
+
+
+/* 08 — EXPLICATIONS ET DETAILS */
+
+.detail-panel {
+    margin-top: 12px;
+    border-radius: 9px;
+}
+
+.detail-panel summary {
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 16px;
+}
+
+.interpretation {
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.interpretation h3 {
+    font-size: 16px;
+}
+
+.interpretation li {
+    margin-bottom: 5px;
+}
+
+
+/* 09 — PANNEAU DES HYPOTHESES */
+
+#settings-panel .form-field label {
+    font-size: 14px;
+    font-weight: 550;
+}
+
+#settings-panel input,
+#settings-panel select {
+    font-size: 15px;
+    min-height: 40px;
+}
+
+#settings-panel .field-help {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#settings-panel .form-group-title {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#settings-panel [data-settings] {
+    font-size: 14px;
+}
+
+
+/* 10 — TABLETTES */
+
+@media (max-width: 1250px) {
+
+    .kpi-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .financial-section {
+        padding: 18px;
+    }
+}
+
+
+/* 11 — SMARTPHONES */
+
+@media (max-width: 600px) {
+
+    .summary-grid,
+    .analysis-grid {
+        gap: 14px;
+    }
+
+    .financial-section {
+        padding: 12px;
+        border-radius: 10px;
+    }
+
+    .section-heading h2 {
+        font-size: 20px;
+    }
+
+    .statement-row,
+    .ledger-row {
+        padding: 9px 11px !important;
+        column-gap: 12px;
+    }
+
+    .statement-label,
+    .statement-value,
+    .ledger-label,
+    .ledger-value {
+        font-size: 14px !important;
+    }
+
+    .statement-title {
+        font-size: 15px !important;
+        padding: 11px !important;
+    }
+
+    .statement-row.total .statement-label,
+    .statement-row.total .statement-value {
+        font-size: 15px !important;
+    }
+
+    .kpi-card {
+        padding: 14px;
+    }
+
+    .kpi-card strong {
+        font-size: 22px;
+    }
+
+    .section-toolbar {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .segmented-control button {
+        font-size: 13px;
+        padding: 8px 12px;
+    }
+}
