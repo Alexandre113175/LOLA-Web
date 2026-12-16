@@ -6,18 +6,18 @@
         <title>
             LOLA — Immobilier & Patrimoine
         </title>
-        <link rel="stylesheet" href="style.css?v=5.1.0">
-        <script defer src="finance.js?v=5.1.0">
+        <link rel="stylesheet" href="style.css?v=5.2.0">
+        <script defer src="finance.js?v=5.2.0">
         </script>
-        <script defer src="storage.js?v=5.1.0">
+        <script defer src="storage.js?v=5.2.0">
         </script>
-        <script defer src="charts.js?v=5.1.0">
+        <script defer src="charts.js?v=5.2.0">
         </script>
-        <script defer src="app.js?v=5.1.0">
+        <script defer src="app.js?v=5.2.0">
         </script>
-        <script defer src="interface.js?v=5.1.0">
+        <script defer src="interface.js?v=5.2.0">
         </script>
-        <script defer src="tests.js?v=5.1.0">
+        <script defer src="tests.js?v=5.2.0">
         </script>
         <script>
             // Diagnostic visible si un fichier a été tronqué ou est manquant.
@@ -32,7 +32,7 @@
                 const box = document.getElementById("startup-error");
                 box.hidden = false;
                 box.textContent = "LOLA : chargement incomplet (" + missing.join(", ") +
-                    "). Vérifiez que les fichiers V5.1 — Architecture ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+                    "). Vérifiez que les fichiers V5.2 — Perspective ont été copiés en entier, sans extension .txt, puis rechargez la page.";
             });
         </script>
     </head>
@@ -129,6 +129,7 @@
                         <nav class="section-navigation" id="summary-navigation">
                             <button data-scroll="overview">Vue d’ensemble</button><button data-scroll="section-acquisition">Acquisition</button><button data-scroll="section-operating">Trésorerie</button><button data-scroll="section-wealth">Patrimoine</button><button data-scroll="section-personal">Budget personnel</button>
                         </nav>
+                        <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
                     </div>
                     <section id="page-summary">
                         <div id="overview">
@@ -152,9 +153,10 @@
                                 <div class="section-heading">
                                     <span class="section-number">01</span>
                                     <div>
-                                        <h2>Structure du projet</h2><p>Combien coûte le projet et comment est-il financé ?</p>
+                                        <h2>Combien coûte mon projet ?</h2><p>Acquisition et structure du financement</p>
                                     </div>
                                 </div>
+                                <div id="lead-acquisition" class="reading-lead"></div>
                                 <div id="financing-distribution">
                                 </div>
                                 <div id="acquisition-statement">
@@ -167,9 +169,10 @@
                                 <div class="section-heading">
                                     <span class="section-number">02</span>
                                     <div>
-                                        <h2>Trésorerie locative</h2><p>Quel effort mensuel faut-il prévoir ?</p>
+                                        <h2>Quel effort mensuel prévoir ?</h2><p>Trésorerie locative après charges et crédit</p>
                                     </div>
                                 </div>
+                                <div id="lead-operating" class="reading-lead"></div>
                                 <div id="self-financing">
                                 </div>
                                 <div id="operating-statement">
@@ -187,36 +190,26 @@
                                 <div class="section-heading">
                                     <span class="section-number">03</span>
                                     <div>
-                                        <h2>Patrimoine</h2><p>Comment se constitue votre patrimoine ?</p>
+                                        <h2>Combien vais-je réellement gagner ?</h2><p>Enrichissement et constitution du patrimoine</p>
                                     </div>
                                 </div>
-                                <div id="property-wealth-chart" class="chart-container">
-                                    </div>
-                                <div id="enrichment-chart" class="chart-container">
-                                    </div>
-                                <details class="detail-panel financial-detail">
-                                    <summary>Détail du bilan patrimonial</summary>
-                                    <div id="wealth-statement">
-                                </div>
-                                </details>
-                                <div id="economic-bridge">
-                                </div>
-                                <div id="economic-bridge-total">
-                                </div>
-                                <div id="funding-statement">
-                                    </div>
-                                
-                                
-                                <div id="break-even-reading">
-                                </div>
+                                <div id="lead-wealth" class="reading-lead"></div>
+                                <div id="enrichment-chart" class="chart-container"></div>
+                                <div id="break-even-reading"></div>
+                                <div id="funding-statement"></div>
+                                <div id="property-wealth-chart" class="chart-container"></div>
+                                <details class="detail-panel financial-detail"><summary>Détail du bilan patrimonial</summary><div id="wealth-statement"></div></details>
+                                <div id="economic-bridge"></div>
+                                <div id="economic-bridge-total"></div>
                             </section>
                             <section id="section-personal" class="financial-section">
                                 <div class="section-heading">
                                     <span class="section-number">04</span>
                                     <div>
-                                        <h2>Budget personnel</h2><p>Le projet est-il compatible avec votre budget ?</p>
+                                        <h2>Quel impact sur mon budget ?</h2><p>Épargne et liquidités après investissement</p>
                                     </div>
                                 </div>
+                                <div id="lead-personal" class="reading-lead"></div>
                                 <div id="personal-statement">
                                 </div>
                                 <div id="personal-budget">
@@ -346,7 +339,7 @@
                         </div>
                     </section>
                     <footer class="site-footer">
-                        <strong>LOLA</strong> · <span id="app-version">V5.1 — Architecture</span><p>Simulation indicative avant fiscalité immobilière.</p>
+                        <strong>LOLA</strong> · <span id="app-version">V5.2 — Perspective</span><p>Simulation indicative avant fiscalité immobilière.</p>
                     </footer>
                 </div>
             </main>
