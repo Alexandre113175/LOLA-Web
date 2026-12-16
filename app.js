@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V5.2 — Perspective
+ Web V5.3 — Équilibre
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -823,8 +823,8 @@ document.addEventListener("DOMContentLoaded", () => {
    ===================================================== */
   function row(label, value, type = "", metric = "") {
     return `
-      <div class="statement-row ${escape(type)}">
-        <span class="statement-label">
+      <tr class="statement-row ${escape(type)}">
+        <th scope="row" class="statement-label">
           ${escape(label)}
           ${metric ? `
             <button
@@ -834,11 +834,11 @@ document.addEventListener("DOMContentLoaded", () => {
               aria-label="Comprendre ${escape(label)}"
             >?</button>
           ` : ""}
-        </span>
-        <span class="statement-value">
+        </th>
+        <td class="statement-value">
           ${escape(value)}
-        </span>
-      </div>
+        </td>
+      </tr>
     `;
   }
   function statement(title, rows, note = "") {
@@ -849,16 +849,18 @@ document.addEventListener("DOMContentLoaded", () => {
             ${escape(title)}
           </h3>
         ` : ""}
-        ${rows.map(r => {
+        <table class="statement-table" aria-label="${escape(title || "Détail financier")}">
+        <thead><tr><th scope="col">Poste financier</th><th scope="col">Valeur</th></tr></thead>
+        <tbody>${rows.map(r => {
           if (r.group) {
             return `
-              <div class="statement-group">
+              <tr class="statement-group"><th colspan="2" scope="rowgroup">
                 ${escape(r.group)}
-              </div>
+              </th></tr>
             `;
           }
           return row(...r);
-        }).join("")}
+        }).join("")}</tbody></table>
         ${note ? `
           <p class="statement-note">
             ${escape(note)}
@@ -2582,7 +2584,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V5.2 — Perspective");
+  text("app-version", "LOLA Web V5.3 — Équilibre");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
