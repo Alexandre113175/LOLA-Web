@@ -1,4 +1,3 @@
-
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Sauvegarde locale et gestion des simulations
