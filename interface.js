@@ -63,6 +63,8 @@
         function nav() {
             const summary = app.state.page === 'summary';
             $('summary-navigation').hidden = !summary;
+            const progress = $('reading-progress');
+            if (progress) progress.hidden = !summary;
             if (!summary)
                 return;
             const buttons = [...document.querySelectorAll('[data-scroll]')];
@@ -72,6 +74,7 @@
                 if ($(b.dataset.scroll)?.getBoundingClientRect().top <= offset)
                     active = b;
             }
+            if (progress) progress.firstElementChild.style.width = `${100 * (buttons.indexOf(active)+1)/buttons.length}%`;
             for (const b of buttons) {
                 b.classList.toggle('active', b === active);
                 if (b === active)
