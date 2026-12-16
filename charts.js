@@ -1,31 +1,113 @@
-/* LOLA — Graphiques patrimoniaux V4.0 */
+/* LOLA — Graphiques patrimoniaux V4.2 */
 (() => {
-'use strict';
-const palette=['#101d30','#bba17a','#73869a','#287356','#a74d4d'];
-const fmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
-const money=v=>Number.isFinite(v)?fmt.format(v):'—';
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const $=id=>document.getElementById(id);
-const sum=a=>a.reduce((s,v)=>s+v,0);
-let current=null, queued=false;
-const widths=new WeakMap();
-const observer=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{let changed=false;for(const e of entries){const w=Math.round(e.contentRect.width);if(widths.get(e.target)!==w){widths.set(e.target,w);changed=true;}}if(changed)schedule();}):null;
-function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(current)render(current);});}
-function style(){if($('lola-chart-style'))return;const s=document.createElement('style');s.id='lola-chart-style';s.textContent=`.lc{margin:20px 0;padding:20px 0;border-top:1px solid var(--border,#e1e5eb);color:var(--ink,#152238);min-width:0}.lc h3{font-size:17px;margin:0 0 6px}.lc p{font-size:13px;color:var(--muted,#77818f);margin:6px 0 14px}.lc svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}.lc-legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;margin:12px 0}.lc-legend span{display:inline-flex;align-items:center;gap:7px}.lc-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}.lc-readout{min-height:44px;font-size:13px;padding:10px 12px;background:var(--surface-soft,#f3f4f6);border-radius:6px;line-height:1.6}.lc details{margin-top:14px;font-size:12px}.lc summary{cursor:pointer}.lc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.lc td,.lc th{padding:8px;text-align:right;border-bottom:1px solid var(--border,#e1e5eb)}.lc td:first-child,.lc th:first-child{text-align:left}.lc-table{overflow-x:auto}.lc-empty{font-size:13px;color:var(--muted,#77818f)}@media(max-width:600px){.lc{padding:12px 0}.lc h3{font-size:15px}.lc-legend{gap:8px 12px}}`;document.head.append(s);}
-function annual(series,n,initial=false){if(!Array.isArray(series))return [];return Array.from({length:n+1},(_,y)=>y===0?(initial?series[0]:null):series[y*12-(initial?0:1)]??null);}
-function average(series,n){if(!Array.isArray(series))return [];return Array.from({length:n},(_,i)=>{const a=series.slice(i*12,i*12+12);return a.length===12?sum(a)/12:null;});}
-function cumulative(series,n){if(!Array.isArray(series))return [];return Array.from({length:n+1},(_,i)=>i===0?0:series.length>=i*12?sum(series.slice(0,i*12)):null);}
-function line(id,title,note,labels,series){const el=$(id);if(!el)return;observer?.observe(el);if(!el.getClientRects().length||el.clientWidth<30)return;series=series.filter(s=>s.values.some(Number.isFinite));if(!series.length){el.innerHTML='<p class="lc-empty">Données indisponibles.</p>';return;}const vals=series.flatMap(s=>s.values.filter(Number.isFinite));let lo=Math.min(0,...vals),hi=Math.max(0,...vals);if(hi===lo)hi=lo+1;const W=Math.max(280,el.clientWidth),H=W<500?250:300,L=W<500?67:85,R=18,T=16,B=36;const x=i=>L+(W-L-R)*i/Math.max(1,labels.length-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);const short=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('fr-FR',{maximumFractionDigits:1})+' M€':Math.abs(v)>=1000?(v/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' k€':Math.round(v)+' €';let svg='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;svg+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e1e5eb"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#77818f">${esc(short(v))}</text>`;}if(lo<0&&hi>0)svg+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#8793a0" stroke-dasharray="4 4"/>`;const step=Math.max(1,Math.ceil((labels.length-1)/(W<500?4:8)));labels.forEach((label,i)=>{if(i%step===0||i===labels.length-1)svg+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#77818f">${esc(label)}</text>`;});series.forEach((s,j)=>{let path='',active=false;s.values.forEach((v,i)=>{if(!Number.isFinite(v)){active=false;return;}path+=`${active?'L':'M'}${x(i)},${y(v)} `;active=true;});svg+=`<path d="${path}" fill="none" stroke="${s.color||palette[j%palette.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;});el.innerHTML=`<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p><div class="lc-legend">${series.map((s,j)=>`<span><i style="background:${s.color||palette[j%palette.length]}"></i>${esc(s.name)}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" tabindex="0">${svg}<line class="lc-cursor" y1="${T}" y2="${H-B}" stroke="#bba17a" stroke-dasharray="3 3"/><g class="lc-dots"></g></svg><div class="lc-readout" aria-live="polite"></div><details><summary>Consulter les données</summary><div class="lc-table"><table><thead><tr><th>Année</th>${series.map(s=>`<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${labels.map((l,i)=>`<tr><td>${esc(l)}</td>${series.map(s=>`<td>${money(s.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>`;const plot=el.querySelector('svg');let index=labels.length-1;function select(i){index=Math.max(0,Math.min(labels.length-1,i));const cursor=plot.querySelector('.lc-cursor');cursor.setAttribute('x1',x(index));cursor.setAttribute('x2',x(index));plot.querySelector('.lc-dots').innerHTML=series.map((s,j)=>Number.isFinite(s.values[index])?`<circle cx="${x(index)}" cy="${y(s.values[index])}" r="4" fill="${s.color||palette[j%palette.length]}" stroke="white" stroke-width="1.5"/>`:'').join('');el.querySelector('.lc-readout').innerHTML=`<strong>${esc(labels[index])}</strong> · `+series.map(s=>`${esc(s.name)} : <strong>${money(s.values[index])}</strong>`).join(' · ');}plot.addEventListener('pointermove',e=>{const r=plot.getBoundingClientRect();select(Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-R)*(labels.length-1)));});plot.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(index+(e.key==='ArrowLeft'?-1:1));}});select(index);}
-function bars(id,title,note,items){const el=$(id);if(!el)return;const valid=items.filter(i=>Number.isFinite(i.value));const max=Math.max(1,...valid.map(i=>Math.abs(i.value)));el.innerHTML=`<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p>${valid.map(i=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>${esc(i.name)}</span><strong>${money(i.value)}</strong></div><div style="height:9px;background:#edf0f4;border-radius:3px;margin-top:6px"><div style="height:100%;width:${Math.abs(i.value)/max*100}%;background:${i.value<0?palette[4]:palette[0]};border-radius:3px"></div></div></div>`).join('')}</section>`;}
-function render(state){current=state;style();const d=state?.result,a=d?.result,p=state?.inputs;if(!a||!p)return;const n=Math.max(1,Math.floor(p.horizon)),labels=Array.from({length:n+1},(_,i)=>'An '+i),s=(name,values,color)=>({name,values,color});if(!(p.price>0)){for(const id of ['property-wealth-chart','enrichment-chart','cashflow-evolution-chart','loan-amortization-chart','alternative-wealth-chart','resale-risk-chart','optimization-chart','strategy-wealth-chart','strategy-budget-chart'])if($(id))$(id).innerHTML='';return;}
-if(state.page==='summary'){
-line('property-wealth-chart','Constitution du patrimoine','Valeur du bien, dette résiduelle et valeur nette terminale selon les hypothèses de sortie.',labels,[s('Valeur du bien',[a.market,...annual(a.value_series,n).slice(1)]),s('Dette restante',annual(a.balance,n,true),palette[2]),s('Valeur nette terminale',annual(a.terminal_series,n,true),palette[1])]);
-line('enrichment-chart','Enrichissement net','Gain nominal après prise en compte des capitaux personnels et des flux, avant fiscalité.',labels,[s('Enrichissement net',[a.initial_gain,...annual(a.gain_series,n).slice(1)],palette[0])]);
-line('cashflow-evolution-chart','Trésorerie mensuelle moyenne','Moyenne des douze mois de chaque année, travaux exceptionnels inclus dans le cash-flow.',labels.slice(1),[s('Loyers encaissés',average(a.rent_series,n)),s('Service de la dette',average(a.service_series,n),palette[1]),s('Cash-flow net',average(a.cf,n),palette[3])]);
-}else if(state.page==='analysis'){
-if(state.analysis==='performance'){const m=Math.max(1,Math.floor(p.years)),years=Array.from({length:m+1},(_,i)=>'An '+i);line('loan-amortization-chart','Amortissement du crédit','Capital restant dû et coûts cumulés sur la durée du prêt.',years,[s('Dette restante',annual(a.balance,m,true)),s('Capital remboursé',cumulative(a.principal_series,m),palette[1]),s('Intérêts cumulés',cumulative(a.interest_series,m),palette[2]),s('Assurance cumulée',cumulative(a.insurance_series,m),palette[3])]);const alt=d.alternative;if(alt)line('alternative-wealth-chart','Immobilier et placement financier','Comparaison à capitaux personnels identiques, selon les séries du moteur financier.',labels,[s('Immobilier',annual(alt.property_series,n,true)),s('Placement financier',annual(alt.alternative_series,n,true),palette[1])]);}
-if(state.analysis==='risk'&&d.resale)bars('resale-risk-chart','Seuils de valorisation à la sortie','Valeurs immobilières nécessaires selon les objectifs.',[{name:'Valeur projetée',value:d.resale.current_value},{name:'Seuil nominal',value:d.resale.nominal_price},{name:'Rendement exigé',value:d.resale.target_price}]);
-if(state.analysis==='optimization'&&Array.isArray(state.optimizationResult))bars('optimization-chart','Impact sur la VAN','Variation de valeur actuelle nette par levier.',state.optimizationResult.map(v=>({name:v.label,value:v.delta_van})));
-}else if(state.page==='strategy'&&state.strategyResult&&state.residence?.price>0){const c=state.strategyResult,A=c.strategies.A,B=c.strategies[c.alternative_key];if(!A||!B)return;line('strategy-wealth-chart','Trajectoires patrimoniales','Seules les stratégies respectant les contraintes de liquidité sont représentées.',labels,[A,B].filter(v=>v.feasible).map((v,i)=>s(v.name,annual(v.wealth,n,true),palette[i])));line('strategy-budget-chart','Budget mensuel consacré au logement','Flux personnels moyens annuels ; la faisabilité bancaire est évaluée séparément.',labels.slice(1),[A,B].map((v,i)=>s(v.name,average(v.out,n),palette[i])));}}
-window.LolaCharts={version:'4.0',render};window.addEventListener('resize',schedule);document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open&&!e.target.closest('.lc'))schedule();},true);
+    'use strict';
+    const palette = ['#101d30', '#bba17a', '#73869a', '#287356', '#a74d4d'];
+    const fmt = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    const money = v => Number.isFinite(v) ? fmt.format(v) : '—';
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const $ = id => document.getElementById(id);
+    const sum = a => a.reduce((s, v) => s + v, 0);
+    let current = null, queued = false;
+    const widths = new WeakMap();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => { let changed = false; for (const e of entries) {
+        const w = Math.round(e.contentRect.width);
+        if (widths.get(e.target) !== w) {
+            widths.set(e.target, w);
+            changed = true;
+        }
+    } if (changed)
+        schedule(); }) : null;
+    function schedule() { if (queued)
+        return; queued = true; requestAnimationFrame(() => { queued = false; if (current)
+        render(current); }); }
+    function style() { if ($('lola-chart-style'))
+        return; const s = document.createElement('style'); s.id = 'lola-chart-style'; s.textContent = `.lc{margin:20px 0;padding:20px 0;border-top:1px solid var(--border,#e1e5eb);color:var(--ink,#152238);min-width:0}.lc h3{font-size:17px;margin:0 0 6px}.lc p{font-size:13px;color:var(--muted,#77818f);margin:6px 0 14px}.lc svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}.lc-legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;margin:12px 0}.lc-legend span{display:inline-flex;align-items:center;gap:7px}.lc-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}.lc-readout{min-height:44px;font-size:13px;padding:10px 12px;background:var(--surface-soft,#f3f4f6);border-radius:6px;line-height:1.6}.lc details{margin-top:14px;font-size:12px}.lc summary{cursor:pointer}.lc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.lc td,.lc th{padding:8px;text-align:right;border-bottom:1px solid var(--border,#e1e5eb)}.lc td:first-child,.lc th:first-child{text-align:left}.lc-table{overflow-x:auto}.lc-empty{font-size:13px;color:var(--muted,#77818f)}@media(max-width:600px){.lc{padding:12px 0}.lc h3{font-size:15px}.lc-legend{gap:8px 12px}}`; document.head.append(s); }
+    function annual(series, n, initial = false) { if (!Array.isArray(series))
+        return []; return Array.from({ length: n + 1 }, (_, y) => y === 0 ? (initial ? series[0] : null) : series[y * 12 - (initial ? 0 : 1)] ?? null); }
+    function average(series, n) { if (!Array.isArray(series))
+        return []; return Array.from({ length: n }, (_, i) => { const a = series.slice(i * 12, i * 12 + 12); return a.length === 12 ? sum(a) / 12 : null; }); }
+    function cumulative(series, n) { if (!Array.isArray(series))
+        return []; return Array.from({ length: n + 1 }, (_, i) => i === 0 ? 0 : series.length >= i * 12 ? sum(series.slice(0, i * 12)) : null); }
+    function line(id, title, note, labels, series) { const el = $(id); if (!el)
+        return; observer?.observe(el); if (!el.getClientRects().length || el.clientWidth < 30)
+        return; series = series.filter(s => s.values.some(Number.isFinite)); if (!series.length) {
+        el.innerHTML = '<p class="lc-empty">Données indisponibles.</p>';
+        return;
+    } const vals = series.flatMap(s => s.values.filter(Number.isFinite)); let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals); if (hi === lo)
+        hi = lo + 1; const W = Math.max(280, el.clientWidth), H = W < 500 ? 250 : 300, L = W < 500 ? 67 : 85, R = 18, T = 16, B = 36; const x = i => L + (W - L - R) * i / Math.max(1, labels.length - 1), y = v => T + (H - T - B) * (hi - v) / (hi - lo); const short = v => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' M€' : Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' k€' : Math.round(v) + ' €'; let svg = ''; for (let i = 0; i <= 4; i++) {
+        const v = lo + (hi - lo) * i / 4;
+        svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e1e5eb"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#77818f">${esc(short(v))}</text>`;
+    } if (lo < 0 && hi > 0)
+        svg += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#8793a0" stroke-dasharray="4 4"/>`; const step = Math.max(1, Math.ceil((labels.length - 1) / (W < 500 ? 4 : 8))); labels.forEach((label, i) => { if (i % step === 0 || i === labels.length - 1)
+        svg += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#77818f">${esc(label)}</text>`; }); series.forEach((s, j) => { let path = '', active = false; s.values.forEach((v, i) => { if (!Number.isFinite(v)) {
+        active = false;
+        return;
+    } path += `${active ? 'L' : 'M'}${x(i)},${y(v)} `; active = true; }); svg += `<path d="${path}" fill="none" stroke="${s.color || palette[j % palette.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }); el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p><div class="lc-legend">${series.map((s, j) => `<span><i style="background:${s.color || palette[j % palette.length]}"></i>${esc(s.name)}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" tabindex="0">${svg}<line class="lc-cursor" y1="${T}" y2="${H - B}" stroke="#bba17a" stroke-dasharray="3 3"/><g class="lc-dots"></g></svg><div class="lc-readout" aria-live="polite"></div><details><summary>Consulter les données</summary><div class="lc-table"><table><thead><tr><th>Année</th>${series.map(s => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${labels.map((l, i) => `<tr><td>${esc(l)}</td>${series.map(s => `<td>${money(s.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>`; const plot = el.querySelector('svg'); let index = labels.length - 1; function select(i) { index = Math.max(0, Math.min(labels.length - 1, i)); const cursor = plot.querySelector('.lc-cursor'); cursor.setAttribute('x1', x(index)); cursor.setAttribute('x2', x(index)); plot.querySelector('.lc-dots').innerHTML = series.map((s, j) => Number.isFinite(s.values[index]) ? `<circle cx="${x(index)}" cy="${y(s.values[index])}" r="4" fill="${s.color || palette[j % palette.length]}" stroke="white" stroke-width="1.5"/>` : '').join(''); el.querySelector('.lc-readout').innerHTML = `<strong>${esc(labels[index])}</strong> · ` + series.map(s => `${esc(s.name)} : <strong>${money(s.values[index])}</strong>`).join(' · '); } plot.addEventListener('pointermove', e => { const r = plot.getBoundingClientRect(); select(Math.round(((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (labels.length - 1))); }); plot.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        select(index + (e.key === 'ArrowLeft' ? -1 : 1));
+    } }); select(index); }
+    function bars(id, title, note, items) { const el = $(id); if (!el)
+        return; const valid = items.filter(i => Number.isFinite(i.value)); const max = Math.max(1, ...valid.map(i => Math.abs(i.value))); el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p>${valid.map(i => `<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>${esc(i.name)}</span><strong>${money(i.value)}</strong></div><div style="height:9px;background:#edf0f4;border-radius:3px;margin-top:6px"><div style="height:100%;width:${Math.abs(i.value) / max * 100}%;background:${i.value < 0 ? palette[4] : palette[0]};border-radius:3px"></div></div></div>`).join('')}</section>`; }
+    function summaryVisuals(a, p) {
+        const el = $('financing-distribution');
+        if (el) {
+            const total = a.equity + a.debt;
+            const share = total > 0 ? a.equity / total * 100 : 0;
+            el.innerHTML = `<section class="visual-block"><h3>Financement du projet</h3><div class="visual-total">${money(total)}</div><div class="contribution-bar" role="img" aria-label="Apport ${share.toFixed(1)} %"><div class="contribution-owner" style="width:${share}%"></div><div class="contribution-tenant" style="width:${100 - share}%"></div></div><div class="contribution-labels"><div><span>Apport · ${share.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %</span><strong>${money(a.equity)}</strong></div><div><span>Crédit · ${(100 - share).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %</span><strong>${money(a.debt)}</strong></div></div></section>`;
+        }
+        const cash = $('self-financing');
+        if (cash) {
+            const s = Finance.periodStatement(p, a, 'monthly');
+            bars('self-financing', 'Équilibre mensuel — année 1', `Cash-flow net : ${money(s.cash)} par mois`, [
+                { name: 'Loyers encaissés', value: s.rent },
+                { name: 'Charges et travaux exceptionnels', value: s.opex + s.capex },
+                { name: 'Capital remboursé', value: s.principal },
+                { name: 'Intérêts et assurance', value: s.interest + s.insurance }
+            ]);
+        }
+    }
+    function render(state) {
+        current = state;
+        style();
+        const d = state?.result, a = d?.result, p = state?.inputs;
+        if (!a || !p)
+            return;
+        const n = Math.max(1, Math.floor(p.horizon)), labels = Array.from({ length: n + 1 }, (_, i) => 'An ' + i), s = (name, values, color) => ({ name, values, color });
+        if (!(p.price > 0)) {
+            for (const id of ['financing-distribution', 'self-financing', 'property-wealth-chart', 'enrichment-chart', 'cashflow-evolution-chart', 'loan-amortization-chart', 'alternative-wealth-chart', 'resale-risk-chart', 'optimization-chart', 'strategy-wealth-chart', 'strategy-budget-chart'])
+                if ($(id))
+                    $(id).innerHTML = '';
+            return;
+        }
+        if (state.page === 'summary') {
+            summaryVisuals(a, p);
+            line('property-wealth-chart', 'Constitution du patrimoine', 'Valeur du bien, dette résiduelle et valeur nette terminale selon les hypothèses de sortie.', labels, [s('Valeur du bien', [a.market, ...annual(a.value_series, n).slice(1)]), s('Dette restante', annual(a.balance, n, true), palette[2]), s('Valeur nette terminale', annual(a.terminal_series, n, true), palette[1])]);
+            line('enrichment-chart', 'Enrichissement net', (a.be == null ? 'Aucun seuil de rentabilité nominale identifié.' : `Premier seuil non négatif : ${Math.floor(a.be / 12)} an(s) et ${a.be % 12} mois.`) + ' Gain avant fiscalité.', labels, [s('Enrichissement net', [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])]);
+            line('cashflow-evolution-chart', 'Trésorerie mensuelle moyenne', 'Moyenne des douze mois de chaque année, travaux exceptionnels inclus dans le cash-flow.', labels.slice(1), [s('Loyers encaissés', average(a.rent_series, n)), s('Service de la dette', average(a.service_series, n), palette[1]), s('Cash-flow net', average(a.cf, n), palette[3])]);
+        }
+        else if (state.page === 'analysis') {
+            if (state.analysis === 'performance') {
+                const m = Math.max(1, Math.floor(p.years)), years = Array.from({ length: m + 1 }, (_, i) => 'An ' + i);
+                line('loan-amortization-chart', 'Amortissement du crédit', 'Capital restant dû et coûts cumulés sur la durée du prêt.', years, [s('Dette restante', annual(a.balance, m, true)), s('Capital remboursé', cumulative(a.principal_series, m), palette[1]), s('Intérêts cumulés', cumulative(a.interest_series, m), palette[2]), s('Assurance cumulée', cumulative(a.insurance_series, m), palette[3])]);
+                const alt = d.alternative;
+                if (alt)
+                    line('alternative-wealth-chart', 'Immobilier et placement financier', 'Comparaison à capitaux personnels identiques, selon les séries du moteur financier.', labels, [s('Immobilier', annual(alt.property_series, n, true)), s('Placement financier', annual(alt.alternative_series, n, true), palette[1])]);
+            }
+            if (state.analysis === 'risk' && d.resale)
+                bars('resale-risk-chart', 'Seuils de valorisation à la sortie', 'Valeurs immobilières nécessaires selon les objectifs.', [{ name: 'Valeur projetée', value: d.resale.current_value }, { name: 'Seuil nominal', value: d.resale.nominal_price }, { name: 'Rendement exigé', value: d.resale.target_price }]);
+            if (state.analysis === 'optimization' && Array.isArray(state.optimizationResult))
+                bars('optimization-chart', 'Impact sur la VAN', 'Variation de valeur actuelle nette par levier.', state.optimizationResult.map(v => ({ name: v.label, value: v.delta_van })));
+        }
+        else if (state.page === 'strategy' && state.strategyResult && state.residence?.price > 0) {
+            const c = state.strategyResult, A = c.strategies.A, B = c.strategies[c.alternative_key];
+            if (!A || !B)
+                return;
+            line('strategy-wealth-chart', 'Trajectoires patrimoniales', 'Seules les stratégies respectant les contraintes de liquidité sont représentées.', labels, [A, B].filter(v => v.feasible).map((v, i) => s(v.name, annual(v.wealth, n, true), palette[i])));
+            line('strategy-budget-chart', 'Budget mensuel consacré au logement', 'Flux personnels moyens annuels ; la faisabilité bancaire est évaluée séparément.', labels.slice(1), [A, B].map((v, i) => s(v.name, average(v.out, n), palette[i])));
+        }
+    }
+    window.LolaCharts = { version: '4.2', render };
+    window.addEventListener('resize', schedule);
+    document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS' && e.target.open && !e.target.closest('.lc'))
+        schedule(); }, true);
 })();
