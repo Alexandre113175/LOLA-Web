@@ -1,0 +1,2133 @@
+
+/* =========================================================
+   LOLA — IMMOBILIER & PATRIMOINE
+   Design System — Web V1.0
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+
+/* =========================================================
+   01 — IDENTITÉ VISUELLE
+   ========================================================= */
+
+:root {
+    --background: #f6f7f4;
+    --surface: #ffffff;
+    --surface-soft: #f0f3ef;
+    --surface-hover: #e9eeea;
+
+    --ink: #182b25;
+    --text: #293b34;
+    --muted: #68776f;
+
+    --accent: #214c3e;
+    --accent-hover: #16392d;
+    --accent-light: #e3ede7;
+
+    --positive: #287451;
+    --positive-soft: #e8f3ec;
+
+    --negative: #a44c42;
+    --negative-soft: #f8eeeb;
+
+    --gold: #a58b60;
+    --gold-soft: #f4f0e7;
+
+    --border: #dce3dd;
+    --border-light: #e9ede8;
+
+    --radius-sm: 7px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+
+    --shadow: 0 8px 35px rgba(25, 48, 37, 0.05);
+    --shadow-panel: -15px 0 65px rgba(15, 35, 25, 0.15);
+
+    --font: 'Manrope', -apple-system, BlinkMacSystemFont,
+            'Segoe UI', sans-serif;
+
+    --content-width: 1320px;
+    --transition: 220ms ease;
+}
+
+
+/* =========================================================
+   02 — BASE ET TYPOGRAPHIE
+   ========================================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    min-width: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+}
+
+body.settings-open {
+    overflow: hidden;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select {
+    touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    margin: 0;
+    color: var(--ink);
+    line-height: 1.3;
+    letter-spacing: -0.035em;
+}
+
+h1 {
+    font-size: clamp(30px, 4vw, 48px);
+    font-weight: 700;
+}
+
+h2 {
+    font-size: clamp(21px, 2.5vw, 28px);
+    font-weight: 700;
+}
+
+h3 {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+h4 {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+p {
+    margin: 0;
+}
+
+strong {
+    font-weight: 800;
+}
+
+.eyebrow {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--gold);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.muted,
+.caption {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.positive {
+    color: var(--positive) !important;
+}
+
+.negative {
+    color: var(--negative) !important;
+}
+
+.neutral {
+    color: var(--text);
+}
+
+.numeric {
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* =========================================================
+   03 — EN-TÊTE
+   ========================================================= */
+
+.site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 24px max(5vw, 24px);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+}
+
+.brand {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.brand-name {
+    color: var(--accent);
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.17em;
+}
+
+.brand-description {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.header-actions,
+.footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+
+/* =========================================================
+   04 — BOUTONS
+   ========================================================= */
+
+.button-primary,
+.button-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 12px 22px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+        background var(--transition),
+        color var(--transition),
+        border-color var(--transition),
+        transform var(--transition);
+}
+
+.button-primary {
+    color: #ffffff;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+}
+
+.button-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+.button-secondary {
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--border);
+}
+
+.button-secondary:hover {
+    background: var(--surface-soft);
+    border-color: var(--accent);
+}
+
+.button-primary:active,
+.button-secondary:active {
+    transform: scale(0.98);
+}
+
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--ink);
+    font-size: 25px;
+    line-height: 1;
+    transition: background var(--transition);
+}
+
+.icon-button:hover {
+    background: var(--surface-hover);
+}
+
+.text-button {
+    padding: 6px 0;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.text-button:hover {
+    text-decoration: underline;
+}
+
+
+/* =========================================================
+   05 — NAVIGATION PRINCIPALE
+   ========================================================= */
+
+.main-navigation {
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 4vw, 42px);
+    padding: 0 max(5vw, 24px);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.main-navigation::-webkit-scrollbar {
+    display: none;
+}
+
+.nav-item {
+    position: relative;
+    flex-shrink: 0;
+    padding: 19px 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color var(--transition);
+}
+
+.nav-item:hover,
+.nav-item.active {
+    color: var(--accent);
+}
+
+.nav-item.active {
+    font-weight: 800;
+}
+
+.nav-item::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent);
+    border-radius: 3px 3px 0 0;
+    transform: scaleX(0);
+    transition: transform var(--transition);
+}
+
+.nav-item.active::after {
+    transform: scaleX(1);
+}
+
+
+/* =========================================================
+   06 — STRUCTURE DES PAGES
+   ========================================================= */
+
+.main-content {
+    width: min(100%, var(--content-width));
+    margin: 0 auto;
+    padding: 48px clamp(20px, 5vw, 64px) 80px;
+}
+
+.page {
+    min-width: 0;
+    animation: page-enter 300ms ease both;
+}
+
+@keyframes page-enter {
+    from {
+        opacity: 0;
+        transform: translateY(7px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-introduction {
+    max-width: 800px;
+    margin-bottom: 36px;
+}
+
+.page-introduction p {
+    max-width: 660px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+#project-identity:empty {
+    display: none;
+}
+
+#project-identity {
+    margin-bottom: 24px;
+}
+
+.two-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 32px;
+}
+
+.three-columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+
+/* =========================================================
+   07 — INDICATEURS PRINCIPAUX
+   ========================================================= */
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 60px;
+}
+
+.kpi {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 156px;
+    padding: 24px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    transition:
+        transform var(--transition),
+        box-shadow var(--transition);
+}
+
+.kpi:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+}
+
+.kpi-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.kpi strong {
+    display: block;
+    margin: 14px 0;
+    color: var(--ink);
+    font-size: clamp(23px, 2.7vw, 35px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.kpi-description {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.kpi-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.kpi-primary strong {
+    color: #ffffff;
+}
+
+.kpi-primary .kpi-label,
+.kpi-primary .kpi-description {
+    color: #d3e3d9;
+}
+
+
+/* =========================================================
+   08 — SECTIONS FINANCIÈRES
+   ========================================================= */
+
+.financial-section {
+    min-width: 0;
+    margin-top: 52px;
+    padding-top: 30px;
+    border-top: 1px solid var(--border);
+}
+
+.section-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+.section-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    background: var(--accent-light);
+    border-radius: 50%;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.section-heading p,
+.section-description {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.section-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 22px 0;
+}
+
+
+/* =========================================================
+   09 — TABLEAUX FINANCIERS TOP-DOWN
+   ========================================================= */
+
+.financial-statement {
+    min-width: 0;
+    margin: 20px 0 30px;
+}
+
+.financial-statement:empty {
+    display: none;
+}
+
+.statement {
+    width: 100%;
+    min-width: 0;
+}
+
+.statement-title {
+    margin-bottom: 16px;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.statement-row,
+.ledger-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 16px;
+    min-height: 42px;
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--border-light);
+    transition: background var(--transition);
+}
+
+.statement-row:hover,
+.ledger-row:hover {
+    background: var(--surface-soft);
+}
+
+.statement-label,
+.ledger-label {
+    min-width: 0;
+    color: var(--text);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.statement-value,
+.ledger-value {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.statement-row.subtotal,
+.ledger-row.subtotal {
+    margin: 7px 0 12px;
+    padding: 13px 12px;
+    background: var(--surface-soft);
+    border: none;
+    border-radius: var(--radius-sm);
+}
+
+.subtotal .statement-label,
+.subtotal .statement-value,
+.subtotal .ledger-label,
+.subtotal .ledger-value {
+    font-weight: 800;
+}
+
+.statement-row.total,
+.ledger-row.total {
+    margin-top: 14px;
+    padding: 16px 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+}
+
+.total .statement-label,
+.total .statement-value,
+.total .ledger-label,
+.total .ledger-value {
+    color: #ffffff;
+    font-weight: 800;
+}
+
+.total .statement-value,
+.total .ledger-value {
+    font-size: 17px;
+}
+
+.statement-row.indented,
+.ledger-row.indented {
+    padding-left: 24px;
+}
+
+.indented .statement-label,
+.indented .ledger-label {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.statement-group {
+    margin: 22px 0 8px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.statement-note {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+
+/* =========================================================
+   10 — TABLEAUX COMPARATIFS
+   ========================================================= */
+
+.table-container {
+    width: 100%;
+    min-width: 0;
+    margin: 24px 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.table-container:empty {
+    display: none;
+}
+
+.financial-table {
+    width: 100%;
+    min-width: 520px;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.financial-table th {
+    padding: 14px 12px;
+    background: var(--surface-soft);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+    text-align: right;
+}
+
+.financial-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid var(--border-light);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.financial-table th:first-child,
+.financial-table td:first-child {
+    text-align: left;
+    white-space: normal;
+}
+
+.financial-table tbody tr:hover {
+    background: var(--surface-soft);
+}
+
+.financial-table tr.subtotal td {
+    background: var(--surface-soft);
+    font-weight: 800;
+}
+
+.financial-table tr.total td {
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 800;
+}
+
+.financial-table tr.group td {
+    padding-top: 24px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+
+/* =========================================================
+   11 — GRAPHIQUES
+   ========================================================= */
+
+.chart-container {
+    position: relative;
+    min-width: 0;
+    margin: 32px 0;
+    padding: 24px 0;
+}
+
+.chart-container:empty {
+    display: none;
+}
+
+.chart-container h3 {
+    margin-bottom: 24px;
+}
+
+.chart-container svg {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.chart-container canvas {
+    display: block;
+    max-width: 100%;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.chart-note {
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.stacked-bar {
+    display: flex;
+    width: 100%;
+    height: 34px;
+    margin: 12px 0;
+    overflow: hidden;
+    background: var(--surface-soft);
+    border-radius: var(--radius-sm);
+}
+
+.bar-segment {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: width 350ms ease;
+}
+
+.bar-owner {
+    background: var(--accent);
+}
+
+.bar-tenant {
+    background: #86a596;
+    color: #152c22;
+}
+
+.bar-interest {
+    background: var(--gold);
+}
+
+.bar-expenses {
+    background: #9baba3;
+}
+
+.chart-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: 16px;
+    margin: 14px 0;
+    font-size: 12px;
+}
+
+.chart-track {
+    position: relative;
+    height: 15px;
+    overflow: hidden;
+    background: var(--surface-soft);
+    border-radius: 3px;
+}
+
+.chart-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 350ms ease;
+}
+
+.chart-fill.negative-fill {
+    background: var(--negative);
+}
+
+.chart-amount {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: right;
+}
+
+
+/* =========================================================
+   12 — EXPLICATIONS ET INTERPRÉTATIONS
+   ========================================================= */
+
+.interpretation {
+    margin: 24px 0 32px;
+    padding: 20px 24px;
+    background: var(--surface-soft);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.interpretation:empty {
+    display: none;
+}
+
+.interpretation h3,
+.interpretation h4 {
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.interpretation p {
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.interpretation ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+}
+
+.interpretation li {
+    margin-bottom: 10px;
+    padding-left: 4px;
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.interpretation li:last-child {
+    margin-bottom: 0;
+}
+
+.interpretation li::marker {
+    color: var(--accent);
+}
+
+.metric-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    margin-left: 6px;
+    padding: 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    vertical-align: middle;
+}
+
+.metric-help:hover {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+}
+
+
+/* =========================================================
+   13 — ANALYSE ET DIAGNOSTIC
+   ========================================================= */
+
+.diagnostic-container {
+    margin: 28px 0;
+    padding: 30px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.diagnostic-container:empty {
+    display: none;
+}
+
+.diagnostic-title {
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.diagnostic-value {
+    display: block;
+    color: var(--accent);
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+}
+
+.diagnostic-description {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.diagnostic-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 30px;
+}
+
+.diagnostic-item {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.diagnostic-item strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+}
+
+.secondary-navigation {
+    display: flex;
+    gap: 6px;
+    margin: 36px 0 20px;
+    padding: 5px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.subnav-item {
+    flex: 1;
+    padding: 13px 16px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background var(--transition);
+}
+
+.subnav-item.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 2px 8px rgba(25, 48, 37, 0.06);
+}
+
+.subnav-item:hover {
+    color: var(--accent);
+}
+
+.analysis-section {
+    animation: page-enter 250ms ease both;
+}
+
+.analysis-section > .financial-section:first-child {
+    margin-top: 30px;
+}
+
+
+/* =========================================================
+   14 — CONTRÔLES ET SECTIONS DÉPLIABLES
+   ========================================================= */
+
+.segmented-control {
+    display: inline-flex;
+    gap: 3px;
+    padding: 4px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.segmented-control button {
+    padding: 9px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.segmented-control button.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--accent);
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+.detail-panel {
+    margin: 18px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.detail-panel summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 17px 20px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+
+.detail-panel summary::-webkit-details-marker {
+    display: none;
+}
+
+.detail-panel summary::after {
+    content: '+';
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: 400;
+}
+
+.detail-panel[open] summary::after {
+    content: '−';
+}
+
+.detail-panel[open] summary {
+    border-bottom: 1px solid var(--border);
+}
+
+.detail-panel > :not(summary) {
+    margin: 20px;
+}
+
+
+/* =========================================================
+   15 — PANNEAU DES HYPOTHÈSES
+   ========================================================= */
+
+.settings-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(15, 30, 24, 0.38);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    animation: overlay-enter 220ms ease both;
+}
+
+@keyframes overlay-enter {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.settings-panel {
+    position: fixed;
+    z-index: 101;
+    top: 0;
+    right: 0;
+    bottom: 0;
+
+    /* Deux tiers de la largeur sur ordinateur */
+    width: 66.6667vw;
+
+    max-width: 100%;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    height: 100vh;
+    height: 100dvh;
+
+    background: var(--surface);
+    box-shadow: var(--shadow-panel);
+
+    overflow: hidden;
+    animation: panel-enter 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes panel-enter {
+    from {
+        transform: translateX(100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+.settings-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    flex-shrink: 0;
+    padding: 30px clamp(20px, 3vw, 42px);
+    border-bottom: 1px solid var(--border);
+}
+
+.settings-header h2 {
+    font-size: clamp(23px, 2.5vw, 32px);
+}
+
+.settings-header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.settings-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.settings-layout {
+    display: grid;
+    grid-template-columns: minmax(150px, 0.75fr) minmax(0, 2fr);
+    min-height: 100%;
+}
+
+.settings-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 24px 14px;
+    background: var(--surface-soft);
+    border-right: 1px solid var(--border);
+}
+
+.settings-navigation button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 12px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: left;
+    transition:
+        background var(--transition),
+        color var(--transition);
+}
+
+.settings-navigation button span {
+    color: var(--gold);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.settings-navigation button:hover {
+    background: var(--surface-hover);
+}
+
+.settings-navigation button.active {
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.settings-navigation button.active span {
+    color: #c9ddd0;
+}
+
+.settings-content {
+    min-width: 0;
+    padding: 30px clamp(20px, 3vw, 40px) 50px;
+}
+
+.settings-section {
+    animation: page-enter 200ms ease both;
+}
+
+.settings-section > h3 {
+    margin-bottom: 10px;
+    font-size: 23px;
+}
+
+.settings-section > p {
+    margin-bottom: 28px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.settings-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-shrink: 0;
+    padding: 20px clamp(20px, 3vw, 42px);
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+}
+
+.save-status {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+
+/* =========================================================
+   16 — FORMULAIRES
+   ========================================================= */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px 18px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 7px;
+}
+
+.form-field.full-width,
+.form-group-title,
+.form-divider {
+    grid-column: 1 / -1;
+}
+
+.form-group-title {
+    margin: 14px 0 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.form-field label,
+.field-label {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.form-field input:not([type="checkbox"]):not([type="radio"]),
+.form-field select,
+.form-field textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px 14px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition:
+        background var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition);
+}
+
+.form-field input::placeholder {
+    color: #8c9991;
+    font-weight: 400;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+    outline: none;
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+.input-wrapper.has-unit input {
+    padding-right: 52px !important;
+}
+
+.input-unit {
+    position: absolute;
+    right: 13px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.field-help {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.field-error {
+    color: var(--negative);
+    font-size: 11px;
+}
+
+.form-field input[aria-invalid="true"] {
+    border-color: var(--negative);
+    background: var(--negative-soft);
+}
+
+.form-divider {
+    height: 1px;
+    margin: 6px 0;
+    background: var(--border);
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+}
+
+
+/* =========================================================
+   17 — STRATÉGIE PATRIMONIALE
+   ========================================================= */
+
+#residence-settings,
+#strategy-options {
+    margin: 20px 0;
+}
+
+.strategy-option {
+    padding: 22px;
+    margin-bottom: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.strategy-option.selected {
+    border-color: var(--accent);
+    background: var(--accent-light);
+}
+
+.strategy-option h3 {
+    margin-bottom: 8px;
+}
+
+.strategy-option p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.strategy-winner {
+    padding: 28px;
+    background: var(--accent);
+    border-radius: var(--radius-md);
+    color: #ffffff;
+}
+
+.strategy-winner h3,
+.strategy-winner strong {
+    color: #ffffff;
+}
+
+.strategy-winner strong {
+    display: block;
+    margin: 12px 0;
+    font-size: clamp(26px, 4vw, 42px);
+    letter-spacing: -0.05em;
+}
+
+.strategy-winner p {
+    color: #d3e3d9;
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   18 — FENÊTRES ET NOTIFICATIONS
+   ========================================================= */
+
+.metric-dialog {
+    width: min(560px, calc(100vw - 32px));
+    max-height: 85vh;
+    padding: 28px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    box-shadow: var(--shadow-panel);
+}
+
+.metric-dialog::backdrop {
+    background: rgba(15, 30, 24, 0.45);
+    backdrop-filter: blur(3px);
+}
+
+.dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.dialog-header h2 {
+    font-size: 22px;
+}
+
+#metric-dialog-content {
+    font-size: 13px;
+    line-height: 1.85;
+}
+
+#metric-dialog-content p {
+    margin-bottom: 14px;
+}
+
+.notification {
+    position: fixed;
+    z-index: 200;
+    right: 24px;
+    bottom: 24px;
+    max-width: calc(100vw - 48px);
+    padding: 16px 24px;
+    background: var(--accent);
+    color: #ffffff;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    font-weight: 600;
+    animation: page-enter 220ms ease both;
+}
+
+
+/* =========================================================
+   19 — PIED DE PAGE
+   ========================================================= */
+
+.site-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 32px max(5vw, 24px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+}
+
+.footer-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.footer-brand strong {
+    color: var(--accent);
+    font-size: 20px;
+    letter-spacing: 0.15em;
+}
+
+.footer-brand span,
+#app-version {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.legal-note {
+    flex-basis: 100%;
+    max-width: 850px;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.8;
+}
+
+
+/* =========================================================
+   20 — THÈMES VISUELS
+   ========================================================= */
+
+body[data-theme="paris"] {
+    --background: #f7f5f0;
+    --surface-soft: #efebe3;
+    --accent: #333c4b;
+    --accent-hover: #242c38;
+    --accent-light: #e5e8ed;
+    --ink: #252d38;
+    --gold: #ae9164;
+    --border: #dddcd6;
+}
+
+body[data-theme="toulouse"] {
+    --background: #faf6f2;
+    --surface-soft: #f3e9e0;
+    --accent: #925f4d;
+    --accent-hover: #744737;
+    --accent-light: #f1e3d9;
+    --ink: #453229;
+    --gold: #b28b61;
+    --border: #e6d9d0;
+}
+
+body[data-theme="montpellier"] {
+    --background: #f8f7f0;
+    --surface-soft: #eeeee2;
+    --accent: #626f48;
+    --accent-hover: #4b5736;
+    --accent-light: #e7ebdb;
+    --ink: #303a27;
+    --gold: #b49a65;
+    --border: #dfe2d3;
+}
+
+body[data-theme="london"] {
+    --background: #f4f5f7;
+    --surface-soft: #e9edf1;
+    --accent: #263c55;
+    --accent-hover: #192b40;
+    --accent-light: #dfe7ef;
+    --ink: #1c2d40;
+    --gold: #ad956a;
+    --border: #d8dfe6;
+}
+
+body[data-theme="geneva"] {
+    --background: #f2f6f7;
+    --surface-soft: #e7eef0;
+    --accent: #345d6a;
+    --accent-hover: #254653;
+    --accent-light: #dce9ed;
+    --ink: #243b43;
+    --gold: #a89a7c;
+    --border: #d5e0e3;
+}
+
+
+/* =========================================================
+   21 — RESPONSIVE : ORDINATEURS COMPACTS
+   ========================================================= */
+
+@media (max-width: 1200px) {
+
+    .settings-panel {
+        width: 78vw;
+    }
+
+    .kpi {
+        padding: 20px 16px;
+    }
+
+    .kpi strong {
+        font-size: clamp(22px, 2.8vw, 30px);
+    }
+
+}
+
+
+/* =========================================================
+   22 — RESPONSIVE : TABLETTES
+   ========================================================= */
+
+@media (max-width: 1024px) {
+
+    .main-content {
+        padding-top: 36px;
+    }
+
+    .settings-panel {
+        width: 90vw;
+    }
+
+    .settings-layout {
+        grid-template-columns: 170px minmax(0, 1fr);
+    }
+
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .kpi {
+        min-height: 140px;
+        padding: 22px;
+    }
+
+    .kpi strong {
+        font-size: 30px;
+    }
+
+    .two-columns {
+        gap: 24px;
+    }
+
+    .three-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+
+/* =========================================================
+   23 — RESPONSIVE : PETITES TABLETTES
+   ========================================================= */
+
+@media (max-width: 760px) {
+
+    .settings-panel {
+        width: 100%;
+    }
+
+    .settings-layout {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .settings-navigation {
+        flex-direction: row;
+        gap: 6px;
+        padding: 12px 18px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .settings-navigation button {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: 10px 14px;
+    }
+
+    .settings-navigation::-webkit-scrollbar {
+        display: none;
+    }
+
+    .settings-content {
+        padding: 24px 20px 40px;
+    }
+
+    .two-columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .site-header {
+        padding: 20px;
+    }
+
+    .main-navigation {
+        padding: 0 20px;
+    }
+
+    .financial-section {
+        margin-top: 40px;
+        padding-top: 24px;
+    }
+
+    .section-heading {
+        gap: 12px;
+    }
+
+    .section-number {
+        width: 34px;
+        height: 34px;
+    }
+
+    .diagnostic-container {
+        padding: 22px;
+    }
+
+}
+
+
+/* =========================================================
+   24 — RESPONSIVE : SMARTPHONES
+   ========================================================= */
+
+@media (max-width: 480px) {
+
+    body {
+        font-size: 13px;
+    }
+
+    .site-header {
+        gap: 10px;
+        padding: 18px 16px;
+    }
+
+    .brand-name {
+        font-size: 27px;
+    }
+
+    .brand-description {
+        font-size: 8px;
+        letter-spacing: 0.04em;
+    }
+
+    .header-actions {
+        gap: 7px;
+    }
+
+    .header-actions .button-primary,
+    .header-actions .button-secondary {
+        padding: 10px 12px;
+        font-size: 10px;
+        min-height: 42px;
+    }
+
+    .main-navigation {
+        gap: 22px;
+        padding: 0 16px;
+    }
+
+    .nav-item {
+        padding: 16px 0;
+        font-size: 11px;
+    }
+
+    .main-content {
+        padding: 30px 16px 50px;
+    }
+
+    .page-introduction {
+        margin-bottom: 26px;
+    }
+
+    .page-introduction p {
+        font-size: 12px;
+    }
+
+    .kpi-grid {
+        gap: 9px;
+        margin-bottom: 36px;
+    }
+
+    .kpi {
+        min-height: 130px;
+        padding: 15px 12px;
+    }
+
+    .kpi-label {
+        font-size: 10px;
+    }
+
+    .kpi strong {
+        font-size: clamp(19px, 5.8vw, 26px);
+    }
+
+    .kpi-description {
+        font-size: 9px;
+    }
+
+    .three-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .section-heading p {
+        font-size: 12px;
+    }
+
+    .statement-row,
+    .ledger-row {
+        gap: 10px;
+        padding: 12px 4px;
+    }
+
+    .statement-label,
+    .ledger-label {
+        font-size: 12px;
+    }
+
+    .statement-value,
+    .ledger-value {
+        font-size: 12px;
+    }
+
+    .total .statement-value,
+    .total .ledger-value {
+        font-size: 15px;
+    }
+
+    .financial-table {
+        min-width: 460px;
+        font-size: 11px;
+    }
+
+    .financial-table th,
+    .financial-table td {
+        padding: 12px 9px;
+    }
+
+    .chart-container {
+        margin: 24px 0;
+        padding: 12px 0;
+    }
+
+    .chart-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 10px;
+    }
+
+    .chart-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .chart-amount {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .interpretation {
+        padding: 16px;
+    }
+
+    .interpretation li,
+    .interpretation p {
+        font-size: 12px;
+    }
+
+    .diagnostic-grid {
+        gap: 12px;
+    }
+
+    .diagnostic-item strong {
+        font-size: 20px;
+    }
+
+    .secondary-navigation {
+        gap: 4px;
+    }
+
+    .subnav-item {
+        padding: 12px;
+        font-size: 11px;
+    }
+
+    .segmented-control button {
+        padding: 9px 12px;
+    }
+
+    .settings-header {
+        padding: 22px 18px;
+        padding-top: max(22px, env(safe-area-inset-top));
+    }
+
+    .settings-header .eyebrow {
+        font-size: 9px;
+    }
+
+    .settings-header h2 {
+        font-size: 24px;
+    }
+
+    .settings-content {
+        padding: 24px 18px 36px;
+    }
+
+    .settings-section > h3 {
+        font-size: 21px;
+    }
+
+    .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .form-field input:not([type="checkbox"]):not([type="radio"]),
+    .form-field select {
+        min-height: 50px;
+        font-size: 16px;
+    }
+
+    .settings-footer {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 14px 18px;
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+
+    .settings-footer .save-status {
+        flex-basis: 100%;
+    }
+
+    .settings-footer .button-primary,
+    .settings-footer .button-secondary {
+        flex: 1;
+        padding: 12px;
+        font-size: 11px;
+    }
+
+    .site-footer {
+        padding: 26px 16px;
+    }
+
+    .footer-actions {
+        flex-wrap: wrap;
+    }
+
+}
+
+
+/* =========================================================
+   25 — ACCESSIBILITÉ ET IMPRESSION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+
+}
+
+@media (hover: none) {
+
+    .kpi:hover {
+        transform: none;
+        box-shadow: none;
+    }
+
+}
+
+@media print {
+
+    body {
+        background: #ffffff;
+        color: #000000;
+    }
+
+    .header-actions,
+    .main-navigation,
+    .secondary-navigation,
+    .settings-panel,
+    .settings-overlay,
+    .settings-footer,
+    .site-footer,
+    .notification,
+    .metric-dialog,
+    .metric-help,
+    .section-toolbar {
+        display: none !important;
+    }
+
+    .main-content {
+        width: 100%;
+        max-width: none;
+        padding: 15px;
+    }
+
+    .financial-section {
+        break-inside: avoid;
+    }
+
+    .kpi,
+    .diagnostic-container {
+        box-shadow: none;
+    }
+
+    .table-container {
+        overflow: visible;
+    }
+
+    .financial-table {
+        min-width: 0;
+    }
+
+    * {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+}
