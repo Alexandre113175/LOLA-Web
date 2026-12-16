@@ -1,3 +1,4 @@
+
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Interface et interactions
@@ -3871,16 +3872,3 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if ($("settings-panel")) {
         $("settings-panel").hidden = mobileSettings.matches;
-    }
-
-    if ($("settings-overlay")) {
-        $("settings-overlay").hidden = true;
-    }
-
-    text("app-version", "LOLA Web V4.1");
-
-    recalculate();
-
-    showPage("summary", false);
-
-});
