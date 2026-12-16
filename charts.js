@@ -1,4 +1,4 @@
-/* LOLA — Graphiques patrimoniaux V4.2 */
+/* LOLA — Graphiques patrimoniaux V4.3 */
 (() => {
     'use strict';
     const palette = ['#101d30', '#bba17a', '#73869a', '#287356', '#a74d4d'];
@@ -19,7 +19,7 @@
         schedule(); }) : null;
     function schedule() { if (queued)
         return; queued = true; requestAnimationFrame(() => { queued = false; if (current)
-        render(current); }); }
+        safeRender(current); }); }
     function style() { if ($('lola-chart-style'))
         return; const s = document.createElement('style'); s.id = 'lola-chart-style'; s.textContent = `.lc{margin:20px 0;padding:20px 0;border-top:1px solid var(--border,#e1e5eb);color:var(--ink,#152238);min-width:0}.lc h3{font-size:17px;margin:0 0 6px}.lc p{font-size:13px;color:var(--muted,#77818f);margin:6px 0 14px}.lc svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}.lc-legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;margin:12px 0}.lc-legend span{display:inline-flex;align-items:center;gap:7px}.lc-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}.lc-readout{min-height:44px;font-size:13px;padding:10px 12px;background:var(--surface-soft,#f3f4f6);border-radius:6px;line-height:1.6}.lc details{margin-top:14px;font-size:12px}.lc summary{cursor:pointer}.lc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.lc td,.lc th{padding:8px;text-align:right;border-bottom:1px solid var(--border,#e1e5eb)}.lc td:first-child,.lc th:first-child{text-align:left}.lc-table{overflow-x:auto}.lc-empty{font-size:13px;color:var(--muted,#77818f)}@media(max-width:600px){.lc{padding:12px 0}.lc h3{font-size:15px}.lc-legend{gap:8px 12px}}`; document.head.append(s); }
     function annual(series, n, initial = false) { if (!Array.isArray(series))
@@ -106,7 +106,10 @@
             line('strategy-budget-chart', 'Budget mensuel consacré au logement', 'Flux personnels moyens annuels ; la faisabilité bancaire est évaluée séparément.', labels.slice(1), [A, B].map((v, i) => s(v.name, average(v.out, n), palette[i])));
         }
     }
-    window.LolaCharts = { version: '4.2', render };
+    function safeRender(state) {
+        try { render(state); } catch (error) { console.warn('Graphique indisponible', error); }
+    }
+    window.LolaCharts = { version: '4.3', render: safeRender };
     window.addEventListener('resize', schedule);
     document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS' && e.target.open && !e.target.closest('.lc'))
         schedule(); }, true);
