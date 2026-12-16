@@ -1893,58 +1893,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function renderFunding() {
-
         const a = state.result.result;
-
-        const tenant = a.tenant_principal;
-
-        const owner = a.owner_principal;
-
+        // Contributions effectivement mobilisées pendant la détention.
+        const tenant = Math.max(0, a.rent_total - a.distributions);
+        const owner = a.equity + a.effort;
         const total = tenant + owner;
-
-        const share = total > 0
-            ? tenant / total * 100
-            : 0;
-
-        html("funding-statement", `
-
-            <h3>Qui rembourse le capital emprunté ?</h3>
-
-            ${total > 0 ? `
-
-                <div class="stacked-bar">
-
-                    <div class="bar-segment bar-tenant"
-                        style="width:${share}%">
-                        ${share >= 15 ? percent(share) : ""}
-                    </div>
-
-                    <div class="bar-segment bar-owner"
-                        style="width:${100 - share}%">
-                        ${100 - share >= 15 ? percent(100 - share) : ""}
-                    </div>
-
+        const share = total > 0 ? tenant / total * 100 : 0;
+        html("funding-statement", total > 0 ? `
+            <section class="visual-block">
+                <h3>Qui finance votre investissement ?</h3>
+                <p class="visual-note">Apport et dépenses couvertes pendant ${state.inputs.horizon} ans, hors sortie.</p>
+                <div class="visual-total">${money(total)}</div>
+                <div class="contribution-bar" role="img" aria-label="Locataire ${percent(share)}, propriétaire ${percent(100-share)}">
+                    <div class="contribution-tenant" style="width:${share}%">${share >= 15 ? percent(share) : ""}</div>
+                    <div class="contribution-owner" style="width:${100-share}%">${100-share >= 15 ? percent(100-share) : ""}</div>
                 </div>
-
-            ` : ""}
-
-            ${statement("", [
-
-                ["Capital financé par les loyers", money(tenant)],
-
-                ["Capital financé personnellement", money(owner)],
-
-                ["Capital total remboursé", money(total), "subtotal"]
-
-            ])}
-
-            <p class="statement-note">
-                Convention d'affectation : les loyers financent
-                d'abord les charges, les intérêts et l'assurance,
-                puis le remboursement du capital.
-            </p>
-
-        `);
+                <div class="contribution-labels">
+                    <div><span>Locataire · ${percent(share)}</span><strong>${money(tenant)}</strong><small>Loyers mobilisés</small></div>
+                    <div><span>Vous · ${percent(100-share)}</span><strong>${money(owner)}</strong><small>Apport et efforts cumulés</small></div>
+                </div>
+                <p class="visual-note">${owner > 0 ? `Pour 1 € engagé personnellement, ${(tenant/owner).toLocaleString("fr-FR", {minimumFractionDigits:2, maximumFractionDigits:2}) + " €"} environ proviennent du locataire.` : "Aucun apport ni effort personnel sur cette période."} Les excédents distribués sont exclus. Le crédit restant dû et les flux de sortie ne sont pas inclus.</p>
+            </section>` : "");
     }
 
     function renderPersonal() {
@@ -2573,6 +2542,8 @@ document.addEventListener("DOMContentLoaded", () => {
             p,
             state.optimization
         );
+
+        state.optimizationResult = variants;
 
         target.innerHTML = `
 
