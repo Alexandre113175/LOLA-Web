@@ -1818,6 +1818,19 @@ const Finance = (() => {
        14 — CAPACITÉ D'EMPRUNT
        ===================================================== */
 
+    // Mensualité équivalente aux charges annuelles maximales sur la durée
+    // restante du prêt. Les échéances incluent capital, intérêts et assurance.
+    // Avec les prêts amortissables de LOLA (assurance constante ou décroissante),
+    // la première période de 12 mois est normalement la plus coûteuse.
+    function maximumAnnualPayment(serviceSeries, startMonth = 0) {
+        let maximum = 0;
+        // Fenêtres annuelles à partir de la date d'évaluation bancaire.
+        for (let i = startMonth; i < serviceSeries.length; i += 12) {
+            maximum = Math.max(maximum, sum(serviceSeries.slice(i, i + 12)) / 12);
+        }
+        return maximum;
+    }
+
     function borrowingCapacity(
         income,
         existingDebtPayments,
@@ -1870,6 +1883,8 @@ const Finance = (() => {
             debt_limit: debtLimit,
 
             existing_payments: existingDebtPayments,
+
+            gross_rental_income: rentalIncome,
 
             remaining_payment: availablePayment,
 
@@ -2972,9 +2987,11 @@ const Finance = (() => {
             p.salary,
 
             p.other_loans +
-            mean(result.service_series.slice(0, 12)),
+            maximumAnnualPayment(result.service_series),
 
-            mean(result.rent_series.slice(0, 12)),
+            // Décote bancaire appliquée au loyer brut contractuel.
+            // La vacance et le délai de location restent dans la trésorerie.
+            p.rent,
 
             p.bank_rent_share,
 
@@ -3206,6 +3223,7 @@ const Finance = (() => {
 
         personalBudget,
         borrowingCapacity,
+        maximumAnnualPayment,
 
         stressCase,
         personalReserve,
