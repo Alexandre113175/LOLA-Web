@@ -5,14 +5,14 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=6.0.0" />
-    <script defer src="fiscality.js?v=6.0.0"></script>
-    <script defer src="finance.js?v=6.0.0"></script>
-    <script defer src="storage.js?v=6.0.0"></script>
-    <script defer src="charts.js?v=6.0.0"></script>
-    <script defer src="app.js?v=6.0.0"></script>
-    <script defer src="interface.js?v=6.0.0"></script>
-    <script defer src="tests.js?v=6.0.0"></script>
+    <link rel="stylesheet" href="style.css?v=6.1.0" />
+    <script defer src="fiscality.js?v=6.1.0"></script>
+    <script defer src="finance.js?v=6.1.0"></script>
+    <script defer src="storage.js?v=6.1.0"></script>
+    <script defer src="charts.js?v=6.1.0"></script>
+    <script defer src="app.js?v=6.1.0"></script>
+    <script defer src="interface.js?v=6.1.0"></script>
+    <script defer src="tests.js?v=6.1.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -134,51 +134,210 @@
               <button id="before" aria-pressed="true">Avant fiscalité</button
               ><button id="after" aria-pressed="false">Après fiscalité</button>
             </div>
-            <button id="configure-tax" aria-haspopup="dialog">Paramètres fiscaux</button>
+            <button id="configure-tax" aria-haspopup="dialog">Revenus et fiscalité</button>
             <small id="tax-summary" role="status"></small>
           </section>
           <dialog id="tax-dialog" aria-labelledby="tax-title" class="metric-dialog">
             <div class="dialog-header">
-              <h2 id="tax-title">Fiscalité du projet</h2>
+              <h2 id="tax-title">Revenus et fiscalité</h2>
               <button type="button" class="icon-button" id="close-tax" aria-label="Fermer">×</button>
             </div>
-            <p>
-              France · Location longue durée en direct, un seul logement, activité nouvelle au 1ᵉʳ janvier
-              2026. Résident affilié en France. Estimation à législation constante.
-            </p>
-            <form id="tax-form">
-              <div class="tax-grid">
-                <label
-                  >Régime<select name="regime" required>
-                    <option value="">Choisir</option>
-                    <option value="micro">Micro-foncier</option>
-                    <option value="real">Foncier réel</option>
-                    <option value="bic">LMNP micro-BIC</option>
-                    <option value="lmnp">LMNP réel</option>
-                  </select></label
-                >
-                <label
-                  >Tranche marginale<select name="tmi" required>
-                    <option value="">Choisir</option>
-                    <option value="0">0 %</option>
-                    <option value="11">11 %</option>
-                    <option value="30">30 %</option>
-                    <option value="41">41 %</option>
-                    <option value="45">45 %</option>
-                  </select></label
-                >
+            <form id="tax-form" novalidate>
+              <ol class="ir-steps" aria-label="Étapes du calcul">
+                <li>1 · Mon foyer</li>
+                <li>2 · Mon bien</li>
+                <li>3 · Mon bilan</li>
+              </ol>
+              <section id="ir-home">
+                <h3 tabindex="-1">Combien d’impôt sur mes revenus actuels ?</h3>
+                <p>
+                  Entre le net imposable de ta fiche de paie. Tu verras l’impôt sur tes revenus, puis l’effet
+                  des loyers.
+                </p>
+                <div class="tax-grid">
+                  <label class="ir-full"
+                    >Méthode de calcul
+                    <select name="method">
+                      <option value="auto">Calculer à partir de mes revenus</option>
+                      <option value="manual">Je connais déjà ma tranche marginale</option>
+                    </select>
+                  </label>
+                </div>
+                <div id="ir-auto">
+                  <div class="tax-grid">
+                    <label
+                      >Déclaration de revenus<select name="family">
+                        <option value="single">Individuelle</option>
+                        <option value="couple">Mariage ou Pacs · commune</option>
+                        <option value="isolated">Parent isolé · case T</option>
+                      </select></label
+                    >
+                    <label
+                      >Enfants à charge exclusive<input type="text" inputmode="numeric" name="children"
+                    /></label>
+                  </div>
+                  <small
+                    >En concubinage, renseigne uniquement ta déclaration. La case T suppose que tu vives seul
+                    avec au moins un enfant à charge et remplisses les conditions. Garde alternée, veuvage et
+                    demi-parts particulières hors périmètre.</small
+                  >
+                  <div class="tax-grid">
+                    <label
+                      >Période des salaires<select name="period">
+                        <option value="annual">Année complète</option>
+                        <option value="monthly">Moyenne mensuelle × 12</option>
+                      </select></label
+                    >
+                    <label
+                      >Mon salaire net imposable (€)<input
+                        name="wage"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="À renseigner"
+                    /></label>
+                    <label data-couple
+                      >Salaire net imposable du conjoint (€)<input
+                        name="partner"
+                        type="text"
+                        inputmode="decimal"
+                    /></label>
+                  </div>
+                  <details>
+                    <summary>Où trouver le net imposable ?</summary>
+                    <p>
+                      Sur le bulletin de décembre, regarde le cumul « net imposable » ou « net fiscal » de
+                      l’année. Tu peux aussi reprendre la case 1AJ, et 1BJ pour ton conjoint. Inclus les
+                      primes imposables. LOLA déduit automatiquement les frais professionnels.
+                    </p>
+                  </details>
+                  <details id="ir-advanced">
+                    <summary>Frais réels, autres revenus et avantages fiscaux</summary>
+                    <p>
+                      Tous ces montants sont annuels. Laisse les frais réels vides pour garder le forfait de
+                      10 % par salarié. En cas d’option aux frais réels, ajoute les remboursements imposables
+                      aux salaires.
+                    </p>
+                    <div class="tax-grid">
+                      <label
+                        >Mes frais réels (€)<input
+                          type="text"
+                          inputmode="decimal"
+                          name="actual"
+                          placeholder="Forfait de 10 %"
+                      /></label>
+                      <label data-couple
+                        >Frais réels du conjoint (€)<input
+                          type="text"
+                          inputmode="decimal"
+                          name="partnerActual"
+                          placeholder="Forfait de 10 %"
+                      /></label>
+                      <label
+                        >Autres revenus nets au barème (€)<input type="text" inputmode="decimal" name="other"
+                      /></label>
+                      <label
+                        >Charges déductibles du revenu global (€)<input
+                          type="text"
+                          inputmode="decimal"
+                          name="deductions"
+                      /></label>
+                      <label
+                        >Réductions d’impôt (€)<input type="text" inputmode="decimal" name="reductions"
+                      /></label>
+                      <label
+                        >Crédits d’impôt (€)<input type="text" inputmode="decimal" name="credits"
+                      /></label>
+                    </div>
+                    <small
+                      >Hors projet, autres locations, revenus à taux fixe et autres activités
+                      professionnelles. Saisis les charges admises après plafonnement (ex. PER) et l’avantage
+                      fiscal déjà calculé, hors prélèvement à la source. Une réduction diminue l’impôt jusqu’à
+                      zéro. Un crédit peut donner lieu à un remboursement.</small
+                    >
+                  </details>
+                  <div id="ir-live" aria-live="polite"></div>
+                  <div class="tax-grid">
+                    <label class="ir-full"
+                      >Budget du foyer · net à payer avant impôt (€/mois)<input
+                        name="cash"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="Facultatif"
+                    /></label>
+                  </div>
+                  <small
+                    >Utilise le montant disponible avant prélèvement à la source, pour le foyer entier. Il
+                    sert au budget et à la banque. Le net imposable peut être supérieur. L’IR calculé remplace
+                    la saisie manuelle dans le budget des deux vues. Seul le supplément lié au bien entre dans
+                    le cash-flow après fiscalité.</small
+                  >
+                  <button id="ir-save" type="button">Enregistrer mes revenus sans choisir de bien</button>
+                </div>
+                <div id="ir-manual" hidden>
+                  <label
+                    >Tranche marginale d’imposition (TMI)<select name="tmi">
+                      <option value="">Choisir</option>
+                      <option value="0">0 %</option>
+                      <option value="11">11 %</option>
+                      <option value="30">30 %</option>
+                      <option value="41">41 %</option>
+                      <option value="45">45 %</option>
+                    </select></label
+                  >
+                  <p>
+                    Retrouve le taux marginal sur ton avis d’impôt. C’est le taux de la dernière tranche de
+                    revenu, distinct de ton taux moyen et du prélèvement à la source. Cette méthode rapide
+                    applique ce taux à toute la base locative et conserve l’IR manuel du budget. Elle ignore
+                    les changements de tranche et la décote.
+                  </p>
+                </div>
+              </section>
+              <section id="ir-property" hidden>
+                <h3 tabindex="-1">Comment loues-tu le logement ?</h3>
+                <p>
+                  Un seul logement en direct, en France, pour un résident affilié en France. Location longue
+                  durée débutant le 1ᵉʳ janvier, hors tourisme, SCI et résidences avec services.
+                </p>
+                <div class="tax-grid">
+                  <label
+                    >Type de location<select name="lease">
+                      <option value="">Choisir le bail</option>
+                      <option value="bare">Nue · sans mobilier</option>
+                      <option value="furnished">Meublée · longue durée</option>
+                    </select></label
+                  >
+                  <label>Régime à simuler<select name="regime"></select></label>
+                </div>
+                <div id="ir-lesson"></div>
+                <div id="tax-fields"></div>
+                <div id="ir-check" aria-live="polite"></div>
+              </section>
+              <section id="ir-review" hidden>
+                <h3 tabindex="-1">Quel supplément d’impôt prévoir ?</h3>
+                <div id="ir-result"></div>
+              </section>
+              <p id="tax-error" role="alert" tabindex="-1"></p>
+              <div class="ir-actions">
+                <button type="button" id="ir-back">Retour</button>
+                <button type="submit" class="tax-apply" id="ir-next">Passer au bien</button>
               </div>
-              <div id="tax-fields"></div>
-              <p id="tax-error" role="alert"></p>
-              <button class="tax-apply">Appliquer et voir après fiscalité</button>
+              <small class="ir-note"
+                >Estimation en France métropolitaine au barème 2026 sur les revenus 2025, maintenu par
+                hypothèse. Les informations du foyer restent dans ce navigateur et figurent dans l’export du
+                projet.</small
+              >
             </form>
+
             <details class="detail-panel">
               <summary>Hypothèses et exclusions</summary>
               <p>
-                IR approximatif à TMI constante sur la base nette, hors quotient, décote, CSG déductible, IFI,
-                contributions sur hauts revenus et crédits d’impôt. Impôt de l’année réparti sur ses douze
-                mois, hors décalage de recouvrement. Taux du placement alternatif à saisir net de frais et
-                d’impôts en mode après fiscalité.
+                Mode revenus · différence entre deux calculs du foyer à barème constant, avec quotient,
+                plafonnement, décote et seuil de recouvrement. Revenus et charges du foyer supposés constants.
+                Pour la CSG déductible sur la base locative, décalage conventionnel à l’année suivante (6,8
+                %), hors effet après sortie. Mode TMI · approximation à taux constant sans CSG déductible.
+                Hors IFI, CEHR, CDHR, régimes spéciaux et calcul des plafonds de réductions ou crédits. Impôt
+                de l’année réparti sur ses douze mois, hors décalage de recouvrement. Taux du placement
+                alternatif à saisir net de frais et d’impôts en mode après fiscalité.
               </p>
               <p>
                 Nu ordinaire, hors dispositifs spéciaux. Micro jusqu’à 15 000 € de recettes hors charges,
@@ -212,10 +371,58 @@
             <details class="detail-panel">
               <summary>Références · 17 décembre 2026</summary>
               <p>
-                CGI, art. 31, 32, 39 C, 50-0, 155, 156, 150 U à VC et 1609 nonies G. Vérifier l’éligibilité
-                avant décision.
+                CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
+                l’éligibilité avant décision.
               </p>
               <ul>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1419"
+                    >Service Public · Barème de l’IR</a
+                  >
+                </li>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"
+                    >Service Public · Frais professionnels</a
+                  >
+                </li>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F34328"
+                    >Service Public · Quotient, décote et calcul</a
+                  >
+                </li>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2705"
+                    >Service Public · Couples et enfants</a
+                  >
+                </li>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35120"
+                    >Service Public · Parent isolé</a
+                  >
+                </li>
+                <li>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2329"
+                    >Service Public · CSG déductible</a
+                  >
+                </li>
                 <li>
                   <a
                     href="https://www.impots.gouv.fr/particulier/location-vide-de-meubles"
