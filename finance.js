@@ -1,3259 +1,2501 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Moteur financier indépendant
-   Web V1.0
+   Web V6
    ========================================================= */
 
 "use strict";
 
+const TaxEngine = typeof module !== "undefined" ? require("./fiscality.js") : Fiscality;
 const Finance = (() => {
+  const EPS = 1e-8;
 
-    const EPS = 1e-8;
+  const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-    const sum = values =>
-        values.reduce((total, value) => total + value, 0);
+  const mean = (values) => (values.length ? sum(values) / values.length : 0);
 
-    const mean = values =>
-        values.length ? sum(values) / values.length : 0;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-    const clamp = (value, min, max) =>
-        Math.min(max, Math.max(min, value));
+  const ratio = (numerator, denominator) => (denominator > EPS ? numerator / denominator : null);
 
-    const ratio = (numerator, denominator) =>
-        denominator > EPS ? numerator / denominator : null;
+  const zeros = (length) => Array(length).fill(0);
 
-    const zeros = length => Array(length).fill(0);
+  const close = (a, b) => Math.abs(a - b) <= 0.00001 + 1e-9 * Math.max(Math.abs(a), Math.abs(b));
 
-    const close = (a, b) =>
-        Math.abs(a - b) <=
-        0.00001 + 1e-9 * Math.max(Math.abs(a), Math.abs(b));
-
-    function assert(condition, message) {
-        if (!condition) {
-            throw new Error(message);
-        }
+  function assert(condition, message) {
+    if (!condition) {
+      throw new Error(message);
     }
+  }
 
-
-    /* =====================================================
+  /* =====================================================
        01 — HYPOTHÈSES PAR DÉFAUT
        ===================================================== */
 
-    const DEFAULTS = Object.freeze({
+  const DEFAULTS = Object.freeze({
+    city: "",
+    afterTax: false,
+    fiscal: null,
+    theme: "neutral",
 
-        city: "",
-        theme: "neutral",
+    // Acquisition
+    price: 0,
+    surface: 0,
+    notary: 0,
+    acquisition_fee: null,
+    agency: 0,
+    works: 0,
+    furniture: 0,
+    market_before_works: null,
+    market_value: null,
 
-        // Acquisition
-        price: 0,
-        surface: 0,
-        notary: 0,
-        acquisition_fee: null,
-        agency: 0,
-        works: 0,
-        furniture: 0,
-        market_before_works: null,
-        market_value: null,
+    // Financement
+    bank: 0,
+    equity: 0,
+    years: 20,
+    rate: 0,
+    insurance: 0,
+    insurance_on_balance: false,
 
-        // Financement
-        bank: 0,
-        equity: 0,
-        years: 20,
-        rate: 0,
-        insurance: 0,
-        insurance_on_balance: false,
+    // Revenus locatifs
+    rent: 0,
+    vacancy: 0,
+    vacancy_actual: false,
+    vacancy_start: 12,
+    letting_delay: 0,
+    rent_growth: 0,
 
-        // Revenus locatifs
-        rent: 0,
-        vacancy: 0,
-        vacancy_actual: false,
-        vacancy_start: 12,
-        letting_delay: 0,
-        rent_growth: 0,
+    // Charges
+    charges: 0,
+    tax: 0,
+    upkeep: 0,
+    pno: 0,
+    management: 0,
+    gli: 0,
+    extra_annual: 0,
+    vacancy_charges: 0,
+    cost_growth: 0,
 
-        // Charges
-        charges: 0,
-        tax: 0,
-        upkeep: 0,
-        pno: 0,
-        management: 0,
-        gli: 0,
-        extra_annual: 0,
-        vacancy_charges: 0,
-        cost_growth: 0,
+    // Travaux futurs
+    exceptional: 0,
+    exceptional_year: 5,
+    capex_events: [],
 
-        // Travaux futurs
-        exceptional: 0,
-        exceptional_year: 5,
-        capex_events: [],
+    // Patrimoine et sortie
+    horizon: 10,
+    growth: 0,
+    sale_fee: 0,
+    ira: 0,
+    sell: true,
 
-        // Patrimoine et sortie
-        horizon: 10,
-        growth: 0,
-        sale_fee: 0,
-        ira: 0,
-        sell: true,
+    // Situation personnelle
+    salary: 0,
+    tax_income: 0,
+    living: 0,
+    other_loans: 0,
 
-        // Situation personnelle
-        salary: 0,
-        tax_income: 0,
-        living: 0,
-        other_loans: 0,
+    // Logement personnel
+    housing_rent: 0,
+    housing_charges: 0,
+    housing_energy: 0,
+    housing_insurance: 0,
+    housing_growth: 0,
 
-        // Logement personnel
-        housing_rent: 0,
-        housing_charges: 0,
-        housing_energy: 0,
-        housing_insurance: 0,
-        housing_growth: 0,
+    // Épargne et liquidités
+    initial_liquidity: 0,
+    savings_rate: 0,
+    minimum_reserve: 0,
 
-        // Épargne et liquidités
-        initial_liquidity: 0,
-        savings_rate: 0,
-        minimum_reserve: 0,
+    // Hypothèses bancaires
+    bank_rent_share: 70,
+    max_debt_ratio: 35,
 
-        // Hypothèses bancaires
-        bank_rent_share: 70,
-        max_debt_ratio: 35,
+    // Objectifs
+    required_return: 5,
+    inflation: 2,
+    effort_target: 300,
+    equity_target: null,
+    gross_yield_target: 0,
+    require_self_financing: false,
+  });
 
-        // Objectifs
-        required_return: 5,
-        inflation: 2,
-        effort_target: 300,
-        equity_target: null,
-        gross_yield_target: 0,
-        require_self_financing: false
+  function defaults() {
+    return JSON.parse(JSON.stringify(DEFAULTS));
+  }
 
-    });
-
-    function defaults() {
-        return JSON.parse(JSON.stringify(DEFAULTS));
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        02 — VALIDATION DES HYPOTHÈSES
        ===================================================== */
 
-    function normalize(input = {}) {
+  function normalize(input = {}) {
+    const p = {
+      ...defaults(),
+      ...input,
+    };
 
-        const p = {
-            ...defaults(),
-            ...input
-        };
+    if (p.fiscal) p.fiscal = TaxEngine.config(p.fiscal);
+    p.afterTax = p.afterTax === true;
+    if (p.afterTax && !p.fiscal) throw Error("Fiscalité à configurer.");
+    const nonNegative = [
+      "price",
+      "surface",
+      "notary",
+      "agency",
+      "works",
+      "furniture",
+      "bank",
+      "equity",
+      "rate",
+      "insurance",
+      "rent",
+      "vacancy",
+      "letting_delay",
+      "charges",
+      "tax",
+      "upkeep",
+      "pno",
+      "management",
+      "gli",
+      "extra_annual",
+      "vacancy_charges",
+      "exceptional",
+      "sale_fee",
+      "ira",
+      "salary",
+      "tax_income",
+      "living",
+      "other_loans",
+      "housing_rent",
+      "housing_charges",
+      "housing_energy",
+      "housing_insurance",
+      "initial_liquidity",
+      "minimum_reserve",
+      "bank_rent_share",
+      "max_debt_ratio",
+      "effort_target",
+      "gross_yield_target",
+    ];
 
-        const nonNegative = [
-            "price", "surface", "notary", "agency",
-            "works", "furniture", "bank", "equity",
-            "rate", "insurance", "rent", "vacancy",
-            "letting_delay", "charges", "tax", "upkeep",
-            "pno", "management", "gli", "extra_annual",
-            "vacancy_charges", "exceptional",
-            "sale_fee", "ira", "salary", "tax_income",
-            "living", "other_loans", "housing_rent",
-            "housing_charges", "housing_energy",
-            "housing_insurance", "initial_liquidity",
-            "minimum_reserve", "bank_rent_share",
-            "max_debt_ratio", "effort_target",
-            "gross_yield_target"
-        ];
+    for (const key of nonNegative) {
+      p[key] = Number(p[key]);
 
-        for (const key of nonNegative) {
-
-            p[key] = Number(p[key]);
-
-            assert(
-                Number.isFinite(p[key]) && p[key] >= 0,
-                `Hypothèse invalide : ${key}`
-            );
-        }
-
-        const growthRates = [
-            "growth",
-            "rent_growth",
-            "cost_growth",
-            "housing_growth",
-            "required_return",
-            "savings_rate",
-            "inflation"
-        ];
-
-        for (const key of growthRates) {
-
-            p[key] = Number(p[key]);
-
-            assert(
-                Number.isFinite(p[key]) && p[key] > -100,
-                `Taux invalide : ${key}`
-            );
-        }
-
-        const optionalAmounts = [
-            "market_value",
-            "market_before_works",
-            "acquisition_fee",
-            "equity_target"
-        ];
-
-        for (const key of optionalAmounts) {
-
-            if (p[key] === null || p[key] === "") {
-                p[key] = null;
-            } else {
-
-                p[key] = Number(p[key]);
-
-                assert(
-                    Number.isFinite(p[key]) && p[key] >= 0,
-                    `Montant invalide : ${key}`
-                );
-            }
-        }
-
-        for (const key of [
-            "years",
-            "horizon",
-            "letting_delay",
-            "exceptional_year",
-            "vacancy_start"
-        ]) {
-
-            p[key] = Number(p[key]);
-
-            assert(
-                Number.isInteger(p[key]),
-                `Nombre entier attendu : ${key}`
-            );
-        }
-
-        assert(
-            p.years >= 1 && p.years <= 50,
-            "Durée du crédit : 1 à 50 ans."
-        );
-
-        assert(
-            p.horizon >= 1 && p.horizon <= 50,
-            "Horizon : 1 à 50 ans."
-        );
-
-        assert(
-            p.vacancy <= 12,
-            "La vacance ne peut dépasser 12 mois par an."
-        );
-
-        assert(
-            p.vacancy_start >= 1 &&
-            p.vacancy_start <= 12,
-            "Mois de vacance invalide."
-        );
-
-        assert(
-            p.exceptional_year >= 1,
-            "Année des travaux invalide."
-        );
-
-        assert(
-            p.management + p.gli <= 100,
-            "Gestion et GLI dépassent les loyers."
-        );
-
-        assert(
-            p.sale_fee <= 100 &&
-            p.bank_rent_share <= 100 &&
-            p.max_debt_ratio <= 100,
-            "Pourcentage invalide."
-        );
-
-        assert(
-            Array.isArray(p.capex_events),
-            "Calendrier de travaux invalide."
-        );
-
-        p.capex_events = p.capex_events.map(event => {
-
-            const year = Number(
-                Array.isArray(event) ? event[0] : event.year
-            );
-
-            const amount = Number(
-                Array.isArray(event) ? event[1] : event.amount
-            );
-
-            assert(
-                Number.isInteger(year) &&
-                year >= 1 &&
-                Number.isFinite(amount) &&
-                amount >= 0,
-                "Échéance de travaux invalide."
-            );
-
-            return [year, amount];
-        });
-
-        return p;
+      assert(Number.isFinite(p[key]) && p[key] >= 0, `Hypothèse invalide : ${key}`);
     }
 
+    const growthRates = [
+      "growth",
+      "rent_growth",
+      "cost_growth",
+      "housing_growth",
+      "required_return",
+      "savings_rate",
+      "inflation",
+    ];
 
-    /* =====================================================
+    for (const key of growthRates) {
+      p[key] = Number(p[key]);
+
+      assert(Number.isFinite(p[key]) && p[key] > -100, `Taux invalide : ${key}`);
+    }
+
+    const optionalAmounts = ["market_value", "market_before_works", "acquisition_fee", "equity_target"];
+
+    for (const key of optionalAmounts) {
+      if (p[key] === null || p[key] === "") {
+        p[key] = null;
+      } else {
+        p[key] = Number(p[key]);
+
+        assert(Number.isFinite(p[key]) && p[key] >= 0, `Montant invalide : ${key}`);
+      }
+    }
+
+    for (const key of ["years", "horizon", "letting_delay", "exceptional_year", "vacancy_start"]) {
+      p[key] = Number(p[key]);
+
+      assert(Number.isInteger(p[key]), `Nombre entier attendu : ${key}`);
+    }
+
+    assert(p.years >= 1 && p.years <= 50, "Durée du crédit : 1 à 50 ans.");
+
+    assert(p.horizon >= 1 && p.horizon <= 50, "Horizon : 1 à 50 ans.");
+
+    assert(p.vacancy <= 12, "La vacance ne peut dépasser 12 mois par an.");
+
+    assert(p.vacancy_start >= 1 && p.vacancy_start <= 12, "Mois de vacance invalide.");
+
+    assert(p.exceptional_year >= 1, "Année des travaux invalide.");
+
+    assert(p.management + p.gli <= 100, "Gestion et GLI dépassent les loyers.");
+
+    assert(p.sale_fee <= 100 && p.bank_rent_share <= 100 && p.max_debt_ratio <= 100, "Pourcentage invalide.");
+
+    assert(Array.isArray(p.capex_events), "Calendrier de travaux invalide.");
+
+    p.capex_events = p.capex_events.map((event) => {
+      const year = Number(Array.isArray(event) ? event[0] : event.year);
+
+      const amount = Number(Array.isArray(event) ? event[1] : event.amount);
+
+      assert(
+        Number.isInteger(year) && year >= 1 && Number.isFinite(amount) && amount >= 0,
+        "Échéance de travaux invalide.",
+      );
+
+      return [year, amount];
+    });
+
+    return p;
+  }
+
+  /* =====================================================
        03 — ACTUALISATION ET CAPITALISATION
        ===================================================== */
 
-    function monthlyRate(annualRate) {
+  function monthlyRate(annualRate) {
+    assert(Number.isFinite(annualRate) && annualRate > -100, "Taux annuel invalide.");
 
-        assert(
-            Number.isFinite(annualRate) &&
-            annualRate > -100,
-            "Taux annuel invalide."
-        );
+    return Math.expm1(Math.log1p(annualRate / 100) / 12);
+  }
 
-        return Math.expm1(
-            Math.log1p(annualRate / 100) / 12
-        );
+  function npv(flows, annualRate) {
+    const logFactor = Math.log1p(annualRate / 100) / 12;
+
+    assert(Number.isFinite(logFactor), "Taux d'actualisation invalide.");
+
+    return sum(flows.map((flow, month) => flow * Math.exp(-logFactor * month)));
+  }
+
+  function futureValue(initial, monthlyContribution, annualRate, months) {
+    const r = monthlyRate(annualRate);
+
+    let value = initial;
+
+    for (let i = 0; i < months; i++) {
+      value = value * (1 + r) + monthlyContribution;
     }
 
-    function npv(flows, annualRate) {
+    return value;
+  }
 
-        const logFactor =
-            Math.log1p(annualRate / 100) / 12;
-
-        assert(
-            Number.isFinite(logFactor),
-            "Taux d'actualisation invalide."
-        );
-
-        return sum(
-            flows.map((flow, month) =>
-                flow * Math.exp(-logFactor * month)
-            )
-        );
-    }
-
-    function futureValue(
-        initial,
-        monthlyContribution,
-        annualRate,
-        months
-    ) {
-
-        const r = monthlyRate(annualRate);
-
-        let value = initial;
-
-        for (let i = 0; i < months; i++) {
-            value = value * (1 + r) +
-                monthlyContribution;
-        }
-
-        return value;
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        04 — TRI : CONTRÔLE DE L'UNICITÉ
        ===================================================== */
 
-    function irrStatus(flows) {
-
-        if (!flows.every(Number.isFinite)) {
-            return {
-                rate: null,
-                status: "Flux non finis."
-            };
-        }
-
-        const nonzero = flows
-            .map((value, index) => ({ value, index }))
-            .filter(item => Math.abs(item.value) > EPS);
-
-        if (nonzero.length < 2) {
-            return {
-                rate: null,
-                status: "Flux insuffisants."
-            };
-        }
-
-        const first = nonzero[0];
-        const last = nonzero[nonzero.length - 1];
-
-        if (first.value >= 0 || last.value <= 0) {
-            return {
-                rate: null,
-                status:
-                    "TRI investisseur non établi. Privilégier la VAN."
-            };
-        }
-
-        const f = flows.slice(
-            first.index,
-            last.index + 1
-        );
-
-        let signChanges = 0;
-
-        for (let i = 1; i < nonzero.length; i++) {
-
-            if (
-                Math.sign(nonzero[i].value) !==
-                Math.sign(nonzero[i - 1].value)
-            ) {
-                signChanges++;
-            }
-        }
-
-        function discountedValue(z) {
-
-            const maxExponent = Math.max(
-                0,
-                -z * (f.length - 1)
-            );
-
-            return sum(
-                f.map((value, t) =>
-                    value * Math.exp(
-                        -z * t - maxExponent
-                    )
-                )
-            );
-        }
-
-        let lo = -1;
-        let hi = 1;
-
-        while (discountedValue(lo) <= 0 && lo > -32) {
-            lo *= 2;
-        }
-
-        while (discountedValue(hi) >= 0 && hi < 32) {
-            hi *= 2;
-        }
-
-        if (
-            discountedValue(lo) <= 0 ||
-            discountedValue(hi) >= 0
-        ) {
-            return {
-                rate: null,
-                status: "Racine hors domaine numérique."
-            };
-        }
-
-        for (let i = 0; i < 85; i++) {
-
-            const mid = (lo + hi) / 2;
-
-            if (discountedValue(mid) > 0) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-
-        const root = (lo + hi) / 2;
-
-        // Pour les flux atypiques, vérification
-        // d'une condition suffisante d'unicité.
-
-        if (signChanges !== 1) {
-
-            let prefix = 0;
-            let absolute = 0;
-
-            const maxExponent = Math.max(
-                0,
-                -root * (f.length - 1)
-            );
-
-            for (let i = 0; i < f.length - 1; i++) {
-
-                const term = f[i] * Math.exp(
-                    -root * i - maxExponent
-                );
-
-                prefix += term;
-                absolute += Math.abs(term);
-
-                if (!(prefix < -1e-12 * absolute)) {
-
-                    return {
-                        rate: null,
-                        status:
-                            "Unicité du TRI non établie. " +
-                            "Privilégier la VAN."
-                    };
-                }
-            }
-        }
-
-        const rate = Math.expm1(12 * root) * 100;
-
-        if (!Number.isFinite(rate)) {
-            return {
-                rate: null,
-                status: "TRI hors domaine numérique."
-            };
-        }
-
-        return {
-            rate,
-            status: "TRI unique établi."
-        };
+  function irrStatus(flows) {
+    if (!flows.every(Number.isFinite)) {
+      return {
+        rate: null,
+        status: "Flux non finis.",
+      };
     }
 
-    function irr(flows) {
-        return irrStatus(flows).rate;
+    const nonzero = flows
+      .map((value, index) => ({ value, index }))
+      .filter((item) => Math.abs(item.value) > EPS);
+
+    if (nonzero.length < 2) {
+      return {
+        rate: null,
+        status: "Flux insuffisants.",
+      };
     }
 
+    const first = nonzero[0];
+    const last = nonzero[nonzero.length - 1];
 
-    /* =====================================================
+    if (first.value >= 0 || last.value <= 0) {
+      return {
+        rate: null,
+        status: "TRI investisseur non établi. Privilégier la VAN.",
+      };
+    }
+
+    const f = flows.slice(first.index, last.index + 1);
+
+    let signChanges = 0;
+
+    for (let i = 1; i < nonzero.length; i++) {
+      if (Math.sign(nonzero[i].value) !== Math.sign(nonzero[i - 1].value)) {
+        signChanges++;
+      }
+    }
+
+    function discountedValue(z) {
+      const maxExponent = Math.max(0, -z * (f.length - 1));
+
+      return sum(f.map((value, t) => value * Math.exp(-z * t - maxExponent)));
+    }
+
+    let lo = -1;
+    let hi = 1;
+
+    while (discountedValue(lo) <= 0 && lo > -32) {
+      lo *= 2;
+    }
+
+    while (discountedValue(hi) >= 0 && hi < 32) {
+      hi *= 2;
+    }
+
+    if (discountedValue(lo) <= 0 || discountedValue(hi) >= 0) {
+      return {
+        rate: null,
+        status: "Racine hors domaine numérique.",
+      };
+    }
+
+    for (let i = 0; i < 85; i++) {
+      const mid = (lo + hi) / 2;
+
+      if (discountedValue(mid) > 0) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    const root = (lo + hi) / 2;
+
+    // Pour les flux atypiques, vérification
+    // d'une condition suffisante d'unicité.
+
+    if (signChanges !== 1) {
+      let prefix = 0;
+      let absolute = 0;
+
+      const maxExponent = Math.max(0, -root * (f.length - 1));
+
+      for (let i = 0; i < f.length - 1; i++) {
+        const term = f[i] * Math.exp(-root * i - maxExponent);
+
+        prefix += term;
+        absolute += Math.abs(term);
+
+        if (!(prefix < -1e-12 * absolute)) {
+          return {
+            rate: null,
+            status: "Unicité du TRI non établie. " + "Privilégier la VAN.",
+          };
+        }
+      }
+    }
+
+    const rate = Math.expm1(12 * root) * 100;
+
+    if (!Number.isFinite(rate) || rate <= -100) {
+      return {
+        rate: null,
+        status: "TRI hors domaine numérique.",
+      };
+    }
+
+    return {
+      rate,
+      status: "TRI unique établi.",
+    };
+  }
+
+  function irr(flows) {
+    return irrStatus(flows).rate;
+  }
+
+  /* =====================================================
        05 — STRUCTURE DE L'ACQUISITION
        ===================================================== */
 
-    function acquisition(input) {
+  function acquisition(input) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const notary = p.acquisition_fee === null ? (p.price * p.notary) / 100 : p.acquisition_fee;
 
-        const notary = p.acquisition_fee === null
-            ? p.price * p.notary / 100
-            : p.acquisition_fee;
+    const acquisitionCost = p.price + notary + p.agency + p.works + p.furniture;
 
-        const acquisitionCost =
-            p.price +
-            notary +
-            p.agency +
-            p.works +
-            p.furniture;
+    const total = acquisitionCost + p.bank;
 
-        const total = acquisitionCost + p.bank;
+    const equity = Math.min(p.equity, total);
 
-        const equity = Math.min(p.equity, total);
+    const debt = total - equity;
 
-        const debt = total - equity;
+    const marketBefore = p.market_before_works ?? p.price;
 
-        const marketBefore =
-            p.market_before_works ?? p.price;
+    const market = p.market_value ?? marketBefore;
 
-        const market =
-            p.market_value ?? marketBefore;
+    return {
+      price: p.price,
+      notary,
+      agency: p.agency,
+      works: p.works,
+      furniture: p.furniture,
+      bank: p.bank,
 
-        return {
+      acquisition_cost: acquisitionCost,
+      total,
+      equity,
+      debt,
 
-            price: p.price,
-            notary,
-            agency: p.agency,
-            works: p.works,
-            furniture: p.furniture,
-            bank: p.bank,
+      market_before_works: marketBefore,
+      market,
 
-            acquisition_cost: acquisitionCost,
-            total,
-            equity,
-            debt,
+      purchase_discount: marketBefore - p.price,
 
-            market_before_works: marketBefore,
-            market,
+      value_created_by_works: market - marketBefore,
 
-            purchase_discount:
-                marketBefore - p.price,
+      initial_value_gap: market - acquisitionCost,
 
-            value_created_by_works:
-                market - marketBefore,
+      price_per_sqm: ratio(p.price, p.surface),
 
-            initial_value_gap:
-                market - acquisitionCost,
+      total_per_sqm: ratio(total, p.surface),
+    };
+  }
 
-            price_per_sqm:
-                ratio(p.price, p.surface),
-
-            total_per_sqm:
-                ratio(total, p.surface)
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        06 — ÉCHÉANCIER BANCAIRE
        ===================================================== */
 
-    function loanSchedule(
-        debt,
-        years,
-        rate,
-        insurance,
-        insuranceOnBalance = false,
-        projectionMonths = years * 12
-    ) {
+  function loanSchedule(
+    debt,
+    years,
+    rate,
+    insurance,
+    insuranceOnBalance = false,
+    projectionMonths = years * 12,
+  ) {
+    assert(Number.isFinite(debt) && debt >= 0, "Montant emprunté invalide.");
 
-        assert(
-            Number.isFinite(debt) && debt >= 0,
-            "Montant emprunté invalide."
-        );
+    assert(
+      Number.isInteger(years) &&
+        years > 0 &&
+        Number.isInteger(projectionMonths) &&
+        projectionMonths >= 0 &&
+        Number.isFinite(rate) &&
+        rate >= 0 &&
+        Number.isFinite(insurance) &&
+        insurance >= 0,
+      "Conditions de crédit invalides.",
+    );
 
-        assert(
-            Number.isInteger(years) && years > 0 &&
-            Number.isInteger(projectionMonths) &&
-            projectionMonths >= 0 &&
-            Number.isFinite(rate) && rate >= 0 &&
-            Number.isFinite(insurance) && insurance >= 0,
-            "Conditions de crédit invalides."
-        );
+    const n = years * 12;
 
-        const n = years * 12;
+    // Taux bancaire nominal, et non taux
+    // annuel de capitalisation financière.
 
-        // Taux bancaire nominal, et non taux
-        // annuel de capitalisation financière.
+    const r = rate / 1200;
 
-        const r = rate / 1200;
+    const payment = r === 0 ? debt / n : (debt * r) / -Math.expm1(-n * Math.log1p(r));
 
-        const payment = r === 0
-            ? debt / n
-            : debt * r /
-              (-Math.expm1(-n * Math.log1p(r)));
+    const principal = zeros(projectionMonths);
+    const interest = zeros(projectionMonths);
+    const insuranceSeries = zeros(projectionMonths);
+    const service = zeros(projectionMonths);
+    const balance = zeros(projectionMonths + 1);
 
-        const principal = zeros(projectionMonths);
-        const interest = zeros(projectionMonths);
-        const insuranceSeries = zeros(projectionMonths);
-        const service = zeros(projectionMonths);
-        const balance = zeros(projectionMonths + 1);
+    balance[0] = debt;
 
-        balance[0] = debt;
+    for (let i = 0; i < Math.min(n, projectionMonths); i++) {
+      interest[i] = balance[i] * r;
 
-        for (
-            let i = 0;
-            i < Math.min(n, projectionMonths);
-            i++
-        ) {
+      principal[i] = i === n - 1 ? balance[i] : Math.min(balance[i], Math.max(0, payment - interest[i]));
 
-            interest[i] = balance[i] * r;
+      insuranceSeries[i] = ((insuranceOnBalance ? balance[i] : debt) * insurance) / 1200;
 
-            principal[i] = i === n - 1
-                ? balance[i]
-                : Math.min(
-                    balance[i],
-                    Math.max(0, payment - interest[i])
-                );
+      balance[i + 1] = Math.max(0, balance[i] - principal[i]);
 
-            insuranceSeries[i] = (
-                insuranceOnBalance
-                    ? balance[i]
-                    : debt
-            ) * insurance / 1200;
-
-            balance[i + 1] = Math.max(
-                0,
-                balance[i] - principal[i]
-            );
-
-            service[i] =
-                principal[i] +
-                interest[i] +
-                insuranceSeries[i];
-        }
-
-        assert(
-            close(
-                debt - sum(principal),
-                balance[projectionMonths]
-            ),
-            "Échéancier bancaire incohérent."
-        );
-
-        return {
-            payment,
-            principal,
-            interest,
-            insurance: insuranceSeries,
-            service,
-            balance
-        };
+      service[i] = principal[i] + interest[i] + insuranceSeries[i];
     }
 
+    assert(close(debt - sum(principal), balance[projectionMonths]), "Échéancier bancaire incohérent.");
 
-    /* =====================================================
+    return {
+      payment,
+      principal,
+      interest,
+      insurance: insuranceSeries,
+      service,
+      balance,
+    };
+  }
+
+  /* =====================================================
        07 — OCCUPATION ET VACANCE LOCATIVE
        ===================================================== */
 
-    function occupancySeries(input, months) {
+  function occupancySeries(input, months) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const occupation = [];
 
-        const occupation = [];
+    for (let i = 0; i < months; i++) {
+      let empty;
 
-        for (let i = 0; i < months; i++) {
+      if (p.vacancy_actual) {
+        // Vacance calendaire personnalisable.
+        // Par défaut : fin de chaque année.
 
-            let empty;
+        const month = i % 12;
 
-            if (p.vacancy_actual) {
+        const end = p.vacancy_start - 1;
 
-                // Vacance calendaire personnalisable.
-                // Par défaut : fin de chaque année.
+        const distance = (end - month + 12) % 12;
 
-                const month = i % 12;
+        empty = clamp(p.vacancy - distance, 0, 1);
+      } else {
+        // Vacance lissée sur les douze mois.
 
-                const end = p.vacancy_start - 1;
+        empty = p.vacancy / 12;
+      }
 
-                const distance =
-                    (end - month + 12) % 12;
+      // Le délai de mise en location ne
+      // s'ajoute pas à une vacance existante.
 
-                empty = clamp(
-                    p.vacancy - distance,
-                    0,
-                    1
-                );
+      if (i < p.letting_delay) {
+        empty = 1;
+      }
 
-            } else {
-
-                // Vacance lissée sur les douze mois.
-
-                empty = p.vacancy / 12;
-            }
-
-            // Le délai de mise en location ne
-            // s'ajoute pas à une vacance existante.
-
-            if (i < p.letting_delay) {
-                empty = 1;
-            }
-
-            occupation.push(1 - empty);
-        }
-
-        return occupation;
+      occupation.push(1 - empty);
     }
 
+    return occupation;
+  }
 
-    /* =====================================================
+  /* =====================================================
        08 — VALEUR NETTE DE SORTIE
        ===================================================== */
 
-    function exitComponents(input, value, balance) {
+  function exitComponents(input, value, balance) {
+    const p = input;
 
-        const p = input;
+    const saleFee = p.sell ? (value * p.sale_fee) / 100 : 0;
 
-        const saleFee = p.sell
-            ? value * p.sale_fee / 100
-            : 0;
+    // Convention française de plafonnement :
+    // six mois d'intérêts et 3 % du capital.
+    // À adapter si contrat ou juridiction différents.
 
-        // Convention française de plafonnement :
-        // six mois d'intérêts et 3 % du capital.
-        // À adapter si contrat ou juridiction différents.
+    const penaltyRate = Math.min(p.ira / 100, p.rate / 200, 0.03);
 
-        const penaltyRate = Math.min(
-            p.ira / 100,
-            p.rate / 200,
-            0.03
-        );
+    const penalty = p.sell ? balance * penaltyRate : 0;
 
-        const penalty = p.sell
-            ? balance * penaltyRate
-            : 0;
+    return {
+      value,
+      balance,
+      sale_fee: saleFee,
+      ira: penalty,
+      net: value - balance - saleFee - penalty,
+    };
+  }
 
-        return {
-            value,
-            balance,
-            sale_fee: saleFee,
-            ira: penalty,
-            net: value - balance - saleFee - penalty
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        09 — PROJECTION IMMOBILIÈRE MENSUELLE
        ===================================================== */
 
-    function projection(input, options = {}) {
-
-        const p = normalize(input);
-        const acq = acquisition(p);
-
-        const limit = Math.max(
-            options.limit ?? 40,
-            p.years,
-            p.horizon
-        );
-
-        assert(
-            Number.isInteger(limit) && limit <= 100,
-            "Horizon de projection invalide."
-        );
-
-        const months = limit * 12;
-        const k = p.horizon * 12;
-
-        const loan = loanSchedule(
-            acq.debt,
-            p.years,
-            p.rate,
-            p.insurance,
-            p.insurance_on_balance,
-            months
-        );
-
-        const occupancy = occupancySeries(p, months);
-
-        const outageMonths = options.outage_months ?? 0;
-        const outageStart = options.outage_start ?? 0;
-
-        assert(
-            Number.isInteger(outageMonths) &&
-            Number.isInteger(outageStart) &&
-            outageMonths >= 0 &&
-            outageStart >= 0 &&
-            outageStart + outageMonths <= k,
-            "Période de stress locatif invalide."
-        );
-
-        for (
-            let i = outageStart;
-            i < outageStart + outageMonths;
-            i++
-        ) {
-            occupancy[i] = 0;
-        }
-
-        const potential = zeros(months);
-        const rents = zeros(months);
-        const opex = zeros(months);
-        const capex = zeros(months);
-        const noi = zeros(months);
-        const costs = zeros(months);
-        const cf = zeros(months);
-
-        const value = zeros(months);
-        const saleFees = zeros(months);
-        const penalties = zeros(months);
-
-        const terminal = zeros(months + 1);
-
-        const gainSeries = zeros(months);
-        const paidSeries = zeros(months);
-        const receivedSeries = zeros(months);
-        const personalSeries = zeros(months);
-        const distributionsSeries = zeros(months);
-        const vanSeries = zeros(months + 1);
-
-        const efforts = zeros(months);
-        const distributions = zeros(months);
-
-        const tenantOps = zeros(months);
-        const tenantFinance = zeros(months);
-        const tenantPrincipal = zeros(months);
+  function projection(input, options = {}) {
+    const p = normalize(input);
+    const acq = acquisition(p);
+
+    const limit = Math.max(options.limit ?? 40, p.years, p.horizon);
+
+    assert(Number.isInteger(limit) && limit <= 100, "Horizon de projection invalide.");
+
+    const months = limit * 12;
+    const k = p.horizon * 12;
+
+    const loan = loanSchedule(acq.debt, p.years, p.rate, p.insurance, p.insurance_on_balance, months);
 
-        const ownerOps = zeros(months);
-        const ownerFinance = zeros(months);
-        const ownerPrincipal = zeros(months);
-
-        const details = {
-            "Copropriété non récupérable": zeros(months),
-            "Taxe foncière": zeros(months),
-            "Entretien et réparations": zeros(months),
-            "Assurance propriétaire": zeros(months),
-            "Gestion locative": zeros(months),
-            "Garantie loyers impayés": zeros(months),
-            "Charges complémentaires": zeros(months),
-            "Charges pendant la vacance": zeros(months)
-        };
+    const occupancy = occupancySeries(p, months);
 
-        const initialExit = exitComponents(
-            p,
-            acq.market,
-            acq.debt
-        ).net;
+    const outageMonths = options.outage_months ?? 0;
+    const outageStart = options.outage_start ?? 0;
 
-        terminal[0] = initialExit;
+    assert(
+      Number.isInteger(outageMonths) &&
+        Number.isInteger(outageStart) &&
+        outageMonths >= 0 &&
+        outageStart >= 0 &&
+        outageStart + outageMonths <= k,
+      "Période de stress locatif invalide.",
+    );
 
-        const initialGain = initialExit - acq.equity;
+    for (let i = outageStart; i < outageStart + outageMonths; i++) {
+      occupancy[i] = 0;
+    }
 
-        vanSeries[0] = initialGain;
+    const potential = zeros(months);
+    const rents = zeros(months);
+    const opex = zeros(months);
+    const capex = zeros(months);
+    const noi = zeros(months);
+    const costs = zeros(months);
+    const cf = zeros(months);
 
-        const events = [
-            [p.exceptional_year, p.exceptional],
-            ...p.capex_events
-        ];
+    const value = zeros(months);
+    const saleFees = zeros(months);
+    const penalties = zeros(months);
 
-        let cumulativeEffort = 0;
-        let cumulativeDistributions = 0;
-        let discountedCashflow = 0;
+    const terminal = zeros(months + 1);
 
-        const discountFactor =
-            1 + monthlyRate(p.required_return);
+    const gainSeries = zeros(months);
+    const paidSeries = zeros(months);
+    const receivedSeries = zeros(months);
+    const personalSeries = zeros(months);
+    const distributionsSeries = zeros(months);
+    const vanSeries = zeros(months + 1);
 
-        for (let i = 0; i < months; i++) {
+    const efforts = zeros(months);
+    const distributions = zeros(months);
 
-            const t = i + 1;
-            const year = Math.floor(i / 12);
+    const tenantOps = zeros(months);
+    const tenantFinance = zeros(months);
+    const tenantPrincipal = zeros(months);
 
-            const rentIndex =
-                (1 + p.rent_growth / 100) ** year;
+    const ownerOps = zeros(months);
+    const ownerFinance = zeros(months);
+    const ownerPrincipal = zeros(months);
 
-            const costIndex =
-                (1 + p.cost_growth / 100) ** year;
+    const details = {
+      "Copropriété non récupérable": zeros(months),
+      "Taxe foncière": zeros(months),
+      "Entretien et réparations": zeros(months),
+      "Assurance propriétaire": zeros(months),
+      "Gestion locative": zeros(months),
+      "Garantie loyers impayés": zeros(months),
+      "Charges complémentaires": zeros(months),
+      "Charges pendant la vacance": zeros(months),
+    };
 
-            potential[i] = p.rent * rentIndex;
+    const furnished = ["bic", "lmnp"].includes(p.fiscal?.regime);
+    if (furnished) details["CFE et comptabilité"] = zeros(months);
+    const saleInput = { ...p, sell: true };
+    const liquidation = (v, b, t, ledger) => {
+      const exit = exitComponents(saleInput, v, b);
+      const pv = p.afterTax ? TaxEngine.sale(p.price, v, exit.sale_fee, t, ledger?.recoveries[t] || 0) : null;
+      const reversal = ledger?.rebates[t] || 0;
+      const tax = (pv?.total || 0) + reversal;
+      return { ...exit, pv, reversal, tax, net: exit.net - tax };
+    };
+    const firstSale = liquidation(acq.market, acq.debt, 0);
+    const initialExit = p.sell ? firstSale.net : exitComponents(p, acq.market, acq.debt).net;
 
-            rents[i] =
-                potential[i] * occupancy[i];
+    terminal[0] = initialExit;
 
-            const empty = 1 - occupancy[i];
+    const initialGain = initialExit - acq.equity;
 
-            details["Copropriété non récupérable"][i] =
-                p.charges * costIndex;
+    vanSeries[0] = initialGain;
 
-            details["Taxe foncière"][i] =
-                p.tax / 12 * costIndex;
+    const events = [[p.exceptional_year, p.exceptional], ...p.capex_events];
 
-            details["Entretien et réparations"][i] =
-                p.upkeep / 12 * costIndex;
+    let cumulativeEffort = 0;
+    let cumulativeDistributions = 0;
+    let discountedCashflow = 0;
 
-            details["Assurance propriétaire"][i] =
-                p.pno / 12 * costIndex;
+    const discountFactor = 1 + monthlyRate(p.required_return);
 
-            details["Gestion locative"][i] =
-                rents[i] * p.management / 100;
+    for (let i = 0; i < months; i++) {
+      const t = i + 1;
+      const year = Math.floor(i / 12);
 
-            details["Garantie loyers impayés"][i] =
-                rents[i] * p.gli / 100;
+      const rentIndex = (1 + p.rent_growth / 100) ** year;
 
-            details["Charges complémentaires"][i] =
-                p.extra_annual / 12 * costIndex;
+      const costIndex = (1 + p.cost_growth / 100) ** year;
 
-            details["Charges pendant la vacance"][i] =
-                p.vacancy_charges * empty * costIndex;
+      potential[i] = p.rent * rentIndex;
 
-            opex[i] = sum(
-                Object.values(details)
-                    .map(series => series[i])
-            );
+      rents[i] = potential[i] * occupancy[i];
 
-            // Travaux futurs saisis en euros nominaux
-            // à la date prévue de leur réalisation.
+      const empty = 1 - occupancy[i];
 
-            capex[i] = sum(
-                events
-                    .filter(event => event[0] * 12 === t)
-                    .map(event => event[1])
-            );
+      details["Copropriété non récupérable"][i] = p.charges * costIndex;
 
-            noi[i] = rents[i] - opex[i];
+      details["Taxe foncière"][i] = (p.tax / 12) * costIndex;
 
-            costs[i] = opex[i] + capex[i];
+      details["Entretien et réparations"][i] = (p.upkeep / 12) * costIndex;
 
-            cf[i] =
-                noi[i] -
-                capex[i] -
-                loan.service[i];
+      details["Assurance propriétaire"][i] = (p.pno / 12) * costIndex;
 
-            value[i] =
-                acq.market *
-                (1 + p.growth / 100) ** (t / 12);
+      details["Gestion locative"][i] = (rents[i] * p.management) / 100;
 
-            const exit = exitComponents(
-                p,
-                value[i],
-                loan.balance[t]
-            );
+      details["Garantie loyers impayés"][i] = (rents[i] * p.gli) / 100;
 
-            terminal[t] = exit.net;
-            saleFees[i] = exit.sale_fee;
-            penalties[i] = exit.ira;
+      details["Charges complémentaires"][i] = (p.extra_annual / 12) * costIndex;
 
-            efforts[i] = Math.max(0, -cf[i]);
+      details["Charges pendant la vacance"][i] = p.vacancy_charges * empty * costIndex;
 
-            distributions[i] = Math.max(0, cf[i]);
+      if (furnished)
+        details["CFE et comptabilité"][i] = (p.fiscal.accounting + (year ? p.fiscal.cfe : 0)) / 12;
+      opex[i] = sum(Object.values(details).map((series) => series[i]));
 
-            cumulativeEffort += efforts[i];
+      // Travaux futurs saisis en euros nominaux
+      // à la date prévue de leur réalisation.
 
-            cumulativeDistributions += distributions[i];
+      capex[i] = sum(events.filter((event) => event[0] * 12 === t).map((event) => event[1]));
 
-            personalSeries[i] =
-                acq.equity + cumulativeEffort;
+      noi[i] = rents[i] - opex[i];
+    }
+    const excluded = details["Charges complémentaires"].map(
+      (x, i) => x + details["Charges pendant la vacance"][i],
+    );
+    const ledger = p.afterTax ? TaxEngine.project(p, rents, opex, loan, excluded) : null;
+    const taxes = ledger?.taxes || zeros(months);
+    const saleGains = [firstSale.net - acq.equity];
+    const reliefUsed = zeros(months),
+      reliefPrincipal = zeros(months);
+    let finalSale;
+    for (let i = 0; i < months; i++) {
+      const t = i + 1;
+      costs[i] = opex[i] + capex[i] + Math.max(0, taxes[i]);
 
-            distributionsSeries[i] =
-                cumulativeDistributions;
+      cf[i] = noi[i] - capex[i] - loan.service[i] - taxes[i];
 
-            paidSeries[i] =
-                personalSeries[i] +
-                (p.sell ? Math.max(0, -exit.net) : 0);
+      value[i] = acq.market * (1 + p.growth / 100) ** (t / 12);
 
-            receivedSeries[i] =
-                cumulativeDistributions +
-                (p.sell ? Math.max(0, exit.net) : exit.net);
+      const sale = liquidation(value[i], loan.balance[t], t, ledger);
+      if (t === k) finalSale = sale;
+      const exit = p.sell ? sale : exitComponents(p, value[i], loan.balance[t]);
 
-            gainSeries[i] =
-                receivedSeries[i] - paidSeries[i];
+      terminal[t] = exit.net;
+      saleFees[i] = exit.sale_fee;
+      penalties[i] = exit.ira;
 
-            // Convention d'affectation des loyers :
-            // charges, intérêts, assurance, capital.
+      efforts[i] = Math.max(0, -cf[i]);
 
-            tenantOps[i] = Math.min(
-                rents[i],
-                costs[i]
-            );
+      distributions[i] = Math.max(0, cf[i]);
 
-            tenantFinance[i] = Math.min(
-                Math.max(0, rents[i] - tenantOps[i]),
-                loan.interest[i] + loan.insurance[i]
-            );
+      cumulativeEffort += efforts[i];
 
-            tenantPrincipal[i] = Math.min(
-                Math.max(
-                    0,
-                    rents[i] -
-                    tenantOps[i] -
-                    tenantFinance[i]
-                ),
-                loan.principal[i]
-            );
+      cumulativeDistributions += distributions[i];
 
-            ownerOps[i] =
-                costs[i] - tenantOps[i];
+      personalSeries[i] = acq.equity + cumulativeEffort;
 
-            ownerFinance[i] =
-                loan.interest[i] +
-                loan.insurance[i] -
-                tenantFinance[i];
+      distributionsSeries[i] = cumulativeDistributions;
 
-            ownerPrincipal[i] =
-                loan.principal[i] -
-                tenantPrincipal[i];
+      paidSeries[i] = personalSeries[i] + (p.sell ? Math.max(0, -exit.net) : 0);
 
-            assert(
-                close(
-                    ownerOps[i] +
-                    ownerFinance[i] +
-                    ownerPrincipal[i],
-                    efforts[i]
-                ),
-                "Ventilation des efforts incohérente."
-            );
+      receivedSeries[i] = cumulativeDistributions + (p.sell ? Math.max(0, exit.net) : exit.net);
 
-            assert(
-                close(
-                    tenantOps[i] +
-                    tenantFinance[i] +
-                    tenantPrincipal[i] +
-                    distributions[i],
-                    rents[i]
-                ),
-                "Ventilation des loyers incohérente."
-            );
+      gainSeries[i] = receivedSeries[i] - paidSeries[i];
 
-            discountedCashflow +=
-                cf[i] / discountFactor ** t;
+      saleGains.push(sale.net + cumulativeDistributions - cumulativeEffort - acq.equity);
+      // Convention d'affectation des loyers :
+      // charges, intérêts, assurance, capital.
 
-            vanSeries[t] =
-                -acq.equity +
-                discountedCashflow +
-                terminal[t] / discountFactor ** t;
-        }
+      tenantOps[i] = Math.min(rents[i], costs[i]);
 
+      tenantFinance[i] = Math.min(Math.max(0, rents[i] - tenantOps[i]), loan.interest[i] + loan.insurance[i]);
 
-        /* ---------------------------------------------
+      tenantPrincipal[i] = Math.min(
+        Math.max(0, rents[i] - tenantOps[i] - tenantFinance[i]),
+        loan.principal[i],
+      );
+
+      ownerOps[i] = costs[i] - tenantOps[i];
+
+      ownerFinance[i] = loan.interest[i] + loan.insurance[i] - tenantFinance[i];
+
+      ownerPrincipal[i] = loan.principal[i] - tenantPrincipal[i];
+
+      // Un avantage fiscal finance le solde après affectation des loyers.
+      const relief = Math.max(0, -taxes[i]);
+      reliefUsed[i] = Math.min(relief, Math.max(0, costs[i] + loan.service[i] - rents[i]));
+      reliefPrincipal[i] = Math.max(0, reliefUsed[i] - ownerOps[i] - ownerFinance[i]);
+      assert(
+        close(ownerOps[i] + ownerFinance[i] + ownerPrincipal[i] - reliefUsed[i], efforts[i]),
+        "Ventilation des efforts incohérente.",
+      );
+
+      assert(
+        close(
+          tenantOps[i] + tenantFinance[i] + tenantPrincipal[i] + distributions[i] + reliefUsed[i],
+          rents[i] + relief,
+        ),
+        "Ventilation des loyers incohérente.",
+      );
+
+      discountedCashflow += cf[i] / discountFactor ** t;
+
+      vanSeries[t] = -acq.equity + discountedCashflow + terminal[t] / discountFactor ** t;
+    }
+
+    /* ---------------------------------------------
            Réconciliation économique
            --------------------------------------------- */
 
-        const s = series => sum(series.slice(0, k));
+    const s = (series) => sum(series.slice(0, k));
 
-        const j = k - 1;
+    const j = k - 1;
 
-        const groups = {
+    const groups = {
+      Acquisition: [
+        ["Frais d'acquisition", acq.notary],
+        ["Travaux initiaux", p.works],
+        ["Mobilier et équipements", p.furniture],
+        ["Frais d'agence", p.agency],
+      ],
 
-            "Acquisition": [
-                ["Frais d'acquisition", acq.notary],
-                ["Travaux initiaux", p.works],
-                ["Mobilier et équipements", p.furniture],
-                ["Frais d'agence", p.agency]
-            ],
+      Financement: [
+        ["Frais bancaires et garantie", p.bank],
+        ["Intérêts payés", s(loan.interest)],
+        ["Assurance emprunteur", s(loan.insurance)],
+      ],
 
-            "Financement": [
-                ["Frais bancaires et garantie", p.bank],
-                ["Intérêts payés", s(loan.interest)],
-                ["Assurance emprunteur", s(loan.insurance)]
-            ],
+      "Détention et occupation": Object.entries(details).map(([label, series]) => [label, s(series)]),
 
-            "Détention et occupation":
-                Object.entries(details).map(
-                    ([label, series]) => [label, s(series)]
-                ),
+      "Dépenses exceptionnelles": [["Travaux exceptionnels", s(capex)]],
+    };
 
-            "Dépenses exceptionnelles": [
-                ["Travaux exceptionnels", s(capex)]
-            ]
+    const saleTax = p.sell ? finalSale.tax : 0;
+    if (ledger)
+      groups["Fiscalité"] = [
+        ["Revenus, net des imputations", s(taxes)],
+        ["Plus-value", p.sell ? finalSale.pv.total : 0],
+        ["Reprise de déficit", p.sell ? finalSale.reversal : 0],
+      ];
+    if (p.sell) {
+      groups["Revente"] = [
+        ["Frais de cession", saleFees[j]],
+        ["Remboursement anticipé", penalties[j]],
+      ];
+    }
 
-        };
+    const costTotal = sum(
+      Object.values(groups)
+        .flat()
+        .map((row) => row[1]),
+    );
 
-        if (p.sell) {
+    const economicGain = value[j] - p.price + s(rents) - costTotal;
 
-            groups["Revente"] = [
-                ["Frais de cession", saleFees[j]],
-                ["Remboursement anticipé", penalties[j]]
-            ];
-        }
+    assert(close(economicGain, gainSeries[j]), "Réconciliation économique impossible.");
 
-        const costTotal = sum(
-            Object.values(groups)
-                .flat()
-                .map(row => row[1])
-        );
-
-        const economicGain =
-            value[j] -
-            p.price +
-            s(rents) -
-            costTotal;
-
-        assert(
-            close(economicGain, gainSeries[j]),
-            "Réconciliation économique impossible."
-        );
-
-
-        /* ---------------------------------------------
+    /* ---------------------------------------------
            Flux investisseurs et flux économiques
            --------------------------------------------- */
 
-        const flows = [
-            -acq.equity,
-            ...cf.slice(0, k)
-        ];
+    const flows = [-acq.equity, ...cf.slice(0, k)];
 
-        flows[k] += terminal[k];
+    flows[k] += terminal[k];
 
-        const assetFlows = [
-            -acq.acquisition_cost,
-            ...noi.slice(0, k).map(
-                (amount, i) => amount - capex[i]
-            )
-        ];
+    const assetFlows = [-acq.acquisition_cost, ...noi.slice(0, k).map((amount, i) => amount - capex[i])];
 
-        assetFlows[k] += value[j] - saleFees[j];
+    assetFlows[k] += value[j] - saleFees[j];
 
-        assert(
-            close(sum(flows), economicGain),
-            "Les flux et l'enrichissement divergent."
-        );
+    assert(close(sum(flows), economicGain), "Les flux et l'enrichissement divergent.");
 
-        const irrResult = irrStatus(flows);
+    const irrResult = irrStatus(flows);
 
-        const assetIrr = irr(assetFlows);
+    // Le TRI économique reste hors financement et hors IR. Pour une
+    // comparaison après impôt, simuler le même actif intégralement payé.
+    const cashPurchase =
+      p.afterTax && (acq.debt > EPS || p.bank > 0)
+        ? projection({ ...p, equity: acq.acquisition_cost, bank: 0 }, options)
+        : null;
+    const assetIrr = p.afterTax ? (cashPurchase ? cashPurchase.irr : irrResult.rate) : irr(assetFlows);
 
-        const fullGain = [
-            initialGain,
-            ...gainSeries
-        ];
+    const validYears = ledger?.validYears ?? limit;
+    const fullGain = saleGains.slice(0, validYears * 12 + 1);
 
-        const breakEvenIndex = fullGain.findIndex(
-            gain => gain >= -1e-7
-        );
+    const breakEvenIndex = fullGain.findIndex((gain) => gain >= -1e-7);
 
-        let stableBreakEven = 0;
+    let stableBreakEven = 0;
 
-        fullGain.forEach((gain, index) => {
+    fullGain.forEach((gain, index) => {
+      if (gain < -1e-7) {
+        stableBreakEven = index + 1;
+      }
+    });
 
-            if (gain < -1e-7) {
-                stableBreakEven = index + 1;
-            }
-        });
+    if (stableBreakEven >= fullGain.length) {
+      stableBreakEven = null;
+    }
 
-        if (stableBreakEven >= fullGain.length) {
-            stableBreakEven = null;
-        }
-
-
-        /* ---------------------------------------------
+    /* ---------------------------------------------
            Agrégation annuelle
            --------------------------------------------- */
 
-        const annual = [];
+    const annual = [];
 
-        for (let year = 1; year <= limit; year++) {
+    for (let year = 1; year <= limit; year++) {
+      const start = (year - 1) * 12;
+      const end = year * 12;
 
-            const start = (year - 1) * 12;
-            const end = year * 12;
+      const ys = (series) => sum(series.slice(start, end));
 
-            const ys = series =>
-                sum(series.slice(start, end));
+      annual.push({
+        year,
 
-            annual.push({
+        rent: ys(rents),
+        potential_rent: ys(potential),
 
-                year,
+        operating_costs: ys(opex),
+        exceptional: ys(capex),
 
-                rent: ys(rents),
-                potential_rent: ys(potential),
+        noi: ys(noi),
 
-                operating_costs: ys(opex),
-                exceptional: ys(capex),
+        principal: ys(loan.principal),
+        interest: ys(loan.interest),
+        insurance: ys(loan.insurance),
 
-                noi: ys(noi),
+        debt_service: ys(loan.service),
 
-                principal: ys(loan.principal),
-                interest: ys(loan.interest),
-                insurance: ys(loan.insurance),
+        cashflow: ys(cf),
+        incomeTax: ys(taxes),
 
-                debt_service: ys(loan.service),
+        remaining: loan.balance[end],
 
-                cashflow: ys(cf),
+        value: value[end - 1],
 
-                remaining: loan.balance[end],
+        gain: gainSeries[end - 1],
 
-                value: value[end - 1],
+        terminal: terminal[end],
 
-                gain: gainSeries[end - 1],
+        van: vanSeries[end],
+      });
+    }
 
-                terminal: terminal[end],
-
-                van: vanSeries[end]
-
-            });
-        }
-
-
-        /* ---------------------------------------------
+    /* ---------------------------------------------
            Indicateurs financiers
            --------------------------------------------- */
 
-        const firstNoi = sum(noi.slice(0, 12));
+    const firstNoi = sum(noi.slice(0, 12));
 
-        const firstService =
-            sum(loan.service.slice(0, 12));
+    const firstService = sum(loan.service.slice(0, 12));
 
-        const firstRent = sum(rents.slice(0, 12));
+    const firstRent = sum(rents.slice(0, 12));
 
-        const firstCf = sum(cf.slice(0, 12));
+    const firstCf = sum(cf.slice(0, 12));
 
-        const afterLoan = acq.debt > EPS
-            ? p.years * 12
-            : 0;
+    const afterLoan = acq.debt > EPS ? p.years * 12 : 0;
 
-        const postCf = afterLoan + 12 <= months
-            ? mean(cf.slice(afterLoan, afterLoan + 12))
-            : null;
+    const postCf = afterLoan + 12 <= months ? mean(cf.slice(afterLoan, afterLoan + 12)) : null;
 
-        const realIrr = irrResult.rate === null
-            ? null
-            : (
-                (1 + irrResult.rate / 100) /
-                (1 + p.inflation / 100) - 1
-            ) * 100;
+    const realIrr =
+      irrResult.rate === null ? null : ((1 + irrResult.rate / 100) / (1 + p.inflation / 100) - 1) * 100;
 
-        return {
+    return {
+      ...acq,
 
-            ...acq,
+      inputs: p,
+      limit: validYears,
+      ledger,
+      taxes,
+      saleTax,
+      finalSale,
+      saleGains: fullGain,
+      taxTotal: s(taxes) + saleTax,
+      reliefUsed: s(reliefUsed),
+      recurringPeak: Math.max(0, ...cf.slice(0, k).map((x, i) => -x - capex[i])),
+      gross_price: p.price ? (p.rent * 1200) / p.price : null,
 
-            inputs: p,
-            limit,
+      payment: loan.payment,
 
-            payment: loan.payment,
+      ins: (acq.debt * p.insurance) / 1200,
 
-            ins: acq.debt * p.insurance / 1200,
+      cf_month: firstCf / 12,
 
-            cf_month: firstCf / 12,
+      recurring_cf: mean(cf.slice(0, 12).map((amount, i) => amount + capex[i])),
 
-            recurring_cf: mean(
-                cf.slice(0, 12).map(
-                    (amount, i) => amount + capex[i]
-                )
-            ),
+      principal_first_year: mean(loan.principal.slice(0, 12)),
 
-            principal_first_year:
-                mean(loan.principal.slice(0, 12)),
+      first_interest: mean(loan.interest.slice(0, 12)),
 
-            first_interest:
-                mean(loan.interest.slice(0, 12)),
+      first_ins: mean(loan.insurance.slice(0, 12)),
 
-            first_ins:
-                mean(loan.insurance.slice(0, 12)),
+      first_service: firstService,
 
-            first_service: firstService,
+      base_cost: sum(opex.slice(0, 12)),
 
-            base_cost: sum(opex.slice(0, 12)),
+      noi: firstNoi,
 
-            noi: firstNoi,
+      gross_yield: acq.acquisition_cost > EPS ? ((p.rent * 12) / acq.acquisition_cost) * 100 : null,
 
-            gross_yield: acq.total > EPS
-                ? p.rent * 12 / acq.total * 100
-                : null,
+      net_yield: acq.acquisition_cost > EPS ? (firstNoi / acq.acquisition_cost) * 100 : null,
 
-            net_yield: acq.acquisition_cost > EPS
-                ? firstNoi / acq.acquisition_cost * 100
-                : null,
+      cap_rate: acq.market > EPS ? (firstNoi / acq.market) * 100 : null,
 
-            cap_rate: acq.market > EPS
-                ? firstNoi / acq.market * 100
-                : null,
+      operating_margin: ratio(firstNoi, firstRent),
 
-            operating_margin:
-                ratio(firstNoi, firstRent),
+      debt_yield: acq.debt > EPS ? (firstNoi / acq.debt) * 100 : null,
 
-            debt_yield: acq.debt > EPS
-                ? firstNoi / acq.debt * 100
-                : null,
+      dscr: ratio(firstNoi, firstService),
 
-            dscr: ratio(firstNoi, firstService),
+      ltv: acq.market > EPS ? (acq.debt / acq.market) * 100 : null,
 
-            ltv: acq.market > EPS
-                ? acq.debt / acq.market * 100
-                : null,
+      ltc: acq.total > EPS ? (acq.debt / acq.total) * 100 : null,
 
-            ltc: acq.total > EPS
-                ? acq.debt / acq.total * 100
-                : null,
+      cash_on_cash: acq.equity > EPS ? (firstCf / acq.equity) * 100 : null,
 
-            cash_on_cash: acq.equity > EPS
-                ? firstCf / acq.equity * 100
-                : null,
+      self_financing:
+        s(costs) + s(loan.service) > EPS
+          ? ((s(rents) + s(taxes.map((x) => Math.max(0, -x)))) / (s(costs) + s(loan.service))) * 100
+          : null,
 
-            self_financing: (
-                s(costs) + s(loan.service)
-            ) > EPS
-                ? s(rents) /
-                  (s(costs) + s(loan.service)) * 100
-                : null,
+      groups,
 
-            groups,
+      cost_total: costTotal,
+      economic_gain: economicGain,
 
-            cost_total: costTotal,
-            economic_gain: economicGain,
+      property_equity: value[j] - loan.balance[k],
 
-            property_equity:
-                value[j] - loan.balance[k],
+      rent_total: s(rents),
 
-            rent_total: s(rents),
+      principal_paid: s(loan.principal),
 
-            principal_paid: s(loan.principal),
+      interest_paid: s(loan.interest),
 
-            interest_paid: s(loan.interest),
+      insurance_paid: s(loan.insurance),
 
-            insurance_paid: s(loan.insurance),
+      interest_contract: Math.max(0, loan.payment * p.years * 12 - acq.debt),
 
-            interest_contract: Math.max(
-                0,
-                loan.payment * p.years * 12 -
-                acq.debt
-            ),
+      insurance_contract: sum(loan.insurance),
 
-            insurance_contract:
-                sum(loan.insurance),
+      remaining: loan.balance[k],
 
-            remaining: loan.balance[k],
+      value: value[j],
 
-            value: value[j],
+      sale_fee: saleFees[j],
 
-            sale_fee: saleFees[j],
+      ira: penalties[j],
 
-            ira: penalties[j],
+      exit: terminal[k],
 
-            exit: terminal[k],
+      paid: paidSeries[j],
 
-            paid: paidSeries[j],
+      received: receivedSeries[j],
 
-            received: receivedSeries[j],
+      effort: s(efforts),
 
-            effort: s(efforts),
+      distributions: s(distributions),
 
-            distributions: s(distributions),
+      gain: gainSeries[j],
 
-            gain: gainSeries[j],
+      funding: [
+        ["Charges et travaux", s(tenantOps), s(ownerOps)],
+        ["Intérêts et assurance", s(tenantFinance), s(ownerFinance)],
+        ["Capital remboursé", s(tenantPrincipal), s(ownerPrincipal) - s(reliefPrincipal)],
+      ],
 
-            funding: [
-                [
-                    "Charges et travaux",
-                    s(tenantOps),
-                    s(ownerOps)
-                ],
-                [
-                    "Intérêts et assurance",
-                    s(tenantFinance),
-                    s(ownerFinance)
-                ],
-                [
-                    "Capital remboursé",
-                    s(tenantPrincipal),
-                    s(ownerPrincipal)
-                ]
-            ],
+      tenant_principal: s(tenantPrincipal),
 
-            tenant_principal: s(tenantPrincipal),
+      owner_principal: s(ownerPrincipal) - s(reliefPrincipal),
+      fiscal_principal: s(reliefPrincipal),
 
-            owner_principal: s(ownerPrincipal),
+      tenant_spent: s(tenantOps) + s(tenantFinance) + s(tenantPrincipal),
 
-            tenant_spent:
-                s(tenantOps) +
-                s(tenantFinance) +
-                s(tenantPrincipal),
+      irr: irrResult.rate,
 
-            irr: irrResult.rate,
+      irr_status: irrResult.status,
 
-            irr_status: irrResult.status,
+      asset_irr: assetIrr,
 
-            asset_irr: assetIrr,
+      real_irr: realIrr,
 
-            real_irr: realIrr,
+      leverage_spread: irrResult.rate !== null && assetIrr !== null ? irrResult.rate - assetIrr : null,
 
-            leverage_spread:
-                irrResult.rate !== null &&
-                assetIrr !== null
-                    ? irrResult.rate - assetIrr
-                    : null,
+      van: npv(flows, p.required_return),
 
-            van: npv(flows, p.required_return),
+      real_gain: npv(flows, p.inflation),
 
-            real_gain: npv(flows, p.inflation),
+      multiple: ratio(receivedSeries[j], paidSeries[j]),
 
-            multiple: ratio(
-                receivedSeries[j],
-                paidSeries[j]
-            ),
+      flows,
+      asset_flows: p.afterTax ? (cashPurchase?.flows ?? flows) : assetFlows,
 
-            flows,
-            asset_flows: assetFlows,
+      annual,
 
-            annual,
+      initial_gain: initialGain,
 
-            initial_gain: initialGain,
+      initial_exit: initialExit,
 
-            initial_exit: initialExit,
+      be: breakEvenIndex < 0 ? null : breakEvenIndex,
 
-            be: breakEvenIndex < 0
-                ? null
-                : breakEvenIndex,
+      stable: stableBreakEven,
 
-            stable: stableBreakEven,
+      post_cf: postCf,
 
-            post_cf: postCf,
+      worst_effort: Math.max(...efforts.slice(0, k)),
 
-            worst_effort:
-                Math.max(...efforts.slice(0, k)),
+      worst_month: Math.min(...cf.slice(0, k)),
 
-            worst_month:
-                Math.min(...cf.slice(0, k)),
+      potential_series: potential,
 
-            potential_series: potential,
+      occupancy_series: occupancy,
 
-            occupancy_series: occupancy,
+      rent_series: rents,
 
-            rent_series: rents,
+      costs_series: costs,
 
-            costs_series: costs,
+      opex_series: opex,
 
-            opex_series: opex,
+      capex_series: capex,
 
-            capex_series: capex,
+      noi_series: noi,
 
-            noi_series: noi,
+      service_series: loan.service,
 
-            service_series: loan.service,
+      principal_series: loan.principal,
 
-            principal_series: loan.principal,
+      interest_series: loan.interest,
 
-            interest_series: loan.interest,
+      insurance_series: loan.insurance,
 
-            insurance_series: loan.insurance,
+      balance: loan.balance,
 
-            balance: loan.balance,
+      cf,
 
-            cf,
+      value_series: value,
 
-            value_series: value,
+      terminal_series: terminal,
 
-            terminal_series: terminal,
+      gain_series: gainSeries,
 
-            gain_series: gainSeries,
+      paid_series: paidSeries,
 
-            paid_series: paidSeries,
+      received_series: receivedSeries,
 
-            received_series: receivedSeries,
+      personal_series: personalSeries,
 
-            personal_series: personalSeries,
+      distributions_series: distributionsSeries,
 
-            distributions_series: distributionsSeries,
+      van_series: vanSeries,
 
-            van_series: vanSeries,
+      operating_detail: details,
 
-            operating_detail: details,
+      property_series: value.map((amount, i) => amount - loan.balance[i + 1]),
+    };
+  }
 
-            property_series: value.map(
-                (amount, i) =>
-                    amount - loan.balance[i + 1]
-            )
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        10 — COMPTE D'EXPLOITATION PAR PÉRIODE
        ===================================================== */
 
-    function periodStatement(
-        input,
-        result,
-        period = "monthly"
-    ) {
+  function periodStatement(input, result, period = "monthly") {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const months = period === "cumulative" ? p.horizon * 12 : 12;
 
-        const months = period === "cumulative"
-            ? p.horizon * 12
-            : 12;
+    const divisor = period === "monthly" ? 12 : 1;
 
-        const divisor = period === "monthly"
-            ? 12
-            : 1;
+    const s = (series) => sum(series.slice(0, months)) / divisor;
 
-        const s = series =>
-            sum(series.slice(0, months)) / divisor;
+    const potential = s(result.potential_series);
+    const rent = s(result.rent_series);
 
-        const potential = s(result.potential_series);
-        const rent = s(result.rent_series);
+    const opex = s(result.opex_series);
+    const capex = s(result.capex_series);
 
-        const opex = s(result.opex_series);
-        const capex = s(result.capex_series);
+    const principal = s(result.principal_series);
+    const interest = s(result.interest_series);
+    const insurance = s(result.insurance_series);
 
-        const principal = s(result.principal_series);
-        const interest = s(result.interest_series);
-        const insurance = s(result.insurance_series);
+    const noi = rent - opex;
 
-        const noi = rent - opex;
+    const service = principal + interest + insurance;
 
-        const service =
-            principal + interest + insurance;
+    const incomeTax = s(result.taxes);
+    const cash = noi - capex - service - incomeTax;
 
-        const cash = noi - capex - service;
+    assert(close(cash, s(result.cf)), "Compte d'exploitation incohérent.");
 
-        assert(
-            close(cash, s(result.cf)),
-            "Compte d'exploitation incohérent."
-        );
+    return {
+      period,
+      months,
 
-        return {
+      potential,
+      vacancy: potential - rent,
+      rent,
 
-            period,
-            months,
+      expenses: Object.entries(result.operating_detail).map(([label, series]) => [label, s(series)]),
 
-            potential,
-            vacancy: potential - rent,
-            rent,
+      opex,
+      noi,
+      capex,
 
-            expenses: Object.entries(
-                result.operating_detail
-            ).map(
-                ([label, series]) => [label, s(series)]
-            ),
+      principal,
+      interest,
+      insurance,
 
-            opex,
-            noi,
-            capex,
+      service,
+      cash,
+      incomeTax,
 
-            principal,
-            interest,
-            insurance,
+      margin: ratio(noi, rent),
 
-            service,
-            cash,
+      dscr: ratio(noi, service),
+    };
+  }
 
-            margin: ratio(noi, rent),
-
-            dscr: ratio(noi, service)
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        11 — ORIGINE ÉCONOMIQUE DU GAIN
        ===================================================== */
 
-    function economicBridge(input, result) {
+  function economicBridge(input, result) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const rows = [
+      ["Variation de la valeur du bien", result.value - p.price],
 
-        const rows = [
+      ["Loyers encaissés", result.rent_total],
+    ];
 
-            [
-                "Variation de la valeur du bien",
-                result.value - p.price
-            ],
-
-            [
-                "Loyers encaissés",
-                result.rent_total
-            ]
-
-        ];
-
-        for (
-            const [label, costs] of
-            Object.entries(result.groups)
-        ) {
-
-            rows.push([
-                label,
-                -sum(costs.map(row => row[1]))
-            ]);
-        }
-
-        const total = sum(
-            rows.map(row => row[1])
-        );
-
-        assert(
-            close(total, result.gain),
-            "Origine économique du gain incohérente."
-        );
-
-        return {
-
-            rows,
-
-            positive: sum(
-                rows.map(row => Math.max(0, row[1]))
-            ),
-
-            negative: sum(
-                rows.map(row => Math.min(0, row[1]))
-            ),
-
-            total
-
-        };
+    for (const [label, costs] of Object.entries(result.groups)) {
+      rows.push([label, -sum(costs.map((row) => row[1]))]);
     }
 
+    const total = sum(rows.map((row) => row[1]));
 
-    /* =====================================================
+    assert(close(total, result.gain), "Origine économique du gain incohérente.");
+
+    return {
+      rows,
+
+      positive: sum(rows.map((row) => Math.max(0, row[1]))),
+
+      negative: sum(rows.map((row) => Math.min(0, row[1]))),
+
+      total,
+    };
+  }
+
+  /* =====================================================
        12 — IMMOBILIER OU PLACEMENT FINANCIER
        ===================================================== */
 
-    function actualCapitalComparison(
-        input,
-        result,
-        annualRate = input.savings_rate ?? 0
-    ) {
+  function actualCapitalComparison(input, result, annualRate = input.savings_rate ?? 0) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const k = p.horizon * 12;
 
-        const k = p.horizon * 12;
+    const factor = 1 + monthlyRate(annualRate);
 
-        const factor = 1 + monthlyRate(annualRate);
+    let alternative = result.equity;
+    let investedSurplus = 0;
+    let contributions = 0;
 
-        let alternative = result.equity;
-        let investedSurplus = 0;
-        let contributions = 0;
+    const alternativeSeries = [alternative];
 
-        const alternativeSeries = [alternative];
+    const propertySeries = [result.initial_exit];
 
-        const propertySeries = [
-            result.initial_exit
-        ];
+    for (let i = 0; i < k; i++) {
+      const deficit = Math.max(0, -result.cf[i]);
 
-        for (let i = 0; i < k; i++) {
+      const surplus = Math.max(0, result.cf[i]);
 
-            const deficit = Math.max(
-                0,
-                -result.cf[i]
-            );
+      alternative = alternative * factor + deficit;
 
-            const surplus = Math.max(
-                0,
-                result.cf[i]
-            );
+      investedSurplus = investedSurplus * factor + surplus;
 
-            alternative =
-                alternative * factor + deficit;
+      contributions += deficit;
 
-            investedSurplus =
-                investedSurplus * factor + surplus;
+      alternativeSeries.push(alternative);
 
-            contributions += deficit;
-
-            alternativeSeries.push(alternative);
-
-            propertySeries.push(
-                result.terminal_series[i + 1] +
-                investedSurplus
-            );
-        }
-
-        const extra = p.sell
-            ? Math.max(0, -result.exit)
-            : 0;
-
-        alternative += extra;
-
-        const propertyNet = result.exit + extra;
-
-        const propertyWealth =
-            propertyNet + investedSurplus;
-
-        const difference =
-            propertyWealth - alternative;
-
-        const contributed =
-            result.equity +
-            contributions +
-            extra;
-
-        const expected =
-            npv(result.flows, annualRate) *
-            factor ** k;
-
-        assert(
-            close(difference, expected),
-            "Comparaison patrimoniale incohérente."
-        );
-
-        alternativeSeries[k] = alternative;
-        propertySeries[k] = propertyWealth;
-
-        return {
-
-            rate: annualRate,
-            horizon: p.horizon,
-
-            initial: result.equity,
-
-            contributed,
-
-            monthly_effort: contributions / k,
-
-            extra,
-
-            property_net: propertyNet,
-
-            invested_surplus: investedSurplus,
-
-            property_wealth: propertyWealth,
-
-            alternative,
-
-            difference,
-
-            property_gain:
-                propertyWealth - contributed,
-
-            alternative_gain:
-                alternative - contributed,
-
-            alternative_series: alternativeSeries,
-
-            property_series: propertySeries
-
-        };
+      propertySeries.push(result.terminal_series[i + 1] + investedSurplus);
     }
 
+    const extra = p.sell ? Math.max(0, -result.exit) : 0;
 
-    /* =====================================================
+    alternative += extra;
+
+    const propertyNet = result.exit + extra;
+
+    const propertyWealth = propertyNet + investedSurplus;
+
+    const difference = propertyWealth - alternative;
+
+    const contributed = result.equity + contributions + extra;
+
+    const expected = npv(result.flows, annualRate) * factor ** k;
+
+    assert(close(difference, expected), "Comparaison patrimoniale incohérente.");
+
+    alternativeSeries[k] = alternative;
+    propertySeries[k] = propertyWealth;
+
+    return {
+      rate: annualRate,
+      horizon: p.horizon,
+
+      initial: result.equity,
+
+      contributed,
+
+      monthly_effort: contributions / k,
+
+      extra,
+
+      property_net: propertyNet,
+
+      invested_surplus: investedSurplus,
+
+      property_wealth: propertyWealth,
+
+      alternative,
+
+      difference,
+
+      property_gain: propertyWealth - contributed,
+
+      alternative_gain: alternative - contributed,
+
+      alternative_series: alternativeSeries,
+
+      property_series: propertySeries,
+    };
+  }
+
+  /* =====================================================
        13 — SITUATION FINANCIÈRE PERSONNELLE
        ===================================================== */
 
-    function personalBudget(input, result) {
+  function personalBudget(input, result) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const housing = p.housing_rent + p.housing_charges + p.housing_energy + p.housing_insurance;
 
-        const housing =
-            p.housing_rent +
-            p.housing_charges +
-            p.housing_energy +
-            p.housing_insurance;
+    const disposableIncome = p.salary - p.tax_income;
 
-        const disposableIncome =
-            p.salary - p.tax_income;
+    const savingsBefore = disposableIncome - p.living - p.other_loans - housing;
 
-        const savingsBefore =
-            disposableIncome -
-            p.living -
-            p.other_loans -
-            housing;
+    const savingsAfter = savingsBefore + result.cf_month;
 
-        const savingsAfter =
-            savingsBefore + result.cf_month;
+    const remainingLiquidity = p.initial_liquidity - result.equity;
 
-        const remainingLiquidity =
-            p.initial_liquidity - result.equity;
+    return {
+      salary: p.salary,
 
-        return {
+      tax_income: p.tax_income,
 
-            salary: p.salary,
+      disposable_income: disposableIncome,
 
-            tax_income: p.tax_income,
+      living: p.living,
 
-            disposable_income: disposableIncome,
+      housing,
 
-            living: p.living,
+      other_loans: p.other_loans,
 
-            housing,
+      savings_before: savingsBefore,
 
-            other_loans: p.other_loans,
+      project_cashflow: result.cf_month,
 
-            savings_before: savingsBefore,
+      savings_after: savingsAfter,
 
-            project_cashflow: result.cf_month,
+      annual_savings_after: savingsAfter * 12,
 
-            savings_after: savingsAfter,
+      initial_liquidity: p.initial_liquidity,
 
-            annual_savings_after:
-                savingsAfter * 12,
+      equity: result.equity,
 
-            initial_liquidity:
-                p.initial_liquidity,
+      remaining_liquidity: remainingLiquidity,
 
-            equity: result.equity,
+      minimum_reserve: p.minimum_reserve,
 
-            remaining_liquidity:
-                remainingLiquidity,
+      available_liquidity: remainingLiquidity - p.minimum_reserve,
+    };
+  }
 
-            minimum_reserve:
-                p.minimum_reserve,
-
-            available_liquidity:
-                remainingLiquidity -
-                p.minimum_reserve
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        14 — CAPACITÉ D'EMPRUNT
        ===================================================== */
 
-    // Mensualité équivalente aux charges annuelles maximales sur la durée
-    // restante du prêt. Les échéances incluent capital, intérêts et assurance.
-    // Avec les prêts amortissables de LOLA (assurance constante ou décroissante),
-    // la première période de 12 mois est normalement la plus coûteuse.
-    function maximumAnnualPayment(serviceSeries, startMonth = 0) {
-        let maximum = 0;
-        // Fenêtres annuelles à partir de la date d'évaluation bancaire.
-        for (let i = startMonth; i < serviceSeries.length; i += 12) {
-            maximum = Math.max(maximum, sum(serviceSeries.slice(i, i + 12)) / 12);
-        }
-        return maximum;
+  // Mensualité équivalente aux charges annuelles maximales sur la durée
+  // restante du prêt. Les échéances incluent capital, intérêts et assurance.
+  // Avec les prêts amortissables de LOLA (assurance constante ou décroissante),
+  // la première période de 12 mois est normalement la plus coûteuse.
+  function maximumAnnualPayment(serviceSeries, startMonth = 0) {
+    let maximum = 0;
+    // Fenêtres annuelles à partir de la date d'évaluation bancaire.
+    for (let i = startMonth; i < serviceSeries.length; i += 12) {
+      maximum = Math.max(maximum, sum(serviceSeries.slice(i, i + 12)) / 12);
     }
+    return maximum;
+  }
 
-    function borrowingCapacity(
-        income,
-        existingDebtPayments,
-        rentalIncome,
-        rentShare,
-        maxDebtRatio,
-        years,
-        rate,
-        insurance
-    ) {
+  function borrowingCapacity(
+    income,
+    existingDebtPayments,
+    rentalIncome,
+    rentShare,
+    maxDebtRatio,
+    years,
+    rate,
+    insurance,
+  ) {
+    const recognizedRent = (rentalIncome * rentShare) / 100;
 
-        const recognizedRent =
-            rentalIncome * rentShare / 100;
+    const recognizedIncome = income + recognizedRent;
 
-        const recognizedIncome =
-            income + recognizedRent;
+    const debtLimit = (recognizedIncome * maxDebtRatio) / 100;
 
-        const debtLimit =
-            recognizedIncome * maxDebtRatio / 100;
+    const availablePayment = Math.max(0, debtLimit - existingDebtPayments);
 
-        const availablePayment = Math.max(
-            0,
-            debtLimit - existingDebtPayments
-        );
+    // Assurance sur capital initial.
+    // Calcul indicatif de capacité bancaire.
 
-        // Assurance sur capital initial.
-        // Calcul indicatif de capacité bancaire.
+    const unitLoan = loanSchedule(1, years, rate, insurance, false, 1);
 
-        const unitLoan = loanSchedule(
-            1,
-            years,
-            rate,
-            insurance,
-            false,
-            1
-        );
+    const unitPayment = unitLoan.service[0];
 
-        const unitPayment = unitLoan.service[0];
+    const capital = unitPayment > EPS ? availablePayment / unitPayment : 0;
 
-        const capital = unitPayment > EPS
-            ? availablePayment / unitPayment
-            : 0;
+    return {
+      income: recognizedIncome,
 
-        return {
+      recognized_rent: recognizedRent,
 
-            income: recognizedIncome,
+      debt_limit: debtLimit,
 
-            recognized_rent: recognizedRent,
+      existing_payments: existingDebtPayments,
 
-            debt_limit: debtLimit,
+      gross_rental_income: rentalIncome,
 
-            existing_payments: existingDebtPayments,
+      remaining_payment: availablePayment,
 
-            gross_rental_income: rentalIncome,
+      debt_ratio: recognizedIncome > EPS ? (existingDebtPayments / recognizedIncome) * 100 : null,
 
-            remaining_payment: availablePayment,
+      capital,
+    };
+  }
 
-            debt_ratio: recognizedIncome > EPS
-                ? existingDebtPayments /
-                  recognizedIncome * 100
-                : null,
-
-            capital
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        15 — STRESS TESTS
        ===================================================== */
 
-    function stressCase(input, shock = {}) {
+  function stressCase(input, shock = {}) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const rentCut = Number(shock.rent_cut ?? 0);
+    const costUp = Number(shock.cost_up ?? 0);
+    const exitCut = Number(shock.exit_cut ?? 0);
 
-        const rentCut = Number(shock.rent_cut ?? 0);
-        const costUp = Number(shock.cost_up ?? 0);
-        const exitCut = Number(shock.exit_cut ?? 0);
+    const works = Number(shock.works ?? 0);
 
-        const works = Number(shock.works ?? 0);
+    const start = Number(shock.start ?? 0);
+    const months = Number(shock.months ?? 0);
 
-        const start = Number(shock.start ?? 0);
-        const months = Number(shock.months ?? 0);
+    assert(
+      rentCut >= 0 && rentCut <= 100 && costUp >= 0 && exitCut >= 0 && exitCut < 100 && works >= 0,
+      "Hypothèses de stress invalides.",
+    );
 
-        assert(
-            rentCut >= 0 && rentCut <= 100 &&
-            costUp >= 0 &&
-            exitCut >= 0 && exitCut < 100 &&
-            works >= 0,
-            "Hypothèses de stress invalides."
-        );
+    assert(
+      Number.isInteger(start) &&
+        Number.isInteger(months) &&
+        start >= 0 &&
+        start < p.horizon * 12 &&
+        months >= 0 &&
+        start + months <= p.horizon * 12,
+      "Calendrier de stress invalide.",
+    );
 
-        assert(
-            Number.isInteger(start) &&
-            Number.isInteger(months) &&
-            start >= 0 &&
-            start < p.horizon * 12 &&
-            months >= 0 &&
-            start + months <= p.horizon * 12,
-            "Calendrier de stress invalide."
-        );
+    const factor = 1 + costUp / 100;
 
-        const factor = 1 + costUp / 100;
+    const q = {
+      ...p,
 
-        const q = {
+      rent: p.rent * (1 - rentCut / 100),
 
-            ...p,
+      charges: p.charges * factor,
+      tax: p.tax * factor,
+      upkeep: p.upkeep * factor,
+      pno: p.pno * factor,
 
-            rent: p.rent * (1 - rentCut / 100),
+      extra_annual: p.extra_annual * factor,
 
-            charges: p.charges * factor,
-            tax: p.tax * factor,
-            upkeep: p.upkeep * factor,
-            pno: p.pno * factor,
+      vacancy_charges: p.vacancy_charges * factor,
 
-            extra_annual:
-                p.extra_annual * factor,
+      growth: shock.growth ?? p.growth,
 
-            vacancy_charges:
-                p.vacancy_charges * factor,
+      capex_events: [...p.capex_events, [Math.floor(start / 12) + 1, works]],
+    };
 
-            growth: shock.growth ?? p.growth,
+    // Convention V110 :
+    // la décote terminale est répartie
+    // sur la trajectoire de valorisation.
 
-            capex_events: [
-                ...p.capex_events,
-                [
-                    Math.floor(start / 12) + 1,
-                    works
-                ]
-            ]
-
-        };
-
-        // Convention V110 :
-        // la décote terminale est répartie
-        // sur la trajectoire de valorisation.
-
-        if (exitCut > 0) {
-
-            q.growth = (
-                (1 + q.growth / 100) *
-                (1 - exitCut / 100) **
-                (1 / q.horizon) - 1
-            ) * 100;
-        }
-
-        return projection(q, {
-            outage_start: start,
-            outage_months: months
-        });
+    if (exitCut > 0) {
+      q.growth = ((1 + q.growth / 100) * (1 - exitCut / 100) ** (1 / q.horizon) - 1) * 100;
     }
 
-    function personalReserve(cashflows, monthlyBudget) {
+    return projection(q, {
+      outage_start: start,
+      outage_months: months,
+    });
+  }
 
-        let balance = 0;
-        let minimum = 0;
+  function personalReserve(cashflows, monthlyBudget) {
+    let balance = 0;
+    let minimum = 0;
 
-        for (const flow of cashflows) {
+    for (const flow of cashflows) {
+      balance += flow + monthlyBudget;
 
-            balance += flow + monthlyBudget;
-
-            minimum = Math.min(minimum, balance);
-        }
-
-        return Math.max(0, -minimum);
+      minimum = Math.min(minimum, balance);
     }
 
-    function riskAnalysis(input, shock = {}) {
+    return Math.max(0, -minimum);
+  }
 
-        const p = normalize(input);
+  function riskAnalysis(input, shock = {}) {
+    const p = normalize(input);
 
-        const central = projection(p);
+    const central = projection(p);
 
-        const assumptions = {
+    const assumptions = {
+      start: 0,
+      months: 6,
 
-            start: 0,
-            months: 6,
+      rent_cut: 10,
+      cost_up: 20,
 
-            rent_cut: 10,
-            cost_up: 20,
+      works: 15000,
+      exit_cut: 15,
 
-            works: 15000,
-            exit_cut: 15,
+      ...shock,
+    };
 
-            ...shock
+    const neutral = {
+      start: assumptions.start,
+      months: 0,
+    };
 
-        };
+    const variants = [
+      ["Vacance supplémentaire", { months: assumptions.months }],
 
-        const neutral = {
-            start: assumptions.start,
-            months: 0
-        };
+      ["Baisse des loyers", { rent_cut: assumptions.rent_cut }],
 
-        const variants = [
+      ["Hausse des charges", { cost_up: assumptions.cost_up }],
 
-            [
-                "Vacance supplémentaire",
-                { months: assumptions.months }
-            ],
+      ["Travaux imprévus", { works: assumptions.works }],
 
-            [
-                "Baisse des loyers",
-                { rent_cut: assumptions.rent_cut }
-            ],
+      ["Décote immobilière", { exit_cut: assumptions.exit_cut }],
+    ];
 
-            [
-                "Hausse des charges",
-                { cost_up: assumptions.cost_up }
-            ],
-
-            [
-                "Travaux imprévus",
-                { works: assumptions.works }
-            ],
-
-            [
-                "Décote immobilière",
-                { exit_cut: assumptions.exit_cut }
-            ]
-
-        ];
-
-        const sensitivity = variants.map(
-            ([label, variation]) => {
-
-                const result = stressCase(p, {
-                    ...neutral,
-                    ...variation
-                });
-
-                return {
-                    label,
-                    van: result.van,
-                    delta_van:
-                        result.van - central.van,
-                    delta_gain:
-                        result.gain - central.gain,
-                    delta_cashflow:
-                        result.cf_month -
-                        central.cf_month
-                };
-            }
-        ).sort(
-            (a, b) => a.delta_van - b.delta_van
-        );
-
-        const prudent = stressCase(p, {
-
-            start: assumptions.start,
-
-            months: Math.floor(
-                assumptions.months / 2
-            ),
-
-            rent_cut: assumptions.rent_cut / 2,
-
-            cost_up: assumptions.cost_up / 2,
-
-            works: assumptions.works / 3,
-
-            exit_cut: assumptions.exit_cut / 2,
-
-            growth: Math.min(p.growth, 0)
-
+    const sensitivity = variants
+      .map(([label, variation]) => {
+        const result = stressCase(p, {
+          ...neutral,
+          ...variation,
         });
-
-        const degraded = stressCase(
-            p,
-            assumptions
-        );
-
-        const budget = personalBudget(p, central);
-
-        const scenarios = [
-
-            ["Central", central],
-            ["Prudent", prudent],
-            ["Dégradé", degraded]
-
-        ].map(([label, result]) => ({
-
-            label,
-
-            cashflow: result.cf_month,
-
-            worst_month: result.worst_month,
-
-            irr: result.irr,
-
-            van: result.van,
-
-            gain: result.gain,
-
-            reserve: personalReserve(
-                result.cf.slice(0, p.horizon * 12),
-                budget.savings_before
-            )
-
-        }));
 
         return {
-            assumptions,
-            central,
-            prudent,
-            degraded,
-            sensitivity,
-            scenarios
+          label,
+          van: result.van,
+          delta_van: result.van - central.van,
+          delta_gain: result.gain - central.gain,
+          delta_cashflow: result.cf_month - central.cf_month,
         };
-    }
+      })
+      .sort((a, b) => a.delta_van - b.delta_van);
 
+    const prudent = stressCase(p, {
+      start: assumptions.start,
 
-    /* =====================================================
+      months: Math.floor(assumptions.months / 2),
+
+      rent_cut: assumptions.rent_cut / 2,
+
+      cost_up: assumptions.cost_up / 2,
+
+      works: assumptions.works / 3,
+
+      exit_cut: assumptions.exit_cut / 2,
+
+      growth: Math.min(p.growth, 0),
+    });
+
+    const degraded = stressCase(p, assumptions);
+
+    const budget = personalBudget(p, central);
+
+    const scenarios = [
+      ["Central", central],
+      ["Prudent", prudent],
+      ["Dégradé", degraded],
+    ].map(([label, result]) => ({
+      label,
+
+      cashflow: result.cf_month,
+
+      worst_month: result.worst_month,
+
+      irr: result.irr,
+
+      van: result.van,
+
+      gain: result.gain,
+
+      reserve: personalReserve(result.cf.slice(0, p.horizon * 12), budget.savings_before),
+    }));
+
+    return {
+      assumptions,
+      central,
+      prudent,
+      degraded,
+      sensitivity,
+      scenarios,
+    };
+  }
+
+  /* =====================================================
        16 — SEUILS DE RENTABILITÉ À LA SORTIE
        ===================================================== */
 
-    function resaleThresholds(input, result) {
+  function resaleThresholds(input, result) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const k = p.horizon * 12;
 
-        const k = p.horizon * 12;
+    const cumulativeCashflow = sum(result.cf.slice(0, k));
 
-        const cumulativeCashflow =
-            sum(result.cf.slice(0, k));
+    const penalty = result.ira;
 
-        const penalty = result.ira;
+    const saleFactor = p.sell ? 1 - p.sale_fee / 100 : 1;
 
-        const saleFactor = p.sell
-            ? 1 - p.sale_fee / 100
-            : 1;
-
-        if (saleFactor <= EPS) {
-            return null;
-        }
-
-        const nominalPrice = Math.max(
-            0,
-            (
-                result.equity -
-                cumulativeCashflow +
-                result.remaining +
-                penalty
-            ) / saleFactor
-        );
-
-        const operatingFlows = [
-            -result.equity,
-            ...result.cf.slice(0, k)
-        ];
-
-        const targetFactor =
-            (1 + p.required_return / 100) **
-            p.horizon;
-
-        const targetPrice = Math.max(
-            0,
-            (
-                -npv(
-                    operatingFlows,
-                    p.required_return
-                ) * targetFactor +
-                result.remaining +
-                penalty
-            ) / saleFactor
-        );
-
-        return {
-
-            nominal_price: nominalPrice,
-
-            target_price: targetPrice,
-
-            current_value: result.value,
-
-            nominal_margin:
-                result.value - nominalPrice,
-
-            target_margin:
-                result.value - targetPrice,
-
-            nominal_margin_pct:
-                result.value > EPS
-                    ? (
-                        result.value - nominalPrice
-                    ) / result.value * 100
-                    : null,
-
-            target_margin_pct:
-                result.value > EPS
-                    ? (
-                        result.value - targetPrice
-                    ) / result.value * 100
-                    : null
-
-        };
+    if (saleFactor <= EPS) {
+      return null;
     }
 
+    let nominalPrice = Math.max(
+      0,
+      (result.equity - cumulativeCashflow + result.remaining + penalty) / saleFactor,
+    );
 
-    /* =====================================================
+    const operatingFlows = [-result.equity, ...result.cf.slice(0, k)];
+
+    const targetFactor = (1 + p.required_return / 100) ** p.horizon;
+
+    let targetPrice = Math.max(
+      0,
+      (-npv(operatingFlows, p.required_return) * targetFactor + result.remaining + penalty) / saleFactor,
+    );
+
+    if (p.sell && p.afterTax) {
+      const solve = (price) => {
+        const required = price * saleFactor + result.finalSale.reversal;
+        const enough = (v) =>
+          v * saleFactor -
+            TaxEngine.sale(p.price, v, v * (1 - saleFactor), k, result.finalSale.pv.recapture).total >=
+          required;
+        let lo = 0,
+          hi = (2 * required) / saleFactor + 1;
+        for (let i = 0; i < 64; i++) {
+          const mid = (lo + hi) / 2;
+          if (enough(mid)) hi = mid;
+          else lo = mid;
+        }
+        return hi;
+      };
+      nominalPrice = solve(nominalPrice);
+      targetPrice = solve(targetPrice);
+    }
+    return {
+      nominal_price: nominalPrice,
+
+      target_price: targetPrice,
+
+      current_value: result.value,
+
+      nominal_margin: result.value - nominalPrice,
+
+      target_margin: result.value - targetPrice,
+
+      nominal_margin_pct: result.value > EPS ? ((result.value - nominalPrice) / result.value) * 100 : null,
+
+      target_margin_pct: result.value > EPS ? ((result.value - targetPrice) / result.value) * 100 : null,
+    };
+  }
+
+  /* =====================================================
        17 — OBJECTIFS D'INVESTISSEMENT
        ===================================================== */
 
-    function objectiveCheck(input, result) {
+  function objectiveCheck(input, result) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const checks = [
+      {
+        label: "Rendement cible",
+        value: result.van,
+        target: 0,
+        passed: result.van >= -0.00001,
+      },
 
-        const checks = [
+      {
+        label: "Effort mensuel maximal",
+        value: result.worst_effort,
+        target: p.effort_target,
+        passed: result.worst_effort <= p.effort_target + EPS,
+      },
+    ];
 
-            {
-                label: "Rendement cible",
-                value: result.van,
-                target: 0,
-                passed: result.van >= -0.00001
-            },
+    if (p.equity_target !== null) {
+      checks.push({
+        label: "Apport maximal",
 
-            {
-                label: "Effort mensuel maximal",
-                value: Math.max(0, -result.cf_month),
-                target: p.effort_target,
-                passed:
-                    result.cf_month >=
-                    -p.effort_target - EPS
-            }
+        value: result.equity,
 
-        ];
+        target: p.equity_target,
 
-        if (p.equity_target !== null) {
-
-            checks.push({
-
-                label: "Apport maximal",
-
-                value: result.equity,
-
-                target: p.equity_target,
-
-                passed:
-                    result.equity <=
-                    p.equity_target + EPS
-
-            });
-        }
-
-        if (p.gross_yield_target > 0) {
-
-            checks.push({
-
-                label: "Rendement brut minimal",
-
-                value: result.gross_yield,
-
-                target: p.gross_yield_target,
-
-                passed:
-                    result.gross_yield !== null &&
-                    result.gross_yield >=
-                    p.gross_yield_target - EPS
-
-            });
-        }
-
-        if (p.require_self_financing) {
-
-            checks.push({
-
-                label: "Autofinancement cumulé",
-
-                value: result.self_financing,
-
-                target: 100,
-
-                passed:
-                    sum(
-                        result.cf.slice(
-                            0,
-                            p.horizon * 12
-                        )
-                    ) >= -EPS
-
-            });
-        }
-
-        return {
-            checks,
-            passed: checks.every(check => check.passed)
-        };
+        passed: result.equity <= p.equity_target + EPS,
+      });
     }
 
+    if (p.gross_yield_target > 0) {
+      checks.push({
+        label: "Rendement brut minimal",
 
-    /* =====================================================
+        value: result.gross_yield,
+
+        target: p.gross_yield_target,
+
+        passed: result.gross_yield !== null && result.gross_yield >= p.gross_yield_target - EPS,
+      });
+    }
+
+    if (p.require_self_financing) {
+      checks.push({
+        label: "Autofinancement cumulé",
+
+        value: result.self_financing,
+
+        target: 100,
+
+        passed: sum(result.cf.slice(0, p.horizon * 12)) >= -EPS,
+      });
+    }
+
+    return {
+      checks,
+      passed: checks.every((check) => check.passed),
+    };
+  }
+
+  /* =====================================================
        18 — OPTIMISATION ET NÉGOCIATION
        ===================================================== */
 
-    function optimization(input, options = {}) {
+  function optimization(input, options = {}) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const base = projection(p);
 
-        const base = projection(p);
+    const priceReduction = options.price_reduction ?? 10000;
 
-        const priceReduction =
-            options.price_reduction ?? 10000;
+    const rentIncrease = options.rent_increase ?? 100;
 
-        const rentIncrease =
-            options.rent_increase ?? 100;
+    const rateReduction = options.rate_reduction ?? 0.5;
 
-        const rateReduction =
-            options.rate_reduction ?? 0.5;
+    const durationIncrease = options.duration_increase ?? 5;
 
-        const durationIncrease =
-            options.duration_increase ?? 5;
+    const equityIncrease = options.equity_increase ?? 10000;
 
-        const equityIncrease =
-            options.equity_increase ?? 10000;
+    const variants = [
+      [
+        "Négocier le prix d'achat",
+        {
+          price: Math.max(0, p.price - priceReduction),
 
-        const variants = [
+          // La valeur de marché ne diminue
+          // pas mécaniquement avec le prix.
 
-            [
-                "Négocier le prix d'achat",
-                {
-                    price: Math.max(
-                        0,
-                        p.price - priceReduction
-                    ),
+          market_value: base.market,
 
-                    // La valeur de marché ne diminue
-                    // pas mécaniquement avec le prix.
+          market_before_works: base.market_before_works,
+        },
+      ],
 
-                    market_value: base.market,
+      [
+        "Augmenter le loyer",
+        {
+          rent: p.rent + rentIncrease,
+        },
+      ],
 
-                    market_before_works:
-                        base.market_before_works
-                }
-            ],
+      [
+        "Réduire le taux bancaire",
+        {
+          rate: Math.max(0, p.rate - rateReduction),
+        },
+      ],
 
-            [
-                "Augmenter le loyer",
-                {
-                    rent: p.rent + rentIncrease
-                }
-            ],
+      [
+        "Allonger la durée du crédit",
+        {
+          years: Math.min(50, p.years + durationIncrease),
+        },
+      ],
 
-            [
-                "Réduire le taux bancaire",
-                {
-                    rate: Math.max(
-                        0,
-                        p.rate - rateReduction
-                    )
-                }
-            ],
+      [
+        "Augmenter l'apport",
+        {
+          equity: p.equity + equityIncrease,
+        },
+      ],
+    ];
 
-            [
-                "Allonger la durée du crédit",
-                {
-                    years: Math.min(
-                        50,
-                        p.years + durationIncrease
-                    )
-                }
-            ],
+    return variants
+      .map(([label, changes]) => {
+        let result;
+        try {
+          result = projection({ ...p, ...changes });
+        } catch (e) {
+          if (e instanceof RangeError) return null;
+          throw e;
+        }
 
-            [
-                "Augmenter l'apport",
-                {
-                    equity: p.equity + equityIncrease
-                }
-            ]
+        return {
+          label,
+          changes,
 
-        ];
+          cashflow: result.cf_month,
 
-        return variants.map(([label, changes]) => {
+          van: result.van,
 
-            const result = projection({
-                ...p,
-                ...changes
-            });
+          equity: result.equity,
 
-            return {
+          gain: result.gain,
 
-                label,
-                changes,
+          delta_cashflow: result.cf_month - base.cf_month,
 
-                cashflow: result.cf_month,
+          delta_van: result.van - base.van,
 
-                van: result.van,
+          delta_equity: result.equity - base.equity,
 
-                equity: result.equity,
+          delta_gain: result.gain - base.gain,
+        };
+      })
+      .filter(Boolean);
+  }
 
-                gain: result.gain,
-
-                delta_cashflow:
-                    result.cf_month - base.cf_month,
-
-                delta_van:
-                    result.van - base.van,
-
-                delta_equity:
-                    result.equity - base.equity,
-
-                delta_gain:
-                    result.gain - base.gain
-
-            };
-        });
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        19 — LOYER MINIMAL POUR ATTEINDRE LES OBJECTIFS
        ===================================================== */
 
-    function requiredRent(input) {
-
-        const p = normalize(input);
-
-        function meets(rent) {
-
-            const q = { ...p, rent };
-
-            return objectiveCheck(
-                q,
-                projection(q)
-            ).passed;
+  // Exploration bornée, sans supposer que fiscalité et VAN sont monotones.
+  // On ne renvoie que des points effectivement contrôlés.
+  function feasibleTerms(input) {
+    const p = normalize(input),
+      a = acquisition(p);
+    function candidate(changes) {
+      const q = { ...p, ...changes };
+      const r = projection(q, { limit: p.horizon });
+      if (!objectiveCheck(q, r).passed) return false;
+      const budget = personalBudget(q, r);
+      const reserve = personalReserve(r.cf.slice(0, q.horizon * 12), budget.savings_before);
+      const income = q.salary + (q.rent * q.bank_rent_share) / 100;
+      const charge = q.other_loans + maximumAnnualPayment(r.service_series);
+      return (
+        charge <= (income * Math.min(35, q.max_debt_ratio)) / 100 + EPS &&
+        budget.available_liquidity + EPS >= reserve + (q.sell ? Math.max(0, -r.exit) : 0)
+      );
+    }
+    function scan(change, from, to) {
+      let previous = from;
+      for (let i = 0; i <= 32; i++) {
+        let x = Math.round(from + ((to - from) * i) / 32);
+        if (x >= 0 && candidate(change(x))) {
+          while (Math.abs(previous - x) > 1) {
+            const middle = Math.floor((previous + x) / 2);
+            if (candidate(change(middle))) x = middle;
+            else previous = middle;
+          }
+          return x;
         }
+        previous = x;
+      }
+      return null;
+    }
+    return {
+      price: scan(
+        (price) => ({ price, market_value: a.market, market_before_works: a.market_before_works }),
+        p.price * 1.5,
+        p.price * 0.5,
+      ),
+      equity: scan(
+        (equity) => ({ equity }),
+        0,
+        Math.max(0, Math.min(a.total, p.initial_liquidity - p.minimum_reserve, p.equity_target ?? Infinity)),
+      ),
+    };
+  }
 
-        if (meets(0)) {
-            return 0;
-        }
+  function requiredRent(input) {
+    const p = normalize(input);
 
-        // L'apport est indépendant du loyer.
-        // Un objectif d'apport incompatible
-        // ne peut pas être résolu par le loyer.
+    function meets(rent) {
+      const q = { ...p, rent };
 
-        if (
-            p.equity_target !== null &&
-            acquisition(p).equity > p.equity_target
-        ) {
-            return null;
-        }
-
-        let low = 0;
-
-        let high = Math.max(
-            100,
-            p.rent * 2
-        );
-
-        const ceiling = 10000000;
-
-        high = Math.min(high, ceiling);
-
-        while (!meets(high) && high < ceiling) {
-            high = Math.min(ceiling, high * 2);
-        }
-
-        if (!meets(high)) {
-            return null;
-        }
-
-        for (let i = 0; i < 45; i++) {
-
-            const middle = (low + high) / 2;
-
-            if (meets(middle)) {
-                high = middle;
-            } else {
-                low = middle;
-            }
-        }
-
-        return high;
+      try {
+        return objectiveCheck(q, projection(q)).passed;
+      } catch (e) {
+        if (e instanceof RangeError) return null;
+        throw e;
+      }
     }
 
+    if (meets(0)) {
+      return 0;
+    }
 
-    /* =====================================================
+    // L'apport est indépendant du loyer.
+    // Un objectif d'apport incompatible
+    // ne peut pas être résolu par le loyer.
+
+    if (p.equity_target !== null && acquisition(p).equity > p.equity_target) {
+      return null;
+    }
+
+    let low = 0;
+
+    let high = Math.max(100, p.rent * 2);
+
+    const ceiling = 10000000;
+
+    high = Math.min(high, ceiling);
+
+    while (meets(high) === false && high < ceiling) {
+      low = high;
+      high = Math.min(ceiling, high * 2);
+    }
+    if (meets(high) === null) {
+      let cap = high,
+        ok = low;
+      for (let i = 0; i < 40; i++) {
+        let mid = (ok + cap) / 2;
+        if (meets(mid) === null) cap = mid;
+        else ok = mid;
+      }
+      high = ok;
+    }
+
+    if (!meets(high)) {
+      return null;
+    }
+
+    for (let i = 0; i < 45; i++) {
+      const middle = (low + high) / 2;
+
+      if (meets(middle)) {
+        high = middle;
+      } else {
+        low = middle;
+      }
+    }
+
+    return high;
+  }
+
+  /* =====================================================
        20 — RÉSIDENCE PRINCIPALE
        ===================================================== */
 
-    function residenceProjection(
-        input,
-        occupancyCosts = 0,
-        homeInsurance = 0
-    ) {
+  function residenceProjection(input, occupancyCosts = 0, homeInsurance = 0) {
+    assert(
+      Number.isFinite(occupancyCosts) &&
+        occupancyCosts >= 0 &&
+        Number.isFinite(homeInsurance) &&
+        homeInsurance >= 0,
+      "Charges d'occupation invalides.",
+    );
 
-        assert(
-            Number.isFinite(occupancyCosts) &&
-            occupancyCosts >= 0 &&
-            Number.isFinite(homeInsurance) &&
-            homeInsurance >= 0,
-            "Charges d'occupation invalides."
-        );
+    const p = normalize({
+      ...input,
+      afterTax: false,
+      fiscal: null,
 
-        const p = normalize({
+      rent: 0,
+      vacancy: 0,
+      letting_delay: 0,
 
-            ...input,
+      management: 0,
+      gli: 0,
+      pno: 0,
+      vacancy_charges: 0,
 
-            rent: 0,
-            vacancy: 0,
-            letting_delay: 0,
+      extra_annual: (input.extra_annual ?? 0) + occupancyCosts * 12 + homeInsurance,
+    });
 
-            management: 0,
-            gli: 0,
-            pno: 0,
-            vacancy_charges: 0,
+    const result = projection(p);
 
-            extra_annual:
-                (input.extra_annual ?? 0) +
-                occupancyCosts * 12 +
-                homeInsurance
+    return {
+      ...result,
 
-        });
+      owner_out: result.cf.map((value) => -value),
 
-        const result = projection(p);
+      occupancy_costs: occupancyCosts,
 
-        return {
+      home_insurance: homeInsurance,
+    };
+  }
 
-            ...result,
-
-            owner_out: result.cf.map(
-                value => -value
-            ),
-
-            occupancy_costs: occupancyCosts,
-
-            home_insurance: homeInsurance
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        21 — COMPARAISON DES STRATÉGIES PATRIMONIALES
        ===================================================== */
 
-    function residenceStrategies(
-        rentalInput,
-        residenceInput,
-        options = {}
-    ) {
+  function residenceStrategies(rentalInput, residenceInput, options = {}) {
+    const p = normalize(rentalInput);
 
-        const p = normalize(rentalInput);
+    const hp = normalize({
+      ...residenceInput,
 
-        const hp = normalize({
+      horizon: p.horizon,
+      sell: p.sell,
+    });
 
-            ...residenceInput,
+    const k = p.horizon * 12;
 
-            horizon: p.horizon,
-            sell: p.sell
+    const delay = Number(options.delay ?? 5);
 
-        });
+    assert(Number.isInteger(delay) && delay >= 0, "Délai d'acquisition invalide.");
 
-        const k = p.horizon * 12;
+    const d = delay * 12;
 
-        const delay = Number(options.delay ?? 5);
+    const rental = projection(p);
 
-        assert(
-            Number.isInteger(delay) && delay >= 0,
-            "Délai d'acquisition invalide."
-        );
+    const residence = residenceProjection(hp, options.occupancy_costs ?? 0, options.home_insurance ?? 0);
 
-        const d = delay * 12;
+    const budgetData = personalBudget(p, rental);
 
-        const rental = projection(p);
+    const initial = Number(options.initial ?? p.initial_liquidity);
 
-        const residence = residenceProjection(
-            hp,
-            options.occupancy_costs ?? 0,
-            options.home_insurance ?? 0
-        );
+    const budget = Number(options.budget ?? budgetData.disposable_income - p.living - p.other_loans);
 
-        const budgetData = personalBudget(p, rental);
+    const savingsRate = options.savings_rate ?? p.savings_rate;
 
-        const initial = Number(
-            options.initial ??
-            p.initial_liquidity
-        );
+    const reserve = options.minimum_reserve ?? p.minimum_reserve;
 
-        const budget = Number(
-            options.budget ??
-            (
-                budgetData.disposable_income -
-                p.living -
-                p.other_loans
-            )
-        );
+    assert(
+      Number.isFinite(initial) &&
+        initial >= 0 &&
+        Number.isFinite(budget) &&
+        Number.isFinite(reserve) &&
+        reserve >= 0,
+      "Ressources personnelles invalides.",
+    );
 
-        const savingsRate =
-            options.savings_rate ?? p.savings_rate;
+    const factor = 1 + monthlyRate(savingsRate);
 
-        const reserve =
-            options.minimum_reserve ?? p.minimum_reserve;
+    const housing = p.housing_rent + p.housing_charges + p.housing_energy + p.housing_insurance;
 
-        assert(
-            Number.isFinite(initial) &&
-            initial >= 0 &&
-            Number.isFinite(budget) &&
-            Number.isFinite(reserve) &&
-            reserve >= 0,
-            "Ressources personnelles invalides."
-        );
+    const housingSeries = Array.from(
+      { length: k },
+      (_, i) => housing * (1 + p.housing_growth / 100) ** Math.floor(i / 12),
+    );
 
-        const factor =
-            1 + monthlyRate(savingsRate);
+    let future = null;
 
-        const housing =
-            p.housing_rent +
-            p.housing_charges +
-            p.housing_energy +
-            p.housing_insurance;
+    if (d < k) {
+      const growth = (1 + hp.growth / 100) ** delay;
 
-        const housingSeries = Array.from(
-            { length: k },
-            (_, i) =>
-                housing *
-                (1 + p.housing_growth / 100) **
-                Math.floor(i / 12)
-        );
+      const index = (1 + hp.cost_growth / 100) ** delay;
 
-        let future = null;
+      const futureInput = {
+        ...hp,
 
-        if (d < k) {
+        price: hp.price * growth,
 
-            const growth =
-                (1 + hp.growth / 100) ** delay;
+        market_value: residence.market * growth,
 
-            const index =
-                (1 + hp.cost_growth / 100) ** delay;
+        market_before_works: residence.market_before_works * growth,
 
-            const futureInput = {
+        works: hp.works * index,
 
-                ...hp,
+        agency: hp.agency * index,
 
-                price: hp.price * growth,
+        furniture: hp.furniture * index,
 
-                market_value:
-                    residence.market * growth,
+        bank: hp.bank * index,
 
-                market_before_works:
-                    residence.market_before_works *
-                    growth,
+        charges: hp.charges * index,
 
-                works: hp.works * index,
+        tax: hp.tax * index,
 
-                agency: hp.agency * index,
+        upkeep: hp.upkeep * index,
 
-                furniture: hp.furniture * index,
+        extra_annual: hp.extra_annual * index,
 
-                bank: hp.bank * index,
+        acquisition_fee: hp.acquisition_fee === null ? null : hp.acquisition_fee * growth,
 
-                charges: hp.charges * index,
+        horizon: p.horizon - delay,
 
-                tax: hp.tax * index,
+        // Conditions futures indépendantes,
+        // si renseignées.
 
-                upkeep: hp.upkeep * index,
+        years: options.future_years ?? hp.years,
 
-                extra_annual:
-                    hp.extra_annual * index,
+        rate: options.future_rate ?? hp.rate,
 
-                acquisition_fee:
-                    hp.acquisition_fee === null
-                        ? null
-                        : hp.acquisition_fee * growth,
+        insurance: options.future_insurance ?? hp.insurance,
 
-                horizon: p.horizon - delay,
+        equity: options.future_equity ?? hp.equity,
+      };
 
-                // Conditions futures indépendantes,
-                // si renseignées.
-
-                years:
-                    options.future_years ?? hp.years,
-
-                rate:
-                    options.future_rate ?? hp.rate,
-
-                insurance:
-                    options.future_insurance ??
-                    hp.insurance,
-
-                equity:
-                    options.future_equity ?? hp.equity
-
-            };
-
-            future = residenceProjection(
-                futureInput,
-                (options.occupancy_costs ?? 0) * index,
-                (options.home_insurance ?? 0) * index
-            );
-        }
-
-        function build(name, withRental, purchaseMonth) {
-
-            const asset = zeros(k + 1);
-            const out = [...housingSeries];
-            const acquisition = zeros(k + 1);
-
-            if (withRental) {
-
-                acquisition[0] += rental.equity;
-
-                for (let i = 0; i <= k; i++) {
-                    asset[i] += rental.terminal_series[i];
-                }
-
-                for (let i = 0; i < k; i++) {
-                    out[i] -= rental.cf[i];
-                }
-            }
-
-            if (purchaseMonth !== null) {
-
-                const home = purchaseMonth === 0
-                    ? residence
-                    : future;
-
-                assert(
-                    home !== null,
-                    "Acquisition différée hors horizon."
-                );
-
-                acquisition[purchaseMonth] += home.equity;
-
-                for (
-                    let i = purchaseMonth;
-                    i <= k;
-                    i++
-                ) {
-
-                    asset[i] += home.terminal_series[
-                        i - purchaseMonth
-                    ];
-                }
-
-                for (
-                    let i = purchaseMonth;
-                    i < k;
-                    i++
-                ) {
-
-                    out[i] +=
-                        home.owner_out[i - purchaseMonth] -
-                        housingSeries[i];
-                }
-            }
-
-            const portfolio = zeros(k + 1);
-
-            portfolio[0] = initial - acquisition[0];
-
-            let firstDeficit = portfolio[0] < -EPS
-                ? 0
-                : null;
-
-            let firstReserveBreach =
-                portfolio[0] < reserve - EPS
-                    ? 0
-                    : null;
-
-            let shortfall = Math.max(
-                0,
-                -portfolio[0]
-            );
-
-            for (let i = 0; i < k; i++) {
-
-                portfolio[i + 1] =
-                    portfolio[i] * factor +
-                    budget -
-                    out[i] -
-                    acquisition[i + 1];
-
-                if (
-                    portfolio[i + 1] < -EPS &&
-                    firstDeficit === null
-                ) {
-                    firstDeficit = i + 1;
-                }
-
-                if (
-                    portfolio[i + 1] < reserve - EPS &&
-                    firstReserveBreach === null
-                ) {
-                    firstReserveBreach = i + 1;
-                }
-
-                shortfall = Math.max(
-                    shortfall,
-                    -portfolio[i + 1]
-                );
-            }
-
-            const wealth = asset.map(
-                (value, i) => value + portfolio[i]
-            );
-
-            return {
-
-                name,
-
-                asset,
-                out,
-                port: portfolio,
-                wealth,
-                acquisition,
-
-                short: shortfall,
-
-                first: firstDeficit,
-
-                first_reserve_breach:
-                    firstReserveBreach,
-
-                feasible:
-                    firstDeficit === null &&
-                    firstReserveBreach === null,
-
-                loc: withRental,
-
-                when: purchaseMonth,
-
-                final_property: asset[k],
-
-                final_portfolio: portfolio[k],
-
-                final_wealth: wealth[k],
-
-                total_personal_outflow:
-                    sum(out) + sum(acquisition),
-
-                monthly_first_year:
-                    mean(out.slice(0, 12)),
-
-                monthly_last_year:
-                    mean(out.slice(k - 12, k))
-
-            };
-        }
-
-        const strategies = {
-
-            A: build(
-                "Résidence principale immédiate",
-                false,
-                0
-            ),
-
-            B: build(
-                "Investissement locatif + location",
-                true,
-                null
-            )
-
-        };
-
-        if (d < k) {
-
-            strategies.C = build(
-                "Investissement locatif puis RP",
-                true,
-                d
-            );
-
-            strategies.D = build(
-                "Location puis résidence principale",
-                false,
-                d
-            );
-        }
-
-        const alternativeKey =
-            options.buy_later && strategies.C
-                ? "C"
-                : "B";
-
-        const alternative =
-            strategies[alternativeKey];
-
-        const eligible = [
-            strategies.A,
-            alternative
-        ].filter(strategy => strategy.feasible);
-
-        eligible.sort(
-            (a, b) => b.final_wealth - a.final_wealth
-        );
-
-        const winner = eligible[0] ?? null;
-
-        const difference =
-            strategies.A.feasible &&
-            alternative.feasible
-                ? alternative.final_wealth -
-                  strategies.A.final_wealth
-                : null;
-
-        return {
-
-            strategies,
-
-            rental,
-            residence,
-            future,
-
-            alternative_key: alternativeKey,
-
-            winner,
-            difference,
-
-            initial,
-            budget,
-            reserve,
-            savings_rate: savingsRate,
-
-            horizon: p.horizon
-
-        };
+      future = residenceProjection(
+        futureInput,
+        (options.occupancy_costs ?? 0) * index,
+        (options.home_insurance ?? 0) * index,
+      );
     }
 
+    function build(name, withRental, purchaseMonth) {
+      const asset = zeros(k + 1);
+      const out = [...housingSeries];
+      const acquisition = zeros(k + 1);
 
-    /* =====================================================
+      if (withRental) {
+        acquisition[0] += rental.equity;
+
+        for (let i = 0; i <= k; i++) {
+          asset[i] += rental.terminal_series[i];
+        }
+
+        for (let i = 0; i < k; i++) {
+          out[i] -= rental.cf[i];
+        }
+      }
+
+      if (purchaseMonth !== null) {
+        const home = purchaseMonth === 0 ? residence : future;
+
+        assert(home !== null, "Acquisition différée hors horizon.");
+
+        acquisition[purchaseMonth] += home.equity;
+
+        for (let i = purchaseMonth; i <= k; i++) {
+          asset[i] += home.terminal_series[i - purchaseMonth];
+        }
+
+        for (let i = purchaseMonth; i < k; i++) {
+          out[i] += home.owner_out[i - purchaseMonth] - housingSeries[i];
+        }
+      }
+
+      const portfolio = zeros(k + 1);
+
+      portfolio[0] = initial - acquisition[0];
+
+      let firstDeficit = portfolio[0] < -EPS ? 0 : null;
+
+      let firstReserveBreach = portfolio[0] < reserve - EPS ? 0 : null;
+
+      let shortfall = Math.max(0, -portfolio[0]);
+
+      for (let i = 0; i < k; i++) {
+        portfolio[i + 1] = portfolio[i] * factor + budget - out[i] - acquisition[i + 1];
+
+        if (portfolio[i + 1] < -EPS && firstDeficit === null) {
+          firstDeficit = i + 1;
+        }
+
+        if (portfolio[i + 1] < reserve - EPS && firstReserveBreach === null) {
+          firstReserveBreach = i + 1;
+        }
+
+        shortfall = Math.max(shortfall, -portfolio[i + 1]);
+      }
+
+      const wealth = asset.map((value, i) => value + portfolio[i]);
+
+      return {
+        name,
+
+        asset,
+        out,
+        port: portfolio,
+        wealth,
+        acquisition,
+
+        short: shortfall,
+
+        first: firstDeficit,
+
+        first_reserve_breach: firstReserveBreach,
+
+        feasible: firstDeficit === null && firstReserveBreach === null,
+
+        loc: withRental,
+
+        when: purchaseMonth,
+
+        final_property: asset[k],
+
+        final_portfolio: portfolio[k],
+
+        final_wealth: wealth[k],
+
+        total_personal_outflow: sum(out) + sum(acquisition),
+
+        monthly_first_year: mean(out.slice(0, 12)),
+
+        monthly_last_year: mean(out.slice(k - 12, k)),
+      };
+    }
+
+    const strategies = {
+      A: build("Résidence principale immédiate", false, 0),
+
+      B: build("Investissement locatif + location", true, null),
+    };
+
+    if (d < k) {
+      strategies.C = build("Investissement locatif puis RP", true, d);
+
+      strategies.D = build("Location puis résidence principale", false, d);
+    }
+
+    const alternativeKey = options.buy_later && strategies.C ? "C" : "B";
+
+    const alternative = strategies[alternativeKey];
+
+    const eligible = [strategies.A, alternative].filter((strategy) => strategy.feasible);
+
+    eligible.sort((a, b) => b.final_wealth - a.final_wealth);
+
+    const winner = eligible[0] ?? null;
+
+    const difference =
+      strategies.A.feasible && alternative.feasible
+        ? alternative.final_wealth - strategies.A.final_wealth
+        : null;
+
+    return {
+      strategies,
+
+      rental,
+      residence,
+      future,
+
+      alternative_key: alternativeKey,
+
+      winner,
+      difference,
+
+      initial,
+      budget,
+      reserve,
+      savings_rate: savingsRate,
+
+      horizon: p.horizon,
+    };
+  }
+
+  /* =====================================================
        22 — DIAGNOSTIC FINANCIER GLOBAL
        ===================================================== */
 
-    function analyze(input) {
+  function analyze(input) {
+    const p = normalize(input);
 
-        const p = normalize(input);
+    const result = projection(p);
 
-        const result = projection(p);
+    const flat = projection({
+      ...p,
+      growth: 0,
+    });
 
-        const flat = projection({
-            ...p,
-            growth: 0
-        });
+    const alternative = actualCapitalComparison(p, result, p.savings_rate);
 
-        const alternative = actualCapitalComparison(
-            p,
-            result,
-            p.savings_rate
-        );
+    const personal = personalBudget(p, result);
 
-        const personal = personalBudget(p, result);
+    const objectives = objectiveCheck(p, result);
 
-        const objectives = objectiveCheck(p, result);
+    const resale = resaleThresholds(p, result);
 
-        const resale = resaleThresholds(p, result);
+    const reserve = personalReserve(result.cf.slice(0, p.horizon * 12), personal.savings_before);
 
-        const reserve = personalReserve(
-            result.cf.slice(0, p.horizon * 12),
-            personal.savings_before
-        );
+    const borrowing = borrowingCapacity(
+      p.salary,
 
-        const borrowing = borrowingCapacity(
+      p.other_loans + maximumAnnualPayment(result.service_series),
 
-            p.salary,
+      // Décote bancaire appliquée au loyer brut contractuel.
+      // La vacance et le délai de location restent dans la trésorerie.
+      p.rent,
 
-            p.other_loans +
-            maximumAnnualPayment(result.service_series),
+      p.bank_rent_share,
 
-            // Décote bancaire appliquée au loyer brut contractuel.
-            // La vacance et le délai de location restent dans la trésorerie.
-            p.rent,
+      p.max_debt_ratio,
 
-            p.bank_rent_share,
+      p.years,
 
-            p.max_debt_ratio,
+      p.rate,
 
-            p.years,
+      p.insurance,
+    );
 
-            p.rate,
+    return {
+      inputs: p,
 
-            p.insurance
+      result,
 
-        );
+      flat,
 
-        return {
+      alternative,
 
-            inputs: p,
+      personal,
 
-            result,
+      objectives,
 
-            flat,
+      resale,
 
-            alternative,
+      borrowing,
 
-            personal,
+      reserve,
 
-            objectives,
+      liquidity_margin: personal.available_liquidity - reserve,
 
-            resale,
+      economic_bridge: economicBridge(p, result),
 
-            borrowing,
+      monthly: periodStatement(p, result, "monthly"),
 
-            reserve,
+      annual: periodStatement(p, result, "annual"),
 
-            liquidity_margin:
-                personal.available_liquidity - reserve,
+      cumulative: periodStatement(p, result, "cumulative"),
+    };
+  }
 
-            economic_bridge:
-                economicBridge(p, result),
-
-            monthly:
-                periodStatement(p, result, "monthly"),
-
-            annual:
-                periodStatement(p, result, "annual"),
-
-            cumulative:
-                periodStatement(p, result, "cumulative")
-
-        };
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        23 — CONTRÔLES FINANCIERS INTERNES
        ===================================================== */
 
-    function selfTest() {
+  function selfTest() {
+    const tests = [];
 
-        const tests = [];
+    function check(label, condition) {
+      assert(condition, label);
 
-        function check(label, condition) {
-
-            assert(condition, label);
-
-            tests.push({
-                label,
-                passed: true
-            });
-        }
-
-        const loan = loanSchedule(
-            120000,
-            10,
-            0,
-            0
-        );
-
-        check(
-            "Crédit sans intérêt",
-            close(loan.payment, 1000)
-        );
-
-        check(
-            "Extinction complète du crédit",
-            close(loan.balance[120], 0)
-        );
-
-        const example = {
-
-            ...defaults(),
-
-            price: 200000,
-            notary: 8,
-
-            equity: 30000,
-
-            rent: 1000,
-            years: 20,
-            rate: 3.5,
-            insurance: 0.25,
-
-            charges: 80,
-            tax: 1200,
-            upkeep: 300,
-            pno: 150,
-
-            growth: 2,
-            horizon: 10,
-            sale_fee: 5
-
-        };
-
-        const result = projection(example);
-
-        check(
-            "Réconciliation des flux",
-            close(sum(result.flows), result.gain)
-        );
-
-        check(
-            "Réconciliation économique",
-            close(result.economic_gain, result.gain)
-        );
-
-        check(
-            "Compte d'exploitation mensuel",
-            close(
-                periodStatement(
-                    example,
-                    result
-                ).cash,
-                result.cf_month
-            )
-        );
-
-        const alternative = actualCapitalComparison(
-            example,
-            result,
-            5
-        );
-
-        check(
-            "Équivalence VAN et patrimoine alternatif",
-            close(
-                alternative.difference,
-                npv(result.flows, 5) *
-                1.05 ** example.horizon
-            )
-        );
-
-        const stress = projection(example, {
-            outage_start: 0,
-            outage_months: 12
-        });
-
-        check(
-            "Absence de loyers pendant le stress",
-            close(
-                sum(stress.rent_series.slice(0, 12)),
-                0
-            )
-        );
-
-        const noLoan = projection({
-
-            ...example,
-
-            equity: 1000000
-
-        });
-
-        check(
-            "Achat comptant sans dette",
-            close(noLoan.debt, 0)
-        );
-
-        check(
-            "Achat comptant sans intérêts",
-            close(noLoan.interest_paid, 0)
-        );
-
-        check(
-            "TRI annuel sur flux mensuels",
-            close(
-                irr([
-                    -100,
-                    ...zeros(11),
-                    110
-                ]),
-                10
-            )
-        );
-
-        return tests;
+      tests.push({
+        label,
+        passed: true,
+      });
     }
 
+    const loan = loanSchedule(120000, 10, 0, 0);
 
-    /* =====================================================
+    check("Crédit sans intérêt", close(loan.payment, 1000));
+
+    check("Extinction complète du crédit", close(loan.balance[120], 0));
+
+    const example = {
+      ...defaults(),
+
+      price: 200000,
+      notary: 8,
+
+      equity: 30000,
+
+      rent: 1000,
+      years: 20,
+      rate: 3.5,
+      insurance: 0.25,
+
+      charges: 80,
+      tax: 1200,
+      upkeep: 300,
+      pno: 150,
+
+      growth: 2,
+      horizon: 10,
+      sale_fee: 5,
+    };
+
+    const result = projection(example);
+
+    check("Réconciliation des flux", close(sum(result.flows), result.gain));
+
+    check("Réconciliation économique", close(result.economic_gain, result.gain));
+
+    check("Compte d'exploitation mensuel", close(periodStatement(example, result).cash, result.cf_month));
+
+    const alternative = actualCapitalComparison(example, result, 5);
+
+    check(
+      "Équivalence VAN et patrimoine alternatif",
+      close(alternative.difference, npv(result.flows, 5) * 1.05 ** example.horizon),
+    );
+
+    const stress = projection(example, {
+      outage_start: 0,
+      outage_months: 12,
+    });
+
+    check("Absence de loyers pendant le stress", close(sum(stress.rent_series.slice(0, 12)), 0));
+
+    const noLoan = projection({
+      ...example,
+
+      equity: 1000000,
+    });
+
+    check("Achat comptant sans dette", close(noLoan.debt, 0));
+
+    check("Achat comptant sans intérêts", close(noLoan.interest_paid, 0));
+
+    check("TRI annuel sur flux mensuels", close(irr([-100, ...zeros(11), 110]), 10));
+
+    return tests;
+  }
+
+  /* =====================================================
        24 — INTERFACE PUBLIQUE DU MOTEUR
        ===================================================== */
 
-    return Object.freeze({
+  return Object.freeze({
+    DEFAULTS,
 
-        DEFAULTS,
+    defaults,
+    normalize,
 
-        defaults,
-        normalize,
+    sum,
+    mean,
+    ratio,
 
-        sum,
-        mean,
-        ratio,
+    monthlyRate,
+    npv,
+    irr,
+    irrStatus,
+    futureValue,
 
-        monthlyRate,
-        npv,
-        irr,
-        irrStatus,
-        futureValue,
+    acquisition,
+    loanSchedule,
+    occupancySeries,
+    exitComponents,
 
-        acquisition,
-        loanSchedule,
-        occupancySeries,
-        exitComponents,
+    projection,
+    periodStatement,
+    economicBridge,
 
-        projection,
-        periodStatement,
-        economicBridge,
+    actualCapitalComparison,
 
-        actualCapitalComparison,
+    personalBudget,
+    borrowingCapacity,
+    maximumAnnualPayment,
 
-        personalBudget,
-        borrowingCapacity,
-        maximumAnnualPayment,
+    stressCase,
+    personalReserve,
+    riskAnalysis,
 
-        stressCase,
-        personalReserve,
-        riskAnalysis,
+    resaleThresholds,
+    objectiveCheck,
+    optimization,
+    requiredRent,
+    feasibleTerms,
 
-        resaleThresholds,
-        objectiveCheck,
-        optimization,
-        requiredRent,
+    residenceProjection,
+    residenceStrategies,
 
-        residenceProjection,
-        residenceStrategies,
-
-        analyze,
-        selfTest
-
-    });
-
+    analyze,
+    selfTest,
+  });
 })();
-
 
 // Accessible depuis les autres fichiers JavaScript.
 
 if (typeof window !== "undefined") {
-    window.Finance = Finance;
+  window.Finance = Finance;
 }
-
 
 // Permet également les tests avec Node.js.
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = Finance;
+  module.exports = Finance;
 }
