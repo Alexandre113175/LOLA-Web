@@ -293,6 +293,102 @@
       close(Finance.irr([-100, ...Array(11).fill(0), 110]), 10);
     });
     const fiscal = (name, fn) => test("Fiscalité V6", name, fn);
+    // IR 2026 sur revenus 2025. Les cas attendus sont chiffrés hors moteur.
+    const ir = (wage, opts = {}) => Fiscality.incomeTax(Fiscality.household({ wage, ...opts }));
+    fiscal("Abattement salarial, plancher et plafond par personne", () => {
+      close(ir(300).income, 0);
+      close(ir(4500).income, 3991);
+      close(ir(200000).income, 185445);
+      close(ir(30000, { actual: 5000 }).income, 25000);
+      close(ir(200000, { family: "couple", partner: 200000 }).income, 370890);
+      close(ir(2500, { period: "monthly" }).tax, 1564);
+    });
+    fiscal("Tranches progressives et TMI", () => {
+      for (const [amount, rate] of [
+        [11600, 0],
+        [11601, 11],
+        [29579, 11],
+        [29580, 30],
+        [84577, 30],
+        [84578, 41],
+        [181917, 41],
+        [181918, 45],
+      ]) {
+        close(ir(amount, { actual: 0 }).rate, rate);
+      }
+      close(ir(30000, { actual: 0 }).gross, 2104);
+      close(ir(200000, { actual: 0 }).gross, 66524);
+    });
+    fiscal("Décote et seuil de recouvrement", () => {
+      const x = ir(30000);
+      close(x.income, 27000);
+      close(x.gross, 1694);
+      close(x.discount, 130);
+      close(x.tax, 1564);
+      close(ir(30000, { reductions: 1504 }).tax, 0);
+      close(ir(30000, { reductions: 1503, credits: 100 }).tax, -39);
+      close(ir(24000, { family: "couple", partner: 24000 }).tax, 1712);
+    });
+    fiscal("Quotient familial et plafonnement", () => {
+      close(ir(100000, { family: "couple", partner: 100000, children: 1 }).parts, 2.5);
+      close(ir(100000, { family: "couple", partner: 100000, children: 3 }).parts, 4);
+      close(
+        ir(100000, { family: "couple", partner: 100000 }).tax -
+          ir(100000, { family: "couple", partner: 100000, children: 1 }).tax,
+        1807,
+      );
+      close(ir(100000).tax - ir(100000, { family: "isolated", children: 1 }).tax, 4262);
+      rejects(() => ir(0, { family: "isolated" }));
+      rejects(() => ir(-1));
+      rejects(() => ir(1000, { actual: 2000 }));
+    });
+    fiscal("Seule la variation d’IR est imputée au bien", () => {
+      const p = {
+        price: 100000,
+        equity: 100000,
+        rent: 900,
+        horizon: 2,
+        salary: 2350,
+        tax_income: 400,
+        fiscal: { regime: "micro", household: { wage: 30000 } },
+      };
+      const d = Finance.analyze({ ...p, afterTax: true }),
+        b = Finance.analyze(p);
+      const [y, z] = d.result.ledger.rows;
+      close(y.baseline.tax, 1564);
+      close(y.withProject.income, 34560);
+      close(y.withProject.tax, 3472);
+      close(y.ir, 1908);
+      close(y.ps, 1300.32);
+      close(y.csg, 0);
+      close(z.csg, 514);
+      close(b.personal.tax_income, 1564 / 12);
+      close(d.personal.savings_before, b.personal.savings_before);
+      close(d.personal.savings_after, 2350 + 900 - (3472 + 1300.32) / 12);
+      close(b.result.gain - d.result.gain, d.result.taxTotal);
+    });
+    fiscal("Déficit repris à la valeur de l’avantage progressif", () => {
+      const p = {
+        price: 100000,
+        works: 10000,
+        equity: 110000,
+        rent: 0,
+        horizon: 1,
+        afterTax: true,
+        fiscal: { regime: "real", eligibleWorks: 10000, household: { wage: 30000 } },
+      };
+      const a = Finance.projection(p);
+      close(a.ledger.rows[0].ir, -1564);
+      close(a.saleTax, 1564);
+      close(a.taxTotal, 0);
+    });
+    fiscal("Foyer sans bien et anciennes sauvegardes TMI", () => {
+      const a = Finance.analyze({ salary: 2000, fiscal: { household: { wage: 30000 } } });
+      close(a.personal.savings_before, 2000 - 1564 / 12);
+      rejects(() => Finance.analyze({ ...a.inputs, afterTax: true }));
+      const old = Finance.analyze({ salary: 2000, tax_income: 150, fiscal: { regime: "micro", tmi: 11 } });
+      close(old.personal.savings_before, 1850);
+    });
     fiscal("Quatre régimes, bases indépendantes et changement de mode", () => {
       for (const [key, amount] of [
         ["micro", 3964.8],
