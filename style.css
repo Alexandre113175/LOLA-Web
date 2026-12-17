@@ -1237,3 +1237,93 @@ button:focus-visible { outline-offset:3px; }
   .summary-stack,.analysis-grid { gap: 52px; }
   .section-heading,.summary-stack .section-heading { margin-bottom: 24px; }
 }
+
+/* V5.5 — Panorama : une lecture par blocs économiques, sans mosaïque de cartes. */
+.overview-metrics {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px #25374508;
+}
+.overview-primary {
+  display: grid;
+  grid-template-columns: minmax(0,1.28fr) minmax(0,1fr);
+  background: var(--navy);
+  color: #fff;
+  padding: clamp(22px,3.2vw,36px);
+  gap: clamp(18px,3vw,36px);
+  align-items: center;
+}
+.overview-metric { display: flex; flex-direction: column; min-width: 0; gap: 7px; }
+.overview-metric-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 650; line-height: 1.35; }
+.overview-metric strong { display: block; color: var(--ink); font-size: clamp(23px,2.7vw,35px); font-weight: 600; line-height: 1.16; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.overview-metric small { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.overview-primary .overview-metric-label { color: #e4e8e8; font-size: 14px; }
+.overview-primary .overview-metric strong { color: #fff; }
+.overview-primary .overview-metric small { color: #d2dcdd; }
+.overview-primary .overview-gain strong { font-size: clamp(33px,4.5vw,58px); font-weight: 550; }
+.overview-primary .overview-break-even { border-left: 1px solid #ffffff38; padding-left: clamp(18px,3vw,36px); }
+.overview-primary .overview-break-even strong { font-size: clamp(24px,3vw,38px); font-weight: 550; letter-spacing: -.035em; color: #e5d5b9; }
+.overview-metric .kpi-loss { color: var(--negative); }
+.overview-primary .overview-metric .kpi-loss { color: #ffd1ca; }
+.overview-primary .overview-gain .kpi-gain { color: #c7e5d4; }
+.overview-metric .kpi-gain { color: var(--positive); }
+.overview-help.metric-help {
+  display: inline-grid; place-items:center; flex:0 0 auto;
+  width: 26px; height: 26px; min-width: 26px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--border-strong);
+  color: var(--muted); background: transparent; font-size: 13px;
+  font-weight: 650; line-height: 1; cursor: pointer;
+}
+.overview-primary .overview-help.metric-help { color: #f1e8da; border-color: #ffffff60; }
+.overview-help.metric-help:hover { color: var(--ink); background: var(--accent-light); }
+.overview-primary .overview-help.metric-help:hover { color: #fff; background: #ffffff20; }
+.overview-help.metric-help:focus-visible { outline: 2px solid var(--champagne); outline-offset: 3px; }
+.overview-detail { padding: 0 clamp(22px,3.2vw,36px); }
+.overview-group { padding: 24px 0; }
+.overview-group + .overview-group { border-top: 1px solid var(--border); }
+.overview-group h3 { font-size: 13px; font-weight: 650; color: var(--muted); margin: 0 0 16px; line-height: 1.3; }
+.overview-pair,.overview-trio { display: grid; gap: clamp(16px,3vw,32px); align-items: start; }
+.overview-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.overview-trio { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.overview-trio .overview-metric strong { font-size: clamp(21px,2.4vw,30px); }
+.overview-trajectory:not(:empty) .lc { border: none; margin:0; padding-top:0; }
+.metric-dialog { width: min(590px,calc(100vw - 28px)); max-width: none; max-height: 85dvh; overflow: auto; margin: auto; padding: clamp(18px,4vw,30px); background: var(--surface); color: var(--text); border-radius: 20px; }
+.metric-dialog .dialog-header { align-items: flex-start; margin-bottom: 14px; }
+.metric-dialog .dialog-header h2 { font-size: clamp(20px,3.2vw,26px); line-height: 1.25; margin: 0; }
+.metric-dialog .dialog-header button { min-width: 36px; min-height: 36px; flex: 0 0 auto; border-radius: 50%; font-size: 20px; padding: 0; }
+.metric-dialog p { font-size: 14px; line-height: 1.65; margin: 10px 0; }
+.metric-formula,.metric-calculation { margin-top: 18px; }
+.metric-formula { padding: 14px 16px; border-left: 3px solid var(--champagne-dark); background: var(--surface-soft); border-radius: 4px 12px 12px 4px; }
+.metric-formula h3,.metric-calculation h3 { font-size: 14px; margin: 0 0 7px; }
+.metric-formula p { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.metric-calculation dl { margin: 0; }
+.metric-calculation dl div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.7fr); align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.metric-calculation dt { color: var(--muted); }
+.metric-calculation dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric-calculation dl div:last-child { border-bottom: 0; }
+@media screen and (max-width: 760px) {
+  .overview-primary { gap: 16px; padding: 22px; }
+  .overview-detail { padding: 0 22px; }
+  .overview-primary .overview-break-even { padding-left: 16px; }
+  .overview-trio { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 16px; }
+  .overview-trio .overview-metric:last-child { grid-column: 1/-1; padding-top: 16px; border-top: 1px solid var(--border); }
+  .overview-group { padding: 20px 0; }
+}
+@media screen and (max-width: 450px) {
+  .overview-primary { grid-template-columns: 1fr; }
+  .overview-primary .overview-break-even { border-left: 0; border-top: 1px solid #ffffff38; padding: 16px 0 0; }
+  .overview-primary .overview-gain strong { font-size: 38px; }
+  .overview-primary .overview-break-even strong { font-size: 29px; }
+  .overview-metric-label { font-size: 12px; }
+  .overview-metric strong,.overview-trio .overview-metric strong { font-size: 23px; }
+  .overview-primary,.overview-detail { padding-left: 18px; padding-right: 18px; }
+}
+@media print {
+  .overview-metrics { border: 1px solid #ccc; box-shadow:none; break-inside:avoid; }
+  .overview-primary { background:#fff; color:#202e38; }
+  .overview-primary .overview-metric strong,.overview-primary .overview-metric small,.overview-primary .overview-metric-label { color:#202e38; }
+  .overview-primary .overview-break-even { border-color:#ccc; }
+  .overview-help { display:none!important; }
+}
