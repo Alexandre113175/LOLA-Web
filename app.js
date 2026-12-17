@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
     result: null,
     page: "summary",
     analysis: "performance",
-    settings: "acquisition",
+    settings: "quick",
     period: "monthly",
     showDetails: false,
     buyLater: false,
@@ -558,6 +558,9 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       `;
     }
+    const quickKeys = ["price", "rent", "equity", "works", "years", "rate"];
+    const definitions = Object.values(FIELDS).flat();
+    html("inputs-quick", '<div class="form-grid">' + quickKeys.map(key => fieldHtml(definitions.find(f => f.key === key), draft, "quick").replace('data-field=', 'data-quick-field=')).join("") + '</div>');
     $("inputs-personal").insertAdjacentHTML(
       "afterbegin",
       '<button id="ir-personal" type="button">Calculer mon impôt sur le revenu</button><small class="field-help">Applique les hypothèses en cours avant le calcul.</small>',
@@ -574,6 +577,24 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCapexEvents();
     showSettingsSection(state.settings);
   }
+  function updateQuickPreview() {
+    try {
+      collectSettings();
+      const p = Finance.normalize(draft);
+      if (!p.price) { text("quick-preview", "Renseignez le prix pour obtenir une estimation."); return; }
+      const a = Finance.analyze(p).result;
+      html("quick-preview", '<small>ESTIMATION NON ENREGISTRÉE · ' + (p.afterTax ? 'APRÈS' : 'AVANT') + ' FISCALITÉ</small><div><span>Cash-flow mensuel</span><strong>' + signed(a.cf_month) + '</strong></div><div><span>Rentabilité brute</span><strong>' + percent(a.gross_yield) + '</strong></div><div><span>Coût total</span><strong>' + money(a.total) + '</strong></div>');
+    } catch (e) { text("quick-preview", "Vérifiez les hypothèses : " + e.message); }
+  }
+  let quickTimer;
+  $("settings-panel").addEventListener("input", e => {
+    const key = e.target.dataset.quickField || e.target.dataset.field;
+    if (!key) return;
+    const other = $(e.target.dataset.quickField ? "project-" + key : "quick-" + key);
+    if (other) other.value = e.target.value;
+    clearTimeout(quickTimer);
+    if (state.settings === "quick") quickTimer = setTimeout(updateQuickPreview, 300);
+  });
   function renderCapexEvents() {
     const parent = $("inputs-expenses");
     if (!parent) return;
@@ -678,7 +699,7 @@ document.addEventListener("DOMContentLoaded", () => {
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
     });
-    Object.keys(FIELDS).forEach((key) => {
+    ["quick", ...Object.keys(FIELDS)].forEach((key) => {
       const element = $(`settings-${key}`);
       if (element) {
         element.hidden = key !== section;
@@ -686,13 +707,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const body = document.querySelector(".settings-body");
     if (body) body.scrollTop = 0;
-    const keys = Object.keys(FIELDS);
+    const keys = ["quick", ...Object.keys(FIELDS)];
     const index = keys.indexOf(section);
     text("settings-step", `${index + 1} / ${keys.length}`);
     if ($("settings-progress-bar"))
       $("settings-progress-bar").style.width = `${((index + 1) / keys.length) * 100}%`;
     if ($("previous-settings")) $("previous-settings").disabled = index <= 0;
     if ($("next-settings")) $("next-settings").disabled = index >= keys.length - 1;
+    if (section === "quick") updateQuickPreview();
   }
   const mobileSettings = window.matchMedia("(max-width: 950px)");
   function openSettings() {
@@ -739,8 +761,10 @@ document.addEventListener("DOMContentLoaded", () => {
       persist();
       markSettingsSaved();
       notify("Hypothèses actualisées");
+      return true;
     } catch (error) {
       notify(error.message);
+      return false;
     }
   }
   function markSettingsSaved() {
@@ -1631,7 +1655,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     rentalOptions(q.regime);
     $("tax-dialog").showModal();
-    irGo(error && q.regime ? 1 : 0);
+    irGo(q.regime ? 1 : 0);
     text("tax-error", error);
   }
   function syncBudget() {
@@ -1683,6 +1707,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
   bind("ir-back", "click", () => irGo(Math.max(0, irStep - 1)));
+  form.querySelectorAll("[data-ir-step]").forEach(button => button.addEventListener("click", () => {
+    const step = Number(button.dataset.irStep);
+    if (step <= irStep) { irGo(step); return; }
+    try {
+      if (control("method").value === "auto") { readHome(); amount("cash"); }
+      else if (!control("tmi").value) throw Error("Choisis ta tranche ou utilise le calcul par revenus.");
+      if (step === 2) reviewTax();
+      irGo(step);
+    } catch (err) { text("tax-error", err.message); $("tax-error").focus(); }
+  }));
   form.addEventListener("input", (e) => {
     text("tax-error", "");
     if (irStep === 0) liveHome();
@@ -3407,15 +3441,17 @@ document.addEventListener("DOMContentLoaded", () => {
   bind("open-settings", "click", openSettings);
   bind("start-project", "click", openSettings);
   bind("previous-settings", "click", () => {
-    const keys = Object.keys(FIELDS);
+    const keys = ["quick", ...Object.keys(FIELDS)];
     showSettingsSection(keys[Math.max(0, keys.indexOf(state.settings) - 1)]);
   });
   bind("next-settings", "click", () => {
-    const keys = Object.keys(FIELDS);
+    const keys = ["quick", ...Object.keys(FIELDS)];
     showSettingsSection(keys[Math.min(keys.length - 1, keys.indexOf(state.settings) + 1)]);
   });
   bind("close-settings", "click", closeSettings);
   bind("apply-settings", "click", applySettings);
+  bind("quick-apply", "click", () => { if (applySettings()) showPage("summary"); });
+  bind("edit-project", "click", () => { showSettingsSection("quick"); window.LolaInterface?.expandSettings(); });
   bind("settings-overlay", "click", closeSettings);
   bind("reset-project", "click", resetProject);
   $$("[data-page]").forEach((button) => {
@@ -3512,7 +3548,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "V6.1");
+  text("app-version", "V6.3");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   window.LolaApp.ready = true;
