@@ -3267,3 +3267,18 @@ body .financial-table tbody tr:nth-child(even) {
   font-family: Georgia, serif;
   font-weight: 400;
 }
+
+/* V6.3 — progressive disclosure, preserved financial summary */
+.project-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px;padding:14px 0;border-bottom:1px solid var(--border)}
+.project-toolbar div{display:grid;gap:4px}.project-toolbar small{font-size:10px;letter-spacing:.13em;color:var(--muted)}.project-toolbar span{font-size:17px;font-family:Georgia,serif;color:var(--ink)}
+.project-toolbar button{min-height:44px;white-space:nowrap;padding:10px 16px}
+.settings-navigation .quick-nav{grid-column:1/-1;justify-content:space-between;padding:12px;border:1px solid var(--border);border-radius:8px;font-size:14px}.quick-nav small{font-size:10px;font-weight:400}
+.settings-navigation button:not(.quick-nav) span,.settings-progress,.settings-pagination{display:none!important}
+.quick-intro{font-size:13px;line-height:1.55;color:var(--muted);margin:0 0 18px}
+#quick-preview{margin:18px 0;padding:16px;background:#19252d;color:#fff9ed;border-radius:10px;display:grid;gap:10px;font-size:13px}
+#quick-preview small{color:#d8d1c4;font-size:10px;letter-spacing:.06em}#quick-preview div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}#quick-preview strong{font-size:17px;color:#fff9ed;font-variant-numeric:tabular-nums;white-space:nowrap}#quick-apply{width:100%;min-height:44px}
+.ir-steps li button{width:100%;background:transparent;border:0;color:inherit;font:inherit;padding:8px 4px;min-height:44px}.ir-steps li[aria-current] button{font-weight:700;text-decoration:underline;text-underline-offset:5px}
+.summary-stack{gap:28px}.summary-stack>.financial-section{scroll-margin-top:110px}.section-heading{margin-bottom:20px}.section-heading h2{line-height:1.25}.settings-navigation button:focus-visible,.project-toolbar button:focus-visible,.ir-steps button:focus-visible{outline:2px solid #8a7350;outline-offset:3px}
+@media(max-width:950px){.project-toolbar{margin-bottom:12px}.project-toolbar span{font-size:15px}.project-toolbar button{font-size:12px;padding:8px 12px}.settings-navigation .quick-nav{padding:10px}.settings-navigation button:not(.quick-nav){min-height:40px}.summary-stack{gap:20px}}
+@media(max-width:390px){.project-toolbar small{font-size:9px}.project-toolbar span{font-size:13px}.project-toolbar button{white-space:normal;max-width:45%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
