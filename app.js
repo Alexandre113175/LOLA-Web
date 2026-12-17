@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V6
+ Web V6.1
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -324,8 +324,19 @@ document.addEventListener("DOMContentLoaded", () => {
     ],
     personal: [
       group("Revenus et dépenses personnels"),
-      field("salary", "Revenus nets avant impôt", "€/mois"),
-      field("tax_income", "Impôt personnel sur le revenu", "€/mois"),
+      field(
+        "salary",
+        "Net à payer avant impôt du foyer",
+        "€/mois",
+        "Montant disponible pour le budget. Renseigne le net imposable séparément dans Revenus et fiscalité.",
+        { step: 0.01 },
+      ),
+      field(
+        "tax_income",
+        "IR du foyer hors projet",
+        "€/mois",
+        "IR du foyer hors projet. Pour le calculer, ouvre Revenus et fiscalité.",
+      ),
       field("living", "Dépenses courantes hors logement et crédits", "€/mois"),
       field(
         "other_loans",
@@ -547,6 +558,19 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       `;
     }
+    $("inputs-personal").insertAdjacentHTML(
+      "afterbegin",
+      '<button id="ir-personal" type="button">Calculer mon impôt sur le revenu</button><small class="field-help">Applique les hypothèses en cours avant le calcul.</small>',
+    );
+    bind("ir-personal", "click", () => {
+      if ($("settings-panel").classList.contains("dirty")) {
+        applySettings();
+        if ($("settings-panel").classList.contains("dirty")) return;
+      }
+      window.LolaInterface?.collapseSettings();
+      configureTax();
+    });
+    syncBudget();
     renderCapexEvents();
     showSettingsSection(state.settings);
   }
@@ -635,7 +659,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const panel = $("settings-panel");
     if (!panel || !draft) return;
     panel.querySelectorAll("[data-field]").forEach((element) => {
-      draft[element.dataset.field] = readField(element);
+      if (!element.disabled) draft[element.dataset.field] = readField(element);
     });
     panel.querySelectorAll("[data-capex-year]").forEach((element) => {
       draft.capex_events[Number(element.dataset.capexYear)][0] = readField(element);
@@ -1177,49 +1201,465 @@ document.addEventListener("DOMContentLoaded", () => {
    09 — SYNTHÈSE DU PROJET
    ===================================================== */
   // Les hypothèses non encore appliquées dans le panneau restent dans draft.
-  const form = $("tax-form");
-  const fields = [
-    ["real", "eligibleWorks", "Travaux initiaux déductibles (€)"],
-    ["real", "globalIncome", "Revenu global disponible par an (€)"],
-    ["bic lmnp", "professionalIncome", "Autres revenus professionnels du foyer par an (€)"],
-    ["bic lmnp", "provisions", "Charges récupérées par mois (€)"],
-    ["bic lmnp", "cfe", "CFE annuelle dès l’an 2 (€)"],
-    ["bic lmnp", "accounting", "Comptabilité annuelle (€)"],
-    ["lmnp", "land", "Terrain (%)"],
-    ["lmnp", "buildingYears", "Construction (ans)"],
-    ["lmnp", "worksYears", "Travaux (ans)"],
-    ["lmnp", "furnitureYears", "Mobilier (ans)"],
+  const form = $("tax-form"),
+    control = (name) => form.elements.namedItem(name);
+  const irSteps = ["ir-home", "ir-property", "ir-review"];
+  let irStep = 0;
+  const byRegime = [
+    [
+      "real",
+      "eligibleWorks",
+      "Travaux déductibles à l’achat (€)",
+      "Seulement la part justifiée des travaux initiaux de réparation, entretien ou amélioration. Hors reconstruction et agrandissement. Laisse 0 en cas de doute.",
+    ],
+    [
+      "real",
+      "globalIncome",
+      "Revenu imposable annuel hors projet (€)",
+      "Base disponible pour absorber le déficit foncier. Avec la méthode par revenus, LOLA la calcule.",
+    ],
+    [
+      "bic lmnp",
+      "professionalIncome",
+      "Revenus professionnels annuels du foyer (€)",
+      "Après frais professionnels. Au-delà de 23 000 € de recettes et si celles-ci excèdent les revenus professionnels retenus, le statut professionnel doit être vérifié.",
+    ],
+    [
+      "bic lmnp",
+      "provisions",
+      "Charges récupérées par mois (€)",
+      "Provisions facturées au locataire en plus du loyer hors charges. Elles comptent dans les recettes et sont supposées reversées.",
+    ],
+    [
+      "bic lmnp",
+      "cfe",
+      "CFE annuelle dès l’an 2 (€)",
+      "La cotisation foncière des entreprises dépend de la commune et des exonérations. Indique le montant estimé si tu y es soumis.",
+    ],
+    [
+      "bic lmnp",
+      "accounting",
+      "Comptabilité annuelle (€)",
+      "Honoraires payés à ton comptable. Ne les saisis pas une seconde fois dans les charges.",
+    ],
+    [
+      "lmnp",
+      "land",
+      "Part du terrain (%)",
+      "Le terrain ne s’amortit pas. Estime sa part dans le prix à partir de références locales.",
+    ],
+    ["lmnp", "buildingYears", "Bâtiment (ans)", "Durée moyenne d’utilisation estimée hors terrain."],
+    ["lmnp", "worksYears", "Travaux (ans)", "Durée des travaux initiaux supposés immobilisés."],
+    ["lmnp", "furnitureYears", "Mobilier (ans)", "Durée d’utilisation des meubles et équipements."],
   ];
-  function updateFields() {
-    const key = form.elements.regime.value;
-    form.querySelectorAll("[data-regimes]").forEach((el) => {
-      el.hidden = !el.dataset.regimes.split(" ").includes(key);
-      el.querySelectorAll("input").forEach((input) => (input.disabled = el.hidden));
+  function amount(key, empty = 0) {
+    const el = control(key),
+      raw = el.value.replace(/\s/g, "").replace(",", ".");
+    if (!raw) return empty;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(raw) || !Number.isFinite(Number(raw))) {
+      throw Error("Vérifie le montant « " + el.closest("label").firstChild.textContent.trim() + " ».");
+    }
+    return Number(raw);
+  }
+  function readHome() {
+    const family = control("family").value,
+      couple = family === "couple";
+    if (amount("wage", null) === null || (couple && amount("partner", null) === null))
+      throw Error("Renseigne le salaire net imposable de chaque déclarant, ou 0 en l’absence de salaire.");
+    return Fiscality.household({
+      family,
+      children: amount("children"),
+      period: control("period").value,
+      wage: amount("wage"),
+      partner: couple ? amount("partner") : 0,
+      actual: amount("actual", null),
+      partnerActual: couple ? amount("partnerActual", null) : null,
+      other: amount("other"),
+      deductions: amount("deductions"),
+      reductions: amount("reductions"),
+      credits: amount("credits"),
     });
+  }
+  function lines(entries) {
+    return (
+      '<dl class="ir-lines">' +
+      entries.map(([k, v]) => "<div><dt>" + escape(k) + "</dt><dd>" + escape(v) + "</dd></div>").join("") +
+      "</dl>"
+    );
+  }
+  function homeDetail(home, r) {
+    const first = home.first,
+      second = home.second;
+    return (
+      '<details class="ir-detail"><summary>Comprendre mon calcul, tranche par tranche</summary>' +
+      lines([
+        ["Salaires nets imposables annuels", money(first.gross + second.gross)],
+        ["Frais professionnels", signed(-first.costs - second.costs)],
+        ["Autres revenus nets", money(home.input.other)],
+        ["Charges déductibles", signed(-home.input.deductions)],
+        ["Revenu soumis au barème", money(r.income)],
+        ["Parts fiscales", number(home.parts)],
+        ["Revenu par part", money(r.quotient)],
+      ]) +
+      "<p>LOLA divise le revenu par le nombre de parts, applique chaque taux uniquement à la fraction concernée, puis multiplie par les parts. Les montants ci-dessous sont ceux du foyer entier, avant plafonnement.</p>" +
+      lines(
+        r.bands
+          .filter((b) => b.amount > 0)
+          .map((b) => [money(b.amount) + " × " + percent(b.rate), money(b.tax)]),
+      ) +
+      lines([
+        ["IR avant plafonnement", money(r.uncapped)],
+        ["Correction du quotient familial", signed(r.gross - r.uncapped)],
+        ["Décote", signed(-r.discount)],
+        ["Réductions", signed(-r.reduction)],
+        ["Seuil de recouvrement", signed(-r.waived)],
+        ["Crédits", signed(-r.credits)],
+        ["IR annuel net", money(r.tax)],
+      ]) +
+      "<p>Chaque adulte compte pour une part, les deux premiers enfants pour une demi-part chacun, puis une part par enfant. La case T ajoute une demi-part ici. Le gain est limité à 1 807 € par demi-part ordinaire, ou 4 262 € pour le premier enfant d’un parent isolé.</p>" +
+      "<p>Le forfait de 10 % va de 509 € à 14 555 € par salarié, sans dépasser son salaire. La décote réduit les petits impôts. Un impôt inférieur à 61 € avant crédits n’est généralement pas recouvré. Les arrondis peuvent entraîner un écart de quelques euros.</p></details>"
+    );
+  }
+  function liveHome() {
+    const auto = control("method").value === "auto";
+    $("ir-auto").hidden = !auto;
+    $("ir-manual").hidden = auto;
+    form
+      .querySelectorAll("[data-couple]")
+      .forEach((el) => (el.hidden = control("family").value !== "couple"));
+    if (!auto) return;
+    try {
+      const home = readHome(),
+        r = Fiscality.incomeTax(home);
+      const old = $("ir-live").querySelector("details")?.open;
+      html(
+        "ir-live",
+        '<div class="ir-hero"><span>IR estimé du foyer hors projet</span><strong>' +
+          money(r.tax) +
+          " / an</strong><span>" +
+          money(r.tax / 12) +
+          " par mois · " +
+          number(r.parts) +
+          (r.parts > 1 ? " parts" : " part") +
+          "</span></div>" +
+          lines([
+            ["Taux moyen sur le revenu imposable", percent(r.average)],
+            ["Tranche marginale (TMI)", percent(r.rate)],
+          ]) +
+          "<p>La TMI est le taux de la dernière tranche atteinte" +
+          (r.capped ? " après plafonnement du quotient familial" : "") +
+          ". Les premiers euros restent imposés aux taux inférieurs. Ton prélèvement à la source est une avance sur cet impôt.</p><p>Par exemple, pour 30 000 € imposables après frais avec une part, seuls les 421 € au-dessus de 29 579 € passent à 30 %.</p>" +
+          homeDetail(home, r),
+      );
+      if (old) $("ir-live").querySelector("details").open = true;
+    } catch (e) {
+      text("ir-live", e.message);
+    }
+  }
+  function rentalFields() {
+    const lease = control("lease").value,
+      furnished = lease === "furnished",
+      regime = control("regime").value;
+    const auto = control("method").value === "auto";
+    form.querySelectorAll("[data-regimes]").forEach((el) => {
+      const input = el.querySelector("input");
+      el.hidden =
+        !el.dataset.regimes.split(" ").includes(regime) ||
+        (auto && ["professionalIncome", "globalIncome"].includes(input.name));
+      input.disabled = el.hidden;
+    });
+    $("ir-amort").hidden = regime !== "lmnp";
+    $("ir-rent-costs").hidden = !furnished;
+    $("ir-lesson").hidden = !lease;
+    if (!lease) return;
+    const micro = ["micro", "bic"].includes(regime);
+    const label = furnished
+      ? "Location meublée non professionnelle (LMNP) · bénéfices industriels et commerciaux (BIC)"
+      : "Location nue · revenus fonciers";
+    const rule = furnished
+      ? "Le micro-BIC retient 50 % des recettes, charges comprises, après un abattement d’au moins 305 € limité aux recettes. En 2026, le plafond de 83 600 € s’apprécie sur les deux années précédentes. Deux dépassements successifs excluent le micro l’année suivante."
+      : "Le micro-foncier est en principe accessible jusqu’à 15 000 € de loyers hors charges par an pour tout le foyer. Le fisc enlève 30 % et impose les 70 % restants. Certains dispositifs spéciaux l’excluent.";
+    const real = furnished
+      ? "Le réel déduit les charges justifiées et l’usure comptable du bâtiment et du mobilier. Cet amortissement est plafonné et reportable. À la vente, les amortissements immobiliers déduits augmentent en principe la plus-value depuis le 15 février 2025."
+      : "Au réel, les charges admises et les intérêts sont déduits. L’option engage en principe trois ans. Un déficit hors intérêts peut réduire le revenu global dans la limite ordinaire de 10 700 € par an si le bien reste loué jusqu’à fin N+3. Le solde foncier se reporte jusqu’à dix ans.";
+    html(
+      "ir-lesson",
+      "<h4>" +
+        label +
+        '</h4><p class="ir-tip">' +
+        (micro ? rule : real) +
+        "</p><details><summary>" +
+        (micro ? "Quand envisager le réel ?" : "Comment fonctionne le micro ?") +
+        "</summary><p>" +
+        (micro ? real : rule) +
+        "</p><p>Au micro, aucune charge réelle ne s’ajoute à l’abattement. Compare le résultat sur toute la détention, vente comprise si activée.</p></details><p>Prélèvements sociaux sur la base positive · " +
+        (furnished ? "18,6 %" : "17,2 %") +
+        ". Le remboursement du capital ne réduit pas cette base.</p>",
+    );
+  }
+  function rentalOptions(selected) {
+    const lease = control("lease").value;
+    const keys = lease === "bare" ? ["micro", "real"] : lease === "furnished" ? ["bic", "lmnp"] : [];
+    control("regime").innerHTML = keys
+      .map((k) => '<option value="' + k + '">' + Fiscality.regimes[k] + "</option>")
+      .join("");
+    if (keys.includes(selected)) control("regime").value = selected;
+    control("regime").disabled = !lease;
+    rentalFields();
+  }
+  function fiscalInputs() {
+    const regime = control("regime").value;
+    if (!regime) throw Error("Choisis une location nue ou meublée.");
+    const q = { regime, tmi: control("tmi").value };
+    // Conserver les hypothèses du réel pour le comparatif avec le micro.
+    if (regime === "micro") q.eligibleWorks = amount("eligibleWorks");
+    if (regime === "bic")
+      for (const key of ["land", "buildingYears", "worksYears", "furnitureYears"]) q[key] = amount(key);
+    if (control("method").value === "auto") q.household = readHome().input;
+    for (const [, key] of byRegime) if (!control(key).disabled) q[key] = amount(key);
+    return Fiscality.config(q);
+  }
+  function rentalPreview() {
+    if (!control("lease").value) {
+      text("ir-check", "");
+      return;
+    }
+    try {
+      const q = fiscalInputs(),
+        p = state.inputs;
+      const x = Finance.projection({ ...p, afterTax: true, fiscal: q }, { limit: p.horizon });
+      const y = x.ledger.rows[0];
+      html(
+        "ir-check",
+        "<h4>Ton bien · première année</h4>" +
+          lines([
+            ["Recettes fiscales", money(y.rent)],
+            ["Base imposable après déductions", money(y.base)],
+            ["IR supplémentaire et prélèvements sociaux", signed(y.total)],
+          ]) +
+          (["bic", "lmnp"].includes(q.regime)
+            ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
+              money(q.professionalIncome) +
+              "). LOLA bloque alors la simulation LMNP.</p>"
+            : "") +
+          (x.limit < p.horizon
+            ? ""
+            : x.ledger.rows[x.limit]?.warning
+              ? "<p>" + escape(x.ledger.rows[x.limit].warning) + " Au-delà de l’an " + x.limit + ".</p>"
+              : ""),
+      );
+    } catch (e) {
+      text("ir-check", e.message);
+      if (e instanceof RangeError && /Micro-foncier|micro-BIC/.test(e.message)) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Essayer le régime réel";
+        btn.onclick = () => {
+          control("regime").value = control("lease").value === "bare" ? "real" : "lmnp";
+          rentalFields();
+          rentalPreview();
+          text("tax-error", "");
+          control("regime").focus();
+        };
+        $("ir-check").append(btn);
+      }
+    }
+  }
+  function baseExplanation(q, y) {
+    if (q.regime === "micro" || q.regime === "bic")
+      return (
+        "Sur " +
+        money(y.rent) +
+        " de recettes, le forfait enlève " +
+        money(y.rent - y.base) +
+        ". Il reste " +
+        money(y.base) +
+        " imposables. Les charges réelles restent payées dans ta trésorerie."
+      );
+    return (
+      "Le réel déduit les frais admis et les intérêts." +
+      (q.regime === "lmnp"
+        ? " L’amortissement déduit atteint " +
+          money(y.amort) +
+          ", avec " +
+          money(y.pending) +
+          " en attente. Il réduit la base sans nouvelle sortie de trésorerie."
+        : "") +
+      (y.stock > 0 ? " Déficit restant à reporter sur les loyers futurs · " + money(y.stock) + "." : "")
+    );
+  }
+  function reviewTax() {
+    const q = fiscalInputs(),
+      p = state.inputs;
+    const a = Finance.projection({ ...p, afterTax: true, fiscal: q }),
+      y = a.ledger.rows[0];
+    const b = y.baseline,
+      w = y.withProject;
+    const message =
+      b && b.rate !== w.rate
+        ? "La tranche marginale passe de " +
+          percent(b.rate) +
+          " à " +
+          percent(w.rate) +
+          ". Seule la fraction dans chaque tranche est taxée à son taux."
+        : b
+          ? "La tranche marginale reste à " + percent(b.rate) + "."
+          : "Estimation à tranche constante de " + percent(q.tmi) + ".";
+    const net = y.total;
+    html(
+      "ir-result",
+      '<div class="ir-hero"><span>' +
+        (net < 0 ? "Économie fiscale" : "Impôt et prélèvements liés au bien") +
+        " · an 1</span><strong>" +
+        money(Math.abs(net) / 12) +
+        " / mois</strong><span>" +
+        money(Math.abs(net)) +
+        " sur douze mois · " +
+        Fiscality.regimes[q.regime] +
+        "</span></div>" +
+        lines([
+          ["Recettes fiscales", money(y.rent)],
+          ["Base locative imposable", money(y.base)],
+          ["Déficit imputé au revenu global", money(y.global)],
+          ...(b
+            ? [
+                ["IR du foyer sans location", money(b.tax)],
+                ["IR du foyer avec location", money(w.tax)],
+              ]
+            : []),
+          ["Variation d’IR", signed(y.ir)],
+          ["Prélèvements sociaux", money(y.ps)],
+          ["Total associé au projet", signed(net)],
+        ]) +
+        '<p class="ir-tip">' +
+        escape(baseExplanation(q, y)) +
+        "</p>" +
+        "<p>" +
+        message +
+        (b && b.discount !== w.discount
+          ? " La décote passe de " +
+            money(b.discount) +
+            " à " +
+            money(w.discount) +
+            ", ce qui modifie aussi l’écart d’impôt."
+          : "") +
+        "</p>" +
+        (p.price
+          ? lines([
+              ["Cash-flow avant IR et PS par mois", signed(a.cf_month + net / 12)],
+              ["Cash-flow après IR et PS par mois", signed(a.cf_month)],
+              ["Fiscalité de cession à " + p.horizon + " ans", p.sell ? money(a.saleTax) : "Sans revente"],
+              ["Enrichissement après impôt", signed(a.gain)],
+            ])
+          : "<p>Renseigne ton acquisition pour obtenir la projection du bien.</p>") +
+        "<p>La projection répartit les impôts annuels sur 12 mois. Le calendrier réel des prélèvements peut différer. Le budget déduit l’impôt personnel une seule fois.</p>",
+    );
+  }
+  function irGo(step) {
     text("tax-error", "");
+    irStep = step;
+    irSteps.forEach((id, i) => ($(id).hidden = i !== step));
+    form
+      .querySelectorAll(".ir-steps li")
+      .forEach((el, i) =>
+        i === step ? el.setAttribute("aria-current", "step") : el.removeAttribute("aria-current"),
+      );
+    $("ir-back").hidden = !step;
+    text("ir-next", ["Passer au bien", "Voir mon bilan", "Appliquer au projet"][step]);
+    if (!step) liveHome();
+    if (step === 1) {
+      rentalFields();
+      rentalPreview();
+    }
+    $(irSteps[step]).querySelector("h3").focus({ preventScroll: true });
+    $("tax-dialog").scrollTop = 0;
   }
   function configureTax(error = "") {
+    if ($("settings-panel").classList.contains("dirty")) {
+      notify("Applique tes hypothèses en cours avant de modifier la fiscalité.");
+      return;
+    }
     const q = state.inputs.fiscal || Fiscality.defaults;
-    form.elements.regime.value = q.regime;
-    form.elements.tmi.value = q.tmi;
+    const h = q.household || { family: "single", period: "annual", children: 0 };
+    form.reset();
+    $("tax-dialog")
+      .querySelectorAll("details")
+      .forEach((x) => (x.open = false));
+    control("method").value = !q.regime || q.household ? "auto" : "manual";
+    control("tmi").value = q.household ? "" : q.tmi;
+    text(
+      "ir-save",
+      q.regime
+        ? "Actualiser mes revenus et garder ce régime"
+        : "Enregistrer mes revenus sans choisir de bien",
+    );
+    for (const key of [
+      "family",
+      "children",
+      "period",
+      "wage",
+      "partner",
+      "actual",
+      "partnerActual",
+      "other",
+      "deductions",
+      "reductions",
+      "credits",
+    ])
+      control(key).value = h[key] ?? "";
+    control("cash").value = state.inputs.salary || "";
+    control("lease").value = !q.regime ? "" : ["micro", "real"].includes(q.regime) ? "bare" : "furnished";
+    const label = ([types, key, name, hint]) =>
+      '<label data-regimes="' +
+      types +
+      '">' +
+      name +
+      '<input type="text" inputmode="decimal" name="' +
+      key +
+      '" value="' +
+      escape(q[key] ?? 0) +
+      '"><small>' +
+      hint +
+      "</small></label>";
     html(
       "tax-fields",
-      `<div class="tax-grid">${fields.map(([types, key, title]) => `<label data-regimes="${types}">${title}<input name="${key}" type="number" min="0" step="any" required value="${q[key]}"></label>`).join("")}</div>
-      <p data-regimes="real">Indiquez uniquement les réparations, l’entretien ou l’amélioration éligibles, hors reconstruction et agrandissement. Solde global non absorbé reporté six ans, distinct du report foncier de dix ans. Utilisez le revenu imposable disponible hors projet.</p>
-      <p data-regimes="bic lmnp">Charges récupérées supposées intégralement reversées. CFE et comptabilité sont des coûts réels dans les deux vues, à exclure des autres charges. Renseignez vos revenus pour contrôler le statut LMNP.</p>`,
+      '<div class="tax-grid">' +
+        byRegime.slice(0, 6).map(label).join("") +
+        '</div><p id="ir-rent-costs">La CFE et la comptabilité réduisent la trésorerie avant et après impôt. Mets 0 si ces coûts ne s’appliquent pas.</p><details id="ir-amort"><summary>Amortissement · ajuster les hypothèses</summary><p>Les valeurs proposées sont indicatives. Fais valider les durées et la ventilation du prix par un comptable.</p><div class="tax-grid">' +
+        byRegime.slice(6).map(label).join("") +
+        "</div></details>",
     );
-    updateFields();
-    text("tax-error", error);
+    rentalOptions(q.regime);
     $("tax-dialog").showModal();
+    irGo(error && q.regime ? 1 : 0);
+    text("tax-error", error);
   }
-  function setTax(afterTax, fiscal = state.inputs.fiscal) {
-    if (afterTax && !fiscal) return configureTax();
+  function syncBudget() {
+    const el = $("project-tax_income");
+    if (!el) return;
+    const auto = !!state.inputs.fiscal?.household;
+    el.disabled = auto;
+    el.value = auto ? number(state.result.personal.tax_income) : draft.tax_income;
+    const hint = el.closest(".form-field").querySelector(".field-help");
+    if (hint)
+      hint.textContent = auto
+        ? "Calculé dans Revenus et fiscalité. Le montant manuel est conservé."
+        : "IR du foyer hors projet. Pour le calculer, ouvre Revenus et fiscalité.";
+  }
+  function setTax(afterTax, fiscal = state.inputs.fiscal, salary = state.inputs.salary) {
+    if (afterTax && !fiscal?.regime) return configureTax();
     try {
-      const next = Finance.normalize({ ...state.inputs, fiscal, afterTax });
+      const next = Finance.normalize({ ...state.inputs, fiscal, afterTax, salary });
       const analysis = Finance.analyze(next);
+      const changed = salary !== state.inputs.salary;
       state.inputs = next;
       state.result = analysis;
       Object.assign(draft, { afterTax, fiscal: next.fiscal });
+      if (changed) {
+        draft.salary = salary;
+        $("project-salary").value = number(salary);
+      }
+      syncBudget();
       $("tax-dialog").close();
       renderCurrentPage();
       persist();
@@ -1232,27 +1672,72 @@ document.addEventListener("DOMContentLoaded", () => {
   bind("after", "click", () => setTax(true));
   bind("configure-tax", "click", () => configureTax());
   bind("close-tax", "click", () => $("tax-dialog").close());
-  form.elements.regime.addEventListener("change", updateFields);
+  bind("ir-save", "click", () => {
+    try {
+      const home = readHome();
+      const fiscal = Fiscality.config({ ...state.inputs.fiscal, household: home.input });
+      setTax(state.inputs.afterTax, fiscal, amount("cash"));
+    } catch (err) {
+      text("tax-error", err.message);
+      $("tax-error").focus();
+    }
+  });
+  bind("ir-back", "click", () => irGo(Math.max(0, irStep - 1)));
+  form.addEventListener("input", (e) => {
+    text("tax-error", "");
+    if (irStep === 0) liveHome();
+    if (irStep === 1) {
+      if (e.target.name === "lease") rentalOptions();
+      else if (e.target.name === "regime") rentalFields();
+      rentalPreview();
+    }
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    setTax(true, Object.fromEntries(new FormData(form)));
+    try {
+      const auto = control("method").value === "auto";
+      if (!irStep) {
+        if (auto) {
+          readHome();
+          amount("cash");
+        } else if (!control("tmi").value) throw Error("Choisis ta tranche ou utilise le calcul par revenus.");
+        irGo(1);
+      } else if (irStep === 1) {
+        reviewTax();
+        irGo(2);
+      } else setTax(true, fiscalInputs(), auto ? amount("cash") : state.inputs.salary);
+    } catch (err) {
+      text("tax-error", err.message);
+      $("tax-error").focus();
+    }
   });
   function taxSummary() {
     const { afterTax, fiscal, price, horizon } = state.inputs,
       a = state.result.result;
     $("before").setAttribute("aria-pressed", String(!afterTax));
     $("after").setAttribute("aria-pressed", String(afterTax));
-    const name = fiscal
-      ? Fiscality.regimes[fiscal.regime] + " · TMI " + percent(fiscal.tmi)
-      : "Fiscalité à configurer";
+    const name =
+      fiscal?.household && !fiscal.regime
+        ? "IR du foyer " +
+          money(state.result.personal.tax_income * 12) +
+          "/an · TMI " +
+          percent(fiscal.tmi) +
+          " · Bien à configurer"
+        : fiscal
+          ? Fiscality.regimes[fiscal.regime] +
+            (fiscal.household
+              ? " · IR hors projet " + money(state.result.personal.tax_income * 12) + "/an · TMI calculée "
+              : " · TMI manuelle ") +
+            percent(fiscal.tmi)
+          : "Fiscalité à configurer";
     text(
       "tax-summary",
       name +
         (afterTax
           ? !price
             ? " · En attente du projet"
-            : ` · Impact estimé sur ${horizon} ans ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
-          : " · Hors IR, prélèvements sociaux et impôt de cession"),
+            : ` · IR et PS du bien en an 1 ${signed(a.ledger.rows[0].total)} · impact sur ${horizon} ans ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
+          : " · Hors fiscalité du projet"),
     );
   }
   function expert(a, p) {
@@ -1279,6 +1764,16 @@ document.addEventListener("DOMContentLoaded", () => {
       tax = detail(
         "Fiscalité annuelle et comparaison des régimes",
         `
+        ${
+          rows[0].baseline
+            ? lines([
+                ["IR du foyer sans le bien · an 1", money(rows[0].baseline.tax)],
+                ["IR du foyer avec le bien · an 1", money(rows[0].withProject.tax)],
+                ["Écart d’IR", signed(rows[0].ir)],
+                ["Prélèvements sociaux", money(rows[0].ps)],
+              ])
+            : ""
+        }
         <p>Comparaison à bail, dépenses et horizon identiques. Chaque scénario conserve son régime. Les frais de comptabilité et la CFE éventuels restent identiques.</p>
         ${table(["Régime", "IR et PS", "Sortie", "Enrichissement", "TRI"], alternatives)}
         ${table(
@@ -1286,7 +1781,10 @@ document.addEventListener("DOMContentLoaded", () => {
             "An",
             "Recettes",
             "Base",
-            "IR net",
+            "CSG déduite",
+            "IR sans bien",
+            "IR avec bien",
+            "Écart IR",
             "PS",
             "Total",
             "Déficit créé hors global",
@@ -1302,6 +1800,9 @@ document.addEventListener("DOMContentLoaded", () => {
             ...[
               r.rent,
               r.base,
+              r.csg,
+              r.baseline?.tax,
+              r.withProject?.tax,
               r.ir,
               r.ps,
               r.total,
@@ -1770,7 +2271,10 @@ document.addEventListener("DOMContentLoaded", () => {
       `
       ${statement("Budget personnel mensuel", [
         ["Revenus nets avant impôt", money(b.salary)],
-        ["Impôt sur le revenu", signed(-b.tax_income)],
+        [
+          state.inputs.fiscal?.household ? "IR hors projet calculé" : "IR hors projet saisi",
+          signed(-b.tax_income),
+        ],
         ["Dépenses courantes", signed(-b.living)],
         ["Logement personnel", signed(-b.housing)],
         ["Autres crédits", signed(-b.other_loans)],
@@ -2942,7 +3446,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.addEventListener("keydown", (event) => {
     const panel = $("settings-panel");
-    if (!panel || panel.hidden || !document.body.classList.contains("settings-open")) return;
+    if ($("tax-dialog").open || !panel || panel.hidden || !document.body.classList.contains("settings-open"))
+      return;
     if (event.key === "Escape") {
       closeSettings();
       return;
@@ -3007,7 +3512,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "V6");
+  text("app-version", "V6.1");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   window.LolaApp.ready = true;
