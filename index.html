@@ -1,397 +1,619 @@
 <!doctype html>
 <html lang="fr">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>
-            LOLA — Immobilier & Patrimoine
-        </title>
-        <link rel="stylesheet" href="style.css?v=5.5.0">
-        <script defer src="finance.js?v=5.5.0">
-        </script>
-        <script defer src="storage.js?v=5.5.0">
-        </script>
-        <script defer src="charts.js?v=5.5.0">
-        </script>
-        <script defer src="app.js?v=5.5.0">
-        </script>
-        <script defer src="interface.js?v=5.5.0">
-        </script>
-        <script defer src="tests.js?v=5.5.0">
-        </script>
-        <script>
-            // Diagnostic visible si un fichier a été tronqué ou est manquant.
-            window.addEventListener("load", function () {
-                const missing = [];
-                if (!window.Finance) missing.push("finance.js");
-                if (!window.LolaStorage) missing.push("storage.js");
-                if (!window.LolaCharts) missing.push("charts.js");
-                if (!window.LolaApp?.ready) missing.push("app.js");
-                if (!window.LolaInterface) missing.push("interface.js");
-                if (!missing.length) return;
-                const box = document.getElementById("startup-error");
-                box.hidden = false;
-                box.textContent = "LOLA : chargement incomplet (" + missing.join(", ") +
-                    "). Vérifiez que les fichiers V5.5 — Panorama ont été copiés en entier, sans extension .txt, puis rechargez la page.";
-            });
-        </script>
-    </head>
-    <body data-theme="paris">
-        <div id="startup-error" role="alert" hidden></div>
-        <header class="site-header">
-            <a class="brand" href="./"><svg class="brand-logo" viewBox="0 0 84 70" fill="none" stroke="currentColor" stroke-width="1.7"><g transform="rotate(-32 42 35)"><rect x="24" y="15" width="36" height="40" rx="16"/><path d="M24 24L7 17L12 35L7 53L24 46M60 24L77 17L72 35L77 53L60 46M35 16Q24 35 49 54"/></g></svg><span><strong class="brand-name">LOLA</strong><small class="brand-subtitle">IMMOBILIER &amp; PATRIMOINE</small></span></a><svg class="paris-watermark" viewBox="0 0 650 100" fill="none" stroke="currentColor"><path d="M5 100V45L47 12L89 45V100M5 45H89M15 25V10H25V20"/><rect x="17" y="52" width="10" height="12"/><rect x="17" y="73" width="10" height="12"/><rect x="40" y="52" width="10" height="12"/><rect x="40" y="73" width="10" height="12"/><rect x="63" y="52" width="10" height="12"/><rect x="63" y="73" width="10" height="12"/><path d="M275 100V45L317 12L359 45V100M275 45H359M285 25V10H295V20"/><rect x="287" y="52" width="10" height="12"/><rect x="287" y="73" width="10" height="12"/><rect x="310" y="52" width="10" height="12"/><rect x="310" y="73" width="10" height="12"/><rect x="333" y="52" width="10" height="12"/><rect x="333" y="73" width="10" height="12"/><path d="M460 100V45L502 12L544 45V100M460 45H544M470 25V10H480V20"/><rect x="472" y="52" width="10" height="12"/><rect x="472" y="73" width="10" height="12"/><rect x="495" y="52" width="10" height="12"/><rect x="495" y="73" width="10" height="12"/><rect x="518" y="52" width="10" height="12"/><rect x="518" y="73" width="10" height="12"/><path d="M560 100V45L602 12L644 45V100M560 45H644M570 25V10H580V20"/><rect x="572" y="52" width="10" height="12"/><rect x="572" y="73" width="10" height="12"/><rect x="595" y="52" width="10" height="12"/><rect x="595" y="73" width="10" height="12"/><rect x="618" y="52" width="10" height="12"/><rect x="618" y="73" width="10" height="12"/><path d="M105 100V38H175V100M100 38V28H180V38M123 100V67A17 17 0 0 1 157 67V100M195 100Q230 63 239 5Q248 63 283 100M217 68H261M226 43H252M212 80H266M222 100Q239 70 256 100M370 100V30H395V100M420 100V30H445V100M395 45H420M395 100V77Q407 56 420 77V100"/></svg>
-            <div class="header-actions">
-                <span class="private-edition">PARIS · PRIVATE EDITION</span><button id="import-project-button">Importer</button><button id="export-project">Exporter</button><button id="open-settings" class="mobile-settings-button">Hypothèses</button>
-            </div>
-        </header>
-        <div id="workspace" class="workspace">
-            <div id="settings-overlay" class="settings-overlay" hidden>
-            </div>
-            <aside id="settings-panel" class="settings-panel">
-                <div class="settings-header">
-                    <div>
-                        <small class="eyebrow">Configuration</small><h2>Votre projet</h2>
-                    </div>
-                    <div class="settings-header-actions">
-                        <button id="reduce-settings" class="icon-button" title="Réduire" aria-label="Réduire les hypothèses">‹</button><button id="expand-settings" class="icon-button" title="Agrandir" aria-label="Agrandir les hypothèses">⤢</button><button id="close-settings" class="icon-button mobile-close" aria-label="Fermer">×</button>
-                    </div>
-                </div>
-                <button id="restore-settings" class="icon-button" aria-label="Afficher les hypothèses" hidden>›</button>
-                <div class="settings-layout">
-                    <nav class="settings-navigation">
-                        <button data-settings="acquisition" class="active"><span>01</span>Acquisition</button><button data-settings="financing" class=""><span>02</span>Financement</button><button data-settings="rental" class=""><span>03</span>Location</button><button data-settings="expenses" class=""><span>04</span>Charges et travaux</button><button data-settings="resale" class=""><span>05</span>Revente</button><button data-settings="personal" class=""><span>06</span>Situation personnelle</button><button data-settings="savings" class=""><span>07</span>Épargne</button><button data-settings="objectives" class=""><span>08</span>Objectifs</button>
-                    </nav>
-                    <div class="settings-body">
-                        <div class="settings-progress">
-                            <span id="settings-step"></span>
-                            <div class="progress-track">
-                                <div id="settings-progress-bar">
-                                </div>
-                            </div>
-                        </div>
-                        <section id="settings-acquisition" >
-                            <div id="inputs-acquisition">
-                            </div>
-                        </section>
-                        <section id="settings-financing" hidden>
-                            <div id="inputs-financing">
-                            </div>
-                        </section>
-                        <section id="settings-rental" hidden>
-                            <div id="inputs-rental">
-                            </div>
-                        </section>
-                        <section id="settings-expenses" hidden>
-                            <div id="inputs-expenses">
-                            </div>
-                        </section>
-                        <section id="settings-resale" hidden>
-                            <div id="inputs-resale">
-                            </div>
-                        </section>
-                        <section id="settings-personal" hidden>
-                            <div id="inputs-personal">
-                            </div>
-                        </section>
-                        <section id="settings-savings" hidden>
-                            <div id="inputs-savings">
-                            </div>
-                        </section>
-                        <section id="settings-objectives" hidden>
-                            <div id="inputs-objectives">
-                            </div>
-                        </section>
-                        <div class="settings-pagination">
-                            <button id="previous-settings" class="button-secondary">Précédent</button><button id="next-settings" class="button-secondary">Suivant</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="settings-footer">
-                    <div class="save-status">
-                        <span class="status-dot"></span><span id="settings-save-status">Hypothèses</span>
-                    </div>
-                    <button id="apply-settings" class="button-primary">Appliquer les hypothèses →</button><button id="reset-project" class="text-button">Réinitialiser</button>
-                </div>
-            </aside>
-            <main id="main-content" class="main-content">
-                <div class="dashboard">
-                    <div class="hero">
-                        <div>
-                            <small class="eyebrow">LOLA / ARCHITECTURE DU PATRIMOINE</small><h1>Investir avec perspective.</h1><p>Votre immobilier, votre stratégie, votre patrimoine.</p>
-                        </div>
-                        <div id="project-identity">
-                        </div>
-                    </div>
-                    <div class="dashboard-navigation">
-                        <nav class="main-navigation">
-                            <button class="nav-item active" data-page="summary">Synthèse</button><button class="nav-item" data-page="analysis">Analyse financière</button><button class="nav-item" data-page="strategy">Stratégie patrimoniale</button>
-                        </nav>
-                        <nav class="section-navigation" id="summary-navigation">
-                            <button data-scroll="overview">Vue d’ensemble</button><button data-scroll="section-acquisition">Acquisition</button><button data-scroll="section-operating">Trésorerie</button><button data-scroll="section-wealth">Patrimoine</button><button data-scroll="section-personal">Budget personnel</button>
-                        </nav>
-                        <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
-                    </div>
-                    <section id="page-summary">
-                        <div id="overview">
-                            <div class="overview-heading">
-                                <div>
-                                    <small class="eyebrow">Vue d’ensemble</small><h2>Votre investissement</h2>
-                                </div>
-                                <small>Avant fiscalité immobilière</small>
-                            </div>
-                            <div id="empty-project" hidden>
-                                <button id="start-project">Configurer votre projet</button>
-                            </div>
-                            <div class="overview-metrics">
-                                <div class="overview-primary">
-                                    <div class="overview-metric overview-gain">
-                                        <div class="overview-metric-label"><span>Enrichissement net</span><button type="button" class="metric-help overview-help" data-metric="gain" aria-label="Comprendre : Enrichissement net">?</button></div>
-                                        <strong id="kpi-net-wealth">—</strong>
-                                        <small id="kpi-gain-note">Sur la durée de détention</small>
-                                    </div>
-                                    <div class="overview-metric overview-break-even">
-                                        <div class="overview-metric-label"><span>Seuil de rentabilité</span><button type="button" class="metric-help overview-help" data-metric="breakeven" aria-label="Comprendre : Seuil de rentabilité">?</button></div>
-                                        <strong id="kpi-break-even">—</strong>
-                                        <small id="kpi-break-even-note">Premier mois sans perte nominale</small>
-                                    </div>
-                                </div>
-                                <div class="overview-detail">
-                                    <section class="overview-group" aria-label="Rendements">
-                                        <h3>Rendements</h3>
-                                        <div class="overview-pair">
-                                            <div class="overview-metric ">
-                                        <div class="overview-metric-label"><span>Rentabilité brute</span><button type="button" class="metric-help overview-help" data-metric="grossyield" aria-label="Comprendre : Rentabilité brute">?</button></div>
-                                        <strong id="kpi-gross-yield">—</strong>
-                                        <small id="kpi-gross-note">Loyer annuel / coût total</small>
-                                    </div>
-                                            <div class="overview-metric ">
-                                        <div class="overview-metric-label"><span>TRI investisseur</span><button type="button" class="metric-help overview-help" data-metric="irr" aria-label="Comprendre : TRI investisseur">?</button></div>
-                                        <strong id="kpi-irr">—</strong>
-                                        <small>Rendement annualisé des capitaux propres</small>
-                                    </div>
-                                        </div>
-                                    </section>
-                                    <section class="overview-group" aria-label="Trésorerie et patrimoine">
-                                        <h3>Trésorerie et patrimoine</h3>
-                                        <div class="overview-trio">
-                                            <div class="overview-metric ">
-                                        <div class="overview-metric-label"><span>Cash-flow mensuel</span><button type="button" class="metric-help overview-help" data-metric="cashflow" aria-label="Comprendre : Cash-flow mensuel">?</button></div>
-                                        <strong id="kpi-cashflow">—</strong>
-                                        <small>Moyenne de la première année</small>
-                                    </div>
-                                            <div class="overview-metric ">
-                                        <div class="overview-metric-label"><span>Taux d’endettement</span><button type="button" class="metric-help overview-help" data-metric="debtratio" aria-label="Comprendre : Taux d’endettement">?</button></div>
-                                        <strong id="kpi-debt-ratio">—</strong>
-                                        <small id="kpi-debt-note">Après projet · indicatif</small>
-                                    </div>
-                                            <div class="overview-metric ">
-                                        <div class="overview-metric-label"><span>Patrimoine immobilier net</span><button type="button" class="metric-help overview-help" data-metric="propertynet" aria-label="Comprendre : Patrimoine immobilier net">?</button></div>
-                                        <strong id="kpi-property-net">—</strong>
-                                        <small id="kpi-property-note">À l’horizon de détention</small>
-                                    </div>
-                                        </div>
-                                    </section>
-                                </div>
-                            </div>
-                            <div id="overview-trajectory" class="overview-trajectory"></div>
-                            <span id="kpi-equity" hidden></span>
-                        </div>
-                        <div class="summary-stack">
-                            <section id="section-acquisition" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">01</span>
-                                    <div>
-                                        <h2>Combien coûte mon projet ?</h2><p>Acquisition et structure du financement</p>
-                                    </div>
-                                </div>
-                                <div id="lead-acquisition" class="reading-lead"></div>
-                                <div id="financing-distribution">
-                                </div>
-                                <div id="acquisition-statement">
-                                </div>
-                                
-                                <div id="financing-statement" class="chart-container">
-                                    </div>
-                            </section>
-                            <section id="section-operating" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">02</span>
-                                    <div>
-                                        <h2>Quel effort mensuel prévoir ?</h2><p>Trésorerie locative après charges et crédit</p>
-                                    </div>
-                                </div>
-                                <div id="lead-operating" class="reading-lead"></div>
-                                <div id="self-financing">
-                                </div>
-                                <div id="operating-statement">
-                                </div>
-                                
-                                <div id="cashflow-reading">
-                                </div>
-                                <details class="detail-panel">
-                                    <summary>Évolution de la trésorerie</summary>
-                                    <div id="cashflow-evolution-chart" class="chart-container">
-                                    </div>
-                                </details>
-                            </section>
-                            <section id="section-wealth" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">03</span>
-                                    <div>
-                                        <h2>Combien vais-je réellement gagner ?</h2><p>Enrichissement et constitution du patrimoine</p>
-                                    </div>
-                                </div>
-                                <div id="lead-wealth" class="reading-lead"></div>
-                                <div id="enrichment-chart" class="chart-container"></div>
-                                <div id="break-even-reading"></div>
-                                <div id="funding-statement"></div>
-                                <div id="property-wealth-chart" class="chart-container"></div>
-                                <details class="detail-panel financial-detail"><summary>Détail du bilan patrimonial</summary><div id="wealth-statement"></div></details>
-                                <div id="economic-bridge"></div>
-                                <div id="economic-bridge-total"></div>
-                            </section>
-                            <section id="section-personal" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">04</span>
-                                    <div>
-                                        <h2>Quel impact sur mon budget ?</h2><p>Épargne et liquidités après investissement</p>
-                                    </div>
-                                </div>
-                                <div id="lead-personal" class="reading-lead"></div>
-                                <div id="personal-statement">
-                                </div>
-                                <div id="personal-budget">
-                                </div>
-                                <div id="personal-liquidity">
-                                </div>
-                                <div id="personal-reading">
-                                </div>
-                            </section>
-                        </div>
-                    </section>
-                    <section id="page-analysis" hidden>
-                        <section id="investment-diagnostic" class="financial-section">
-                            <div class="section-heading">
-                                <span class="section-number">01</span>
-                                <div>
-                                    <h2>Diagnostic</h2><p>Analyse de l’investissement</p>
-                                </div>
-                            </div>
-                            <div id="analysis-diagnostic">
-                            </div>
-                            <div id="diagnostic-reading">
-                            </div>
-                        </section>
-                        <nav class="analysis-navigation">
-                            <button data-analysis="performance" class="subnav-item active">Performance</button><button data-analysis="risk" class="subnav-item">Risques</button><button data-analysis="optimization" class="subnav-item">Optimisation</button>
-                        </nav>
-                        <div id="analysis-performance">
-                            <section id="performance" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">02</span>
-                                    <div>
-                                        <h2>Performance financière</h2><p>Rendement et levier</p>
-                                    </div>
-                                </div>
-                                <div id="performance-visual"></div>
-                                <div id="performance-statement">
-                                </div>
-                                <div id="leverage-statement">
-                                </div>
-                                <div id="performance-reading">
-                                </div>
-                                <div id="leverage-reading">
-                                </div>
-                                <div id="technical-indicators">
-                                </div>
-                                <details class="detail-panel">
-                                    <summary>Amortissement du crédit</summary>
-                                    <div id="loan-amortization-chart" class="chart-container">
-                                    </div>
-                                </details>
-                                <div id="loan-statement">
-                                </div>
-                            </section>
-                            <section id="alternative-investment" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">03</span>
-                                    <div>
-                                        <h2>Placement alternatif</h2><p>Comparaison patrimoniale</p>
-                                    </div>
-                                </div>
-                                <div id="alternative-statement">
-                                </div>
-                                <div id="alternative-wealth-chart">
-                                </div>
-                                <div id="alternative-reading">
-                                </div>
-                            </section>
-                        </div>
-                        <div id="analysis-risk" hidden>
-                            <section id="risk" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">01</span>
-                                    <div>
-                                        <h2>Risques</h2><p>Sensibilité et scénarios</p>
-                                    </div>
-                                </div>
-                                <div id="risk-controls">
-                                </div>
-                                <div id="risk-sensitivity">
-                                </div>
-                                <div id="risk-reading">
-                                </div>
-                                <div id="risk-scenarios">
-                                </div>
-                                <div id="scenario-reading">
-                                </div>
-                                <div id="risk-reserve">
-                                </div>
-                                <div id="liquidity-reading">
-                                </div>
-                                <div id="resale-statement">
-                                </div>
-                                <div id="resale-risk-chart">
-                                </div>
-                            </section>
-                        </div>
-                        <div id="analysis-optimization" hidden>
-                            <section id="optimization" class="financial-section">
-                                <div class="section-heading">
-                                    <span class="section-number">01</span>
-                                    <div>
-                                        <h2>Optimisation</h2><p>Leviers financiers</p>
-                                    </div>
-                                </div>
-                                <div id="optimization-statement">
-                                </div>
-                                <div id="optimization-chart">
-                                </div>
-                            </section>
-                        </div>
-                    </section>
-                    <section id="page-strategy" hidden>
-                        <section id="residence" class="financial-section">
-                            <div class="section-heading">
-                                <span class="section-number">01</span>
-                                <div>
-                                    <h2>Stratégie patrimoniale</h2><p>Résidence principale et investissement locatif</p>
-                                </div>
-                            </div>
-                            <div id="residence-settings">
-                            </div>
-                            <div id="strategy-options">
-                            </div>
-                        </section>
-                        <div id="strategy-results">
-                        </div>
-                    </section>
-                    <footer class="site-footer">
-                        <strong>LOLA</strong> · <span id="app-version">V5.5 — Panorama</span><p>Simulation indicative avant fiscalité immobilière.</p>
-                    </footer>
-                </div>
-            </main>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>LOLA</title>
+    <link rel="stylesheet" href="style.css?v=6.0.0" />
+    <script defer src="fiscality.js?v=6.0.0"></script>
+    <script defer src="finance.js?v=6.0.0"></script>
+    <script defer src="storage.js?v=6.0.0"></script>
+    <script defer src="charts.js?v=6.0.0"></script>
+    <script defer src="app.js?v=6.0.0"></script>
+    <script defer src="interface.js?v=6.0.0"></script>
+    <script defer src="tests.js?v=6.0.0"></script>
+    <script>
+      // Diagnostic visible si un fichier a été tronqué ou est manquant.
+      window.addEventListener("load", function () {
+        const missing = [];
+        if (typeof Fiscality === "undefined") missing.push("fiscality.js");
+        if (!window.Finance) missing.push("finance.js");
+        if (!window.LolaStorage) missing.push("storage.js");
+        if (!window.LolaCharts) missing.push("charts.js");
+        if (!window.LolaApp?.ready) missing.push("app.js");
+        if (!window.LolaInterface) missing.push("interface.js");
+        if (!missing.length) return;
+        const box = document.getElementById("startup-error");
+        box.hidden = false;
+        box.textContent =
+          "LOLA : chargement incomplet (" +
+          missing.join(", ") +
+          "). Vérifiez que les fichiers V6 ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+      });
+    </script>
+  </head>
+  <body data-theme="paris">
+    <div id="startup-error" role="alert" hidden></div>
+    <header class="site-header">
+      <a class="brand" href="./"><strong class="brand-name">LOLA</strong></a>
+      <div class="header-actions">
+        <button id="import-project-button">Importer</button><button id="export-project">Exporter</button
+        ><button id="open-settings" class="mobile-settings-button">Hypothèses</button>
+      </div>
+    </header>
+    <div id="workspace" class="workspace">
+      <div id="settings-overlay" class="settings-overlay" hidden></div>
+      <aside id="settings-panel" class="settings-panel">
+        <div class="settings-header">
+          <div>
+            <small class="eyebrow">Configuration</small>
+            <h2>Votre projet</h2>
+          </div>
+          <div class="settings-header-actions">
+            <button
+              id="reduce-settings"
+              class="icon-button"
+              title="Réduire"
+              aria-label="Réduire les hypothèses"
+            >
+              ‹</button
+            ><button
+              id="expand-settings"
+              class="icon-button"
+              title="Agrandir"
+              aria-label="Agrandir les hypothèses"
+            >
+              ⤢</button
+            ><button id="close-settings" class="icon-button mobile-close" aria-label="Fermer">×</button>
+          </div>
         </div>
-        <input type="file" id="import-project" accept=".json,application/json" hidden>
-    </body>
+        <button id="restore-settings" class="icon-button" aria-label="Afficher les hypothèses" hidden>
+          ›
+        </button>
+        <div class="settings-layout">
+          <nav class="settings-navigation">
+            <button data-settings="acquisition" class="active"><span>01</span>Acquisition</button
+            ><button data-settings="financing" class=""><span>02</span>Financement</button
+            ><button data-settings="rental" class=""><span>03</span>Location</button
+            ><button data-settings="expenses" class=""><span>04</span>Charges et travaux</button
+            ><button data-settings="resale" class=""><span>05</span>Revente</button
+            ><button data-settings="personal" class=""><span>06</span>Situation personnelle</button
+            ><button data-settings="savings" class=""><span>07</span>Épargne</button
+            ><button data-settings="objectives" class=""><span>08</span>Objectifs</button>
+          </nav>
+          <div class="settings-body">
+            <div class="settings-progress">
+              <span id="settings-step"></span>
+              <div class="progress-track">
+                <div id="settings-progress-bar"></div>
+              </div>
+            </div>
+            <section id="settings-acquisition">
+              <div id="inputs-acquisition"></div>
+            </section>
+            <section id="settings-financing" hidden>
+              <div id="inputs-financing"></div>
+            </section>
+            <section id="settings-rental" hidden>
+              <div id="inputs-rental"></div>
+            </section>
+            <section id="settings-expenses" hidden>
+              <div id="inputs-expenses"></div>
+            </section>
+            <section id="settings-resale" hidden>
+              <div id="inputs-resale"></div>
+            </section>
+            <section id="settings-personal" hidden>
+              <div id="inputs-personal"></div>
+            </section>
+            <section id="settings-savings" hidden>
+              <div id="inputs-savings"></div>
+            </section>
+            <section id="settings-objectives" hidden>
+              <div id="inputs-objectives"></div>
+            </section>
+            <div class="settings-pagination">
+              <button id="previous-settings" class="button-secondary">Précédent</button
+              ><button id="next-settings" class="button-secondary">Suivant</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <div class="save-status">
+            <span class="status-dot"></span><span id="settings-save-status">Hypothèses</span>
+          </div>
+          <button id="apply-settings" class="button-primary">Appliquer les hypothèses →</button
+          ><button id="reset-project" class="text-button">Réinitialiser</button>
+        </div>
+      </aside>
+      <main id="main-content" class="main-content">
+        <div class="dashboard">
+          <section class="tax-strip" aria-label="Fiscalité du projet">
+            <div class="mode-switch">
+              <button id="before" aria-pressed="true">Avant fiscalité</button
+              ><button id="after" aria-pressed="false">Après fiscalité</button>
+            </div>
+            <button id="configure-tax" aria-haspopup="dialog">Paramètres fiscaux</button>
+            <small id="tax-summary" role="status"></small>
+          </section>
+          <dialog id="tax-dialog" aria-labelledby="tax-title" class="metric-dialog">
+            <div class="dialog-header">
+              <h2 id="tax-title">Fiscalité du projet</h2>
+              <button type="button" class="icon-button" id="close-tax" aria-label="Fermer">×</button>
+            </div>
+            <p>
+              France · Location longue durée en direct, un seul logement, activité nouvelle au 1ᵉʳ janvier
+              2026. Résident affilié en France. Estimation à législation constante.
+            </p>
+            <form id="tax-form">
+              <div class="tax-grid">
+                <label
+                  >Régime<select name="regime" required>
+                    <option value="">Choisir</option>
+                    <option value="micro">Micro-foncier</option>
+                    <option value="real">Foncier réel</option>
+                    <option value="bic">LMNP micro-BIC</option>
+                    <option value="lmnp">LMNP réel</option>
+                  </select></label
+                >
+                <label
+                  >Tranche marginale<select name="tmi" required>
+                    <option value="">Choisir</option>
+                    <option value="0">0 %</option>
+                    <option value="11">11 %</option>
+                    <option value="30">30 %</option>
+                    <option value="41">41 %</option>
+                    <option value="45">45 %</option>
+                  </select></label
+                >
+              </div>
+              <div id="tax-fields"></div>
+              <p id="tax-error" role="alert"></p>
+              <button class="tax-apply">Appliquer et voir après fiscalité</button>
+            </form>
+            <details class="detail-panel">
+              <summary>Hypothèses et exclusions</summary>
+              <p>
+                IR approximatif à TMI constante sur la base nette, hors quotient, décote, CSG déductible, IFI,
+                contributions sur hauts revenus et crédits d’impôt. Impôt de l’année réparti sur ses douze
+                mois, hors décalage de recouvrement. Taux du placement alternatif à saisir net de frais et
+                d’impôts en mode après fiscalité.
+              </p>
+              <p>
+                Nu ordinaire, hors dispositifs spéciaux. Micro jusqu’à 15 000 € de recettes hors charges,
+                abattement de 30 %. Réel sur toute la durée (option en principe pour trois ans). Charges
+                courantes supposées payées et justifiées, taxe foncière nette, gestion, forfait de 20 €,
+                intérêts et assurance, hors frais bancaires, charges complémentaires, vacance et travaux
+                futurs. Seuls les travaux initiaux éligibles renseignés sont déduits. Déficit hors intérêts
+                imputé dans la limite ordinaire de 10 700 € et du revenu déclaré ici. Maintien en location
+                jusqu’à fin N+3, sinon reprise prudente de l’avantage sans recalcul des reports. Pas de
+                plafond énergétique majoré. Reports catégoriels sur dix ans.
+              </p>
+              <p>
+                Meublé classique hors tourisme, services, cotisations professionnelles et LMP. Micro-BIC 83
+                600 € en 2026, contrôle des deux années précédentes, abattement 50 % (minimum 305 € limité aux
+                recettes). Réel simplifié pour la simulation, mêmes charges courantes justifiées hors forfait
+                de 20 €. Terrain exclu, amortissement linéaire des constructions, du mobilier et des travaux
+                initiaux supposés immobilisables. Annuités courantes plafonnées, puis déficits sur dix ans et
+                amortissements différés sans limite pendant l’activité. Ni composants détaillés ni frais
+                d’acquisition amortis. PS de 17,2 % en nu et 18,6 % en meublé.
+              </p>
+              <p>
+                Revente par un seul cédant. Frais justifiés, forfaits d’acquisition de 7,5 % et de travaux de
+                15 % après cinq ans, sans cumul avec le réel. Plus-value à 19 % et PS à 17,2 %, exonération
+                après 22 et 30 ans respectivement, surtaxe au-delà de 50 000 € de base IR. Franchise de
+                cession jusqu’à 15 000 €. Depuis le 15 février 2025, réintégration des amortissements
+                immobiliers déduits en LMNP réel, hors meubles. Résidences dérogatoires et cas particuliers de
+                travaux exclus. Sorties intermédiaires au prorata des provisions et amortissements annuels.
+                Résidence principale supposée exonérée. Hors SCI, indivision, démembrement et non-résidents.
+              </p>
+            </details>
+            <details class="detail-panel">
+              <summary>Références · 17 décembre 2026</summary>
+              <p>
+                CGI, art. 31, 32, 39 C, 50-0, 155, 156, 150 U à VC et 1609 nonies G. Vérifier l’éligibilité
+                avant décision.
+              </p>
+              <ul>
+                <li>
+                  <a
+                    href="https://www.impots.gouv.fr/particulier/location-vide-de-meubles"
+                    target="_blank"
+                    rel="noopener"
+                    >DGFiP · Location nue et déficits</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.impots.gouv.fr/particulier/location-meublee"
+                    target="_blank"
+                    rel="noopener"
+                    >DGFiP · Meublé et statut professionnel</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F32744"
+                    target="_blank"
+                    rel="noopener"
+                    >Service Public · Seuils du meublé 2026</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux"
+                    target="_blank"
+                    rel="noopener"
+                    >DGFiP · Prélèvements sociaux</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"
+                    target="_blank"
+                    rel="noopener"
+                    >Service Public · Cession immobilière</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.impots.gouv.fr/particulier/questions/je-vends-un-bien-immobilier-donne-en-location-meublee-comment-se-calcule-la"
+                    target="_blank"
+                    rel="noopener"
+                    >DGFiP · Réintégration LMNP</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://www.economie.gouv.fr/hcsf/mesures/mesure-relative-loctroi-de-credits-immobiliers"
+                    target="_blank"
+                    rel="noopener"
+                    >HCSF · Octroi de crédits</a
+                  >
+                </li>
+              </ul>
+            </details>
+          </dialog>
+          <div class="dashboard-navigation">
+            <nav class="main-navigation">
+              <button class="nav-item active" data-page="summary">Synthèse</button
+              ><button class="nav-item" data-page="analysis">Analyse financière</button
+              ><button class="nav-item" data-page="strategy">Stratégie patrimoniale</button>
+            </nav>
+            <nav class="section-navigation" id="summary-navigation">
+              <button data-scroll="overview">Vue d’ensemble</button
+              ><button data-scroll="section-acquisition">Acquisition</button
+              ><button data-scroll="section-operating">Trésorerie</button
+              ><button data-scroll="section-wealth">Patrimoine</button
+              ><button data-scroll="section-personal">Budget personnel</button>
+            </nav>
+            <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
+          </div>
+          <section id="page-summary">
+            <div id="overview">
+              <div class="overview-heading">
+                <div>
+                  <small class="eyebrow">Vue d’ensemble</small>
+                  <h2>Votre investissement</h2>
+                </div>
+                <div id="project-identity"></div>
+              </div>
+              <div id="empty-project" hidden>
+                <button id="start-project">Configurer votre projet</button>
+              </div>
+              <div class="overview-metrics">
+                <div class="overview-primary">
+                  <div class="overview-metric overview-gain">
+                    <div class="overview-metric-label">
+                      <span>Enrichissement net</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="gain"
+                        aria-label="Comprendre : Enrichissement net"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-net-wealth">—</strong>
+                    <small id="kpi-gain-note">Sur la durée de détention</small>
+                  </div>
+                  <div class="overview-metric overview-break-even">
+                    <div class="overview-metric-label">
+                      <span>Seuil de rentabilité</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="breakeven"
+                        aria-label="Comprendre : Seuil de rentabilité"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-break-even">—</strong>
+                    <small id="kpi-break-even-note">Premier mois sans perte nominale</small>
+                  </div>
+                </div>
+                <div class="overview-detail">
+                  <section class="overview-group" aria-label="Rendements">
+                    <h3>Rendements</h3>
+                    <div class="overview-pair">
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>Apport personnel</span
+                          ><button
+                            class="metric-help overview-help"
+                            data-metric="equity"
+                            aria-label="Comprendre l’apport"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-equity">—</strong><small>À l’acquisition</small>
+                      </div>
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>Rentabilité brute</span
+                          ><button
+                            type="button"
+                            class="metric-help overview-help"
+                            data-metric="grossyield"
+                            aria-label="Comprendre : Rentabilité brute"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-gross-yield">—</strong>
+                        <small id="kpi-gross-note">Sur coût immobilier hors banque</small>
+                      </div>
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>TRI investisseur</span
+                          ><button
+                            type="button"
+                            class="metric-help overview-help"
+                            data-metric="irr"
+                            aria-label="Comprendre : TRI investisseur"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-irr">—</strong>
+                        <small>Rendement annualisé des capitaux propres</small>
+                      </div>
+                    </div>
+                  </section>
+                  <section class="overview-group" aria-label="Trésorerie et patrimoine">
+                    <h3>Trésorerie et patrimoine</h3>
+                    <div class="overview-trio">
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>Cash-flow mensuel</span
+                          ><button
+                            type="button"
+                            class="metric-help overview-help"
+                            data-metric="cashflow"
+                            aria-label="Comprendre : Cash-flow mensuel"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-cashflow">—</strong>
+                        <small>Moyenne de la première année</small>
+                      </div>
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>Taux d’endettement</span
+                          ><button
+                            type="button"
+                            class="metric-help overview-help"
+                            data-metric="debtratio"
+                            aria-label="Comprendre : Taux d’endettement"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-debt-ratio">—</strong>
+                        <small id="kpi-debt-note">Après projet · indicatif</small>
+                      </div>
+                      <div class="overview-metric">
+                        <div class="overview-metric-label">
+                          <span>Valeur nette immobilière</span
+                          ><button
+                            type="button"
+                            class="metric-help overview-help"
+                            data-metric="propertynet"
+                            aria-label="Comprendre : Valeur nette immobilière"
+                          >
+                            ?
+                          </button>
+                        </div>
+                        <strong id="kpi-property-net">—</strong>
+                        <small id="kpi-property-note">À l’horizon de détention</small>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+              <div id="overview-trajectory" class="overview-trajectory"></div>
+              <div id="expert"></div>
+            </div>
+            <div class="summary-stack">
+              <section id="section-acquisition" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">01</span>
+                  <div>
+                    <h2>Combien coûte mon projet ?</h2>
+                    <p>Acquisition et structure du financement</p>
+                  </div>
+                </div>
+                <div id="lead-acquisition" class="reading-lead"></div>
+                <div id="financing-distribution"></div>
+                <div id="acquisition-statement"></div>
+
+                <div id="financing-statement" class="chart-container"></div>
+              </section>
+              <section id="section-operating" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">02</span>
+                  <div>
+                    <h2>Quel effort mensuel prévoir ?</h2>
+                    <p>Trésorerie locative après charges et crédit</p>
+                  </div>
+                </div>
+                <div id="lead-operating" class="reading-lead"></div>
+                <div id="self-financing"></div>
+                <div id="operating-statement"></div>
+
+                <div id="cashflow-reading"></div>
+                <details class="detail-panel">
+                  <summary>Évolution de la trésorerie</summary>
+                  <div id="cashflow-evolution-chart" class="chart-container"></div>
+                </details>
+              </section>
+              <section id="section-wealth" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">03</span>
+                  <div>
+                    <h2>Combien vais-je réellement gagner ?</h2>
+                    <p>Enrichissement et constitution du patrimoine</p>
+                  </div>
+                </div>
+                <div id="lead-wealth" class="reading-lead"></div>
+                <div id="enrichment-chart" class="chart-container"></div>
+                <div id="break-even-reading"></div>
+                <div id="funding-statement"></div>
+                <div id="property-wealth-chart" class="chart-container"></div>
+                <details class="detail-panel financial-detail">
+                  <summary>Détail du bilan patrimonial</summary>
+                  <div id="wealth-statement"></div>
+                </details>
+                <div id="economic-bridge"></div>
+                <div id="economic-bridge-total"></div>
+              </section>
+              <section id="section-personal" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">04</span>
+                  <div>
+                    <h2>Quel impact sur mon budget ?</h2>
+                    <p>Épargne et liquidités après investissement</p>
+                  </div>
+                </div>
+                <div id="lead-personal" class="reading-lead"></div>
+                <div id="personal-statement"></div>
+                <div id="personal-budget"></div>
+                <div id="personal-liquidity"></div>
+                <div id="personal-reading"></div>
+              </section>
+            </div>
+          </section>
+          <section id="page-analysis" hidden>
+            <section id="investment-diagnostic" class="financial-section">
+              <div class="section-heading">
+                <span class="section-number">01</span>
+                <div>
+                  <h2>Diagnostic</h2>
+                  <p>Analyse de l’investissement</p>
+                </div>
+              </div>
+              <div id="analysis-diagnostic"></div>
+              <div id="diagnostic-reading"></div>
+            </section>
+            <nav class="analysis-navigation">
+              <button data-analysis="performance" class="subnav-item active">Performance</button
+              ><button data-analysis="risk" class="subnav-item">Risques</button
+              ><button data-analysis="optimization" class="subnav-item">Optimisation</button>
+            </nav>
+            <div id="analysis-performance">
+              <section id="performance" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">02</span>
+                  <div>
+                    <h2>Performance financière</h2>
+                    <p>Rendement et levier</p>
+                  </div>
+                </div>
+                <div id="performance-visual"></div>
+                <div id="performance-statement"></div>
+                <div id="leverage-statement"></div>
+                <div id="performance-reading"></div>
+                <div id="leverage-reading"></div>
+                <div id="technical-indicators"></div>
+                <details class="detail-panel">
+                  <summary>Amortissement du crédit</summary>
+                  <div id="loan-amortization-chart" class="chart-container"></div>
+                </details>
+                <div id="loan-statement"></div>
+              </section>
+              <section id="alternative-investment" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">03</span>
+                  <div>
+                    <h2>Placement alternatif</h2>
+                    <p>Comparaison patrimoniale</p>
+                  </div>
+                </div>
+                <div id="alternative-statement"></div>
+                <div id="alternative-wealth-chart"></div>
+                <div id="alternative-reading"></div>
+              </section>
+            </div>
+            <div id="analysis-risk" hidden>
+              <section id="risk" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">01</span>
+                  <div>
+                    <h2>Risques</h2>
+                    <p>Sensibilité et scénarios</p>
+                  </div>
+                </div>
+                <div id="risk-controls"></div>
+                <div id="risk-sensitivity"></div>
+                <div id="risk-reading"></div>
+                <div id="risk-scenarios"></div>
+                <div id="scenario-reading"></div>
+                <div id="risk-reserve"></div>
+                <div id="liquidity-reading"></div>
+                <div id="resale-statement"></div>
+                <div id="resale-risk-chart"></div>
+              </section>
+            </div>
+            <div id="analysis-optimization" hidden>
+              <section id="optimization" class="financial-section">
+                <div class="section-heading">
+                  <span class="section-number">01</span>
+                  <div>
+                    <h2>Optimisation</h2>
+                    <p>Leviers financiers</p>
+                  </div>
+                </div>
+                <div id="optimization-statement"></div>
+                <div id="optimization-chart"></div>
+              </section>
+            </div>
+          </section>
+          <section id="page-strategy" hidden>
+            <section id="residence" class="financial-section">
+              <div class="section-heading">
+                <span class="section-number">01</span>
+                <div>
+                  <h2>Stratégie patrimoniale</h2>
+                  <p>Résidence principale et investissement locatif</p>
+                </div>
+              </div>
+              <div id="residence-settings"></div>
+              <div id="strategy-options"></div>
+            </section>
+            <div id="strategy-results"></div>
+          </section>
+          <footer class="site-footer">
+            <strong>LOLA</strong> · <span id="app-version">V6</span>
+            <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
+          </footer>
+        </div>
+      </main>
+    </div>
+    <input type="file" id="import-project" accept=".json,application/json" hidden />
+  </body>
 </html>
