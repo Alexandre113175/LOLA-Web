@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V5.4 — Espaces
+ Web V5.5 — Panorama
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -96,6 +96,12 @@ document.addEventListener("DOMContentLoaded", () => {
     return valid(value)
       ? numberFormatter.format(value) + "×"
       : "—";
+  }
+  function duration(months) {
+    if (!Number.isInteger(months) || months < 0) return "Non atteint";
+    if (months === 0) return "Dès l’acquisition";
+    const years = Math.floor(months / 12), rest = months % 12;
+    return [years ? years + (years === 1 ? " an" : " ans") : "", rest ? rest + " mois" : ""].filter(Boolean).join(" et ");
   }
   function monthly(value) {
     return valid(value)
@@ -366,7 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "Dépenses courantes hors logement et crédits",
         "€/mois"
       ),
-      field("other_loans", "Autres mensualités de crédit", "€/mois"),
+      field("other_loans", "Autres mensualités de crédit", "€/mois", "Indiquer les échéances assurance comprise."),
       group("Logement personnel"),
       field("housing_rent", "Loyer personnel", "€/mois"),
       field("housing_charges", "Charges du logement", "€/mois"),
@@ -393,7 +399,7 @@ document.addEventListener("DOMContentLoaded", () => {
         step: 0.1
       }),
       group("Hypothèses bancaires"),
-      field("bank_rent_share", "Part des loyers retenue par la banque", "%", "", {
+      field("bank_rent_share", "Part des loyers retenue par la banque", "%", "Appliquée au loyer brut contractuel, indépendamment de la vacance modélisée.", {
         max: 100
       }),
       field("max_debt_ratio", "Taux d'endettement maximal", "%", "", {
@@ -940,8 +946,10 @@ document.addEventListener("DOMContentLoaded", () => {
       paragraphs: [
         "Le TRI mesure le rendement annualisé des capitaux personnels engagés dans le projet.",
         "Il prend en compte l'apport, les flux mensuels et la valeur nette terminale.",
-        "Lorsque l'unicité du TRI ne peut être établie, la VAN est privilégiée."
-      ]
+        "Lorsque le moteur ne peut pas établir un TRI unique, la valeur est indisponible : privilégier la VAN."
+      ],
+      formula: "0 = − apport + Σ [cash-flow du mois / (1 + TRI)^(mois/12)] + valeur nette terminale / (1 + TRI)^durée",
+      calculation: (a,p) => [["Apport initial", money(a.equity)], ["Flux immobiliers cumulés (non actualisés)", signed(a.distributions - a.effort)], ["Valeur nette terminale", money(a.exit)], ["Durée de détention", p.horizon + " ans"], ["TRI annualisé", percent(a.irr)]]
     },
     van: {
       title: "Valeur actuelle nette",
@@ -979,7 +987,57 @@ document.addEventListener("DOMContentLoaded", () => {
         "Valeur nette terminale + cash-flows cumulés − apport initial.",
         "Le remboursement du capital n'est pas déduit une seconde fois : il réduit déjà la dette restante.",
         "Cet indicateur est nominal et avant fiscalité immobilière."
-      ]
+      ],
+      formula: "Valeur nette terminale + excédents encaissés − apport − efforts cumulés",
+      calculation: a => [["Valeur nette terminale", money(a.exit)], ["Excédents encaissés", signed(a.distributions)], ["Apport", signed(-a.equity)], ["Efforts cumulés", signed(-a.effort)], ["Enrichissement net", signed(a.gain)]]
+    },
+    breakeven: {
+      title: "Seuil de rentabilité nominale",
+      paragraphs: [
+        "C’est le premier mois où la valeur nette du projet, ajoutée aux flux de trésorerie déjà encaissés, couvre tout le capital personnel engagé.",
+        "Le calcul est réalisé mensuellement, selon les paramètres de valorisation, de financement et de sortie du projet. Si la revente est désactivée, il correspond à une valorisation patrimoniale non réalisée.",
+        "Il ne s’agit ni de la durée de remboursement du prêt ni du point où le cash-flow mensuel devient positif. Un gain nul n'intègre ni fiscalité immobilière ni coût d'opportunité. Le seuil peut être franchi puis perdu, par exemple après des travaux."
+      ],
+      formula: "Premier mois m avec : valeur nette terminale(m) + cash-flows cumulés(m) − apport ≥ 0",
+      calculation: (a,p) => {
+        const rows = [["Premier seuil", duration(a.be)], ["Seuil durable sur la projection", duration(a.stable)], ["Projection calculée", a.limit + " ans"]];
+        if (a.be !== null) {
+          const gainAt = a.be === 0 ? a.initial_gain : a.gain_series[a.be - 1];
+          rows.splice(1,0,["Gain au seuil", signed(gainAt)]);
+        }
+        return rows;
+      }
+    },
+    grossyield: {
+      title: "Rentabilité locative brute",
+      paragraphs: [
+        "Elle rapporte douze mois de loyer contractuel au coût total initial, tous frais inclus. Cette convention est cohérente avec le rendement brut utilisé dans les objectifs et l’analyse financière de LOLA.",
+        "Elle exclut la vacance, les charges récurrentes, les intérêts, la fiscalité et les gains de revente. Le TRI mesure à la place le rendement des capitaux personnels sur l’ensemble de la détention."
+      ],
+      formula: "(Loyer mensuel × 12) / investissement total × 100",
+      calculation: (a,p) => [["Loyer annuel théorique", money(p.rent * 12)], ["Coût total initial", money(a.total)], ["Rentabilité brute", percent(a.gross_yield)]]
+    },
+    debtratio: {
+      title: "Taux d’endettement après projet",
+      paragraphs: [
+        "Cet indicateur estime le taux d’effort bancaire : toutes les mensualités de crédit, assurance comprise, sont rapportées aux revenus nets avant impôt augmentés des loyers retenus par la banque.",
+        "La part bancaire est appliquée au loyer brut contractuel (70 % par défaut). La vacance locative affecte le cash-flow, mais n’est pas déduite une seconde fois du loyer bancaire.",
+        "Les dépenses courantes, dont le loyer personnel, restent dans le budget et peuvent affecter l’analyse du reste à vivre. Le seuil bancaire sélectionné est indicatif ; la banque peut appliquer d’autres critères."
+      ],
+      formula: "(Autres crédits + charge annuelle maximale du prêt / 12) / (revenus nets avant impôt + loyer brut × part retenue) × 100",
+      calculation: (a,p,d) => {
+        const b = d.borrowing;
+        return [["Revenus nets avant impôt", money(p.salary)], ["Loyer brut retenu à " + percent(p.bank_rent_share), money(b.recognized_rent)], ["Revenus pris en compte", money(b.income)], ["Autres crédits (assurance comprise)", money(p.other_loans)], ["Crédit locatif (assurance comprise)", money(b.existing_payments - p.other_loans)], ["Total mensualités", money(b.existing_payments)], ["Taux d’endettement", percent(b.debt_ratio)], ["Seuil bancaire paramétré", percent(p.max_debt_ratio)]];
+      }
+    },
+    propertynet: {
+      title: "Patrimoine immobilier net",
+      paragraphs: [
+        "Il correspond à la valeur nette terminale du bien à la durée choisie. Si une revente est simulée, les frais de cession et les éventuelles indemnités de remboursement anticipé sont déduits.",
+        "Il ne s’agit pas de l’enrichissement net : il inclut aussi les capitaux personnels que vous avez investis. Sans revente, c’est une valorisation théorique, non un encaissement."
+      ],
+      formula: "Valeur du bien − dette résiduelle − frais de sortie éventuels",
+      calculation: a => [["Valeur du bien", money(a.value)], ["Capital restant dû", signed(-a.remaining)], ["Frais de revente", signed(-a.sale_fee)], ["Indemnités de remboursement", signed(-a.ira)], ["Patrimoine immobilier net", money(a.exit)]]
     },
     alternative: {
       title: "Avantage immobilier / placement",
@@ -1020,7 +1078,9 @@ document.addEventListener("DOMContentLoaded", () => {
         "Loyers encaissés − charges − travaux exceptionnels − échéances bancaires.",
         "Il mesure les liquidités réellement générées ou consommées par le projet.",
         "Un cash-flow négatif peut coexister avec un enrichissement patrimonial positif."
-      ]
+      ],
+      formula: "(Loyers encaissés − charges − travaux exceptionnels − service de la dette) / 12 sur l’année 1",
+      calculation: a => [["Loyers encaissés / mois", money(Finance.mean(a.rent_series.slice(0,12)))], ["Charges d’exploitation / mois", signed(-Finance.mean(a.opex_series.slice(0,12)))], ["Travaux exceptionnels / mois", signed(-Finance.mean(a.capex_series.slice(0,12)))], ["Crédit et assurance / mois", signed(-Finance.mean(a.service_series.slice(0,12)))], ["Cash-flow mensuel moyen", monthly(a.cf_month)]]
     }
   };
   function openMetric(key) {
@@ -1033,9 +1093,13 @@ document.addEventListener("DOMContentLoaded", () => {
       dialog.className = "metric-dialog";
       document.body.appendChild(dialog);
     }
+    const a = state.result?.result;
+    const p = state.inputs;
+    const calculation = metric.calculation && a && p.price > 0 ? metric.calculation(a, p, state.result) : [];
+    dialog.setAttribute("aria-labelledby", "metric-title");
     dialog.innerHTML = `
       <div class="dialog-header">
-        <h2>${escape(metric.title)}</h2>
+        <h2 id="metric-title">${escape(metric.title)}</h2>
         <button
           type="button"
           class="icon-button"
@@ -1047,6 +1111,8 @@ document.addEventListener("DOMContentLoaded", () => {
         ${metric.paragraphs.map(p =>
           `<p>${escape(p)}</p>`
         ).join("")}
+        ${metric.formula ? `<div class="metric-formula"><h3>Formule</h3><p>${escape(metric.formula)}</p></div>` : ""}
+        ${calculation.length ? `<div class="metric-calculation"><h3>Calcul avec vos hypothèses</h3><dl>${calculation.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></div>` : ""}
       </div>
     `;
     bind("close-metric-dialog", "click", () => {
@@ -1065,11 +1131,30 @@ document.addEventListener("DOMContentLoaded", () => {
     const a = analysis.result;
     const personal = analysis.personal;
     if ($("empty-project")) $("empty-project").hidden = p.price > 0;
-    setKpi("kpi-net-wealth", signed(a.gain));
-    setKpi("kpi-cashflow", monthly(a.cf_month));
-    setKpi("kpi-irr", percent(a.irr));
-    setKpi("kpi-equity", money(a.equity));
-    setKpi("kpi-property-net", money(a.exit));
+    const bank = analysis.borrowing;
+    const configured = p.price > 0;
+    const kpi = (id,value) => setKpi(id, configured ? value : "—");
+    kpi("kpi-net-wealth", signed(a.gain));
+    kpi("kpi-break-even", duration(a.be));
+    kpi("kpi-cashflow", signed(a.cf_month));
+    kpi("kpi-gross-yield", percent(a.gross_yield));
+    kpi("kpi-irr", percent(a.irr));
+    kpi("kpi-equity", money(a.equity));
+    kpi("kpi-property-net", money(a.exit));
+    kpi("kpi-debt-ratio", percent(bank.debt_ratio));
+    text("kpi-gain-note", configured ? `À ${p.horizon} ans · ${p.sell ? "après revente simulée" : "sans revente"}` : "Sur la durée de détention");
+    text("kpi-break-even-note", !configured ? "Premier mois sans perte nominale" : a.be === null
+      ? `Non atteint sur ${a.limit} ans de projection`
+      : a.be > p.horizon * 12
+        ? `Au-delà de la détention choisie (${p.horizon} ans)`
+        : a.stable !== a.be
+          ? `Premier seuil · ${a.stable === null ? "non durable" : "durable après " + duration(a.stable)}`
+          : "Premier mois sans perte nominale");
+    text("kpi-debt-note", !configured ? "Après projet · indicatif" : bank.debt_ratio === null ? "Revenus bancaires non renseignés" :
+      `${bank.debt_ratio > p.max_debt_ratio + 1e-7 ? "Au-dessus" : "Dans la limite"} du seuil de ${percent(p.max_debt_ratio)}${p.salary === 0 ? " · hors salaire" : ""}`);
+    const debtKpi = $("kpi-debt-ratio");
+    if (debtKpi) debtKpi.classList.toggle("kpi-loss", configured && valid(bank.debt_ratio) && bank.debt_ratio > p.max_debt_ratio + 1e-7);
+    text("kpi-property-note", configured ? `À ${p.horizon} ans · ${p.sell ? "après frais de sortie" : "valeur nette hors cession"}` : "À l’horizon de détention");
     html("project-identity", p.city || p.surface ? `
       <p class="caption">
         ${escape(p.city)}
@@ -1077,7 +1162,6 @@ document.addEventListener("DOMContentLoaded", () => {
         · Détention ${p.horizon} ans
       </p>
     ` : "");
-    const configured = p.price > 0;
     const lead = (id, label, value, note, secondary) => html("lead-" + id, `
       <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
       <div class="reading-secondary">${secondary.map(([l,v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`);
@@ -1350,7 +1434,9 @@ document.addEventListener("DOMContentLoaded", () => {
         ])}
         ${statement("Capacité bancaire indicative", [
           ["Revenus locatifs retenus", money(bank.recognized_rent)],
-          ["Taux d'endettement après projet", percent(bank.debt_ratio)],
+          ["Revenus totaux retenus", money(bank.income)],
+          ["Échéances de crédit totales", money(bank.existing_payments)],
+          ["Taux d'endettement après projet", percent(bank.debt_ratio), "", "debtratio"],
           ["Mensualité supplémentaire possible", money(bank.remaining_payment)],
           ["Capacité d'emprunt résiduelle", money(bank.capital), "total"]
         ], "Calcul indicatif, sous réserve des critères propres à la banque.")}
@@ -1428,7 +1514,7 @@ document.addEventListener("DOMContentLoaded", () => {
     html("performance-visual", `<section class="performance-visual"><h3>Lecture des rendements</h3><p class="caption">Rendements locatifs annuels et TRI sur la durée de détention : mesures distinctes, même échelle en %.</p>${metrics.map(([label,v]) => `<div class="return-row"><div><span>${label}</span><strong>${percent(v)}</strong></div><div class="return-track"><i style="left:${-lo/span*100}%"></i>${valid(v) ? `<b class="${v<0?'loss':''}" style="left:${(Math.min(v,0)-lo)/span*100}%;width:${Math.abs(v)/span*100}%"></b>` : ''}</div></div>`).join('')}<div class="return-conclusion"><span>Écart de TRI avec / sans dette</span><strong>${valid(a.leverage_spread)?number(a.leverage_spread)+' pts':'—'}</strong></div></section>`);
     html("leverage-statement", `
       ${statement("Performance économique du bien", [
-        ["Rendement brut sur coût total", percent(a.gross_yield)],
+        ["Rendement brut sur coût total", percent(a.gross_yield), "", "grossyield"],
         ["Rendement net sur coût immobilier", percent(a.net_yield)],
         ["Taux de capitalisation", percent(a.cap_rate), "", "caprate"],
         ["NOI annuel", money(a.noi), "", "noi"],
@@ -2268,7 +2354,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const rp = comparison.residence;
     const rental = comparison.rental;
     const meanService = result =>
-      Finance.mean(result.service_series.slice(0, 12));
+      Finance.maximumAnnualPayment(result.service_series);
     const A = Finance.borrowingCapacity(
       p.salary,
       p.other_loans + meanService(rp),
@@ -2282,7 +2368,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const B = Finance.borrowingCapacity(
       p.salary,
       p.other_loans + meanService(rental),
-      Finance.mean(rental.rent_series.slice(0, 12)),
+      p.rent,
       p.bank_rent_share,
       p.max_debt_ratio,
       hp.years,
@@ -2297,9 +2383,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const month = state.delay * 12;
       const future = comparison.future;
       const remainingRentalPayment =
-        rental.service_series[month] || 0;
+        Finance.maximumAnnualPayment(rental.service_series, month);
       const futureRent =
-        rental.rent_series[month] || 0;
+        rental.potential_series[month] || 0;
       const capacity = Finance.borrowingCapacity(
         p.salary,
         p.other_loans + remainingRentalPayment,
@@ -2584,7 +2670,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("settings-overlay")) {
     $("settings-overlay").hidden = true;
   }
-  text("app-version", "LOLA Web V5.4 — Espaces");
+  text("app-version", "LOLA Web V5.5 — Panorama");
   document.body.dataset.theme = "paris";
   showPage("summary", false);
   persist();
