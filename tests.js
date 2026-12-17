@@ -1,1993 +1,1535 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V1.0
+   Web V6
    ========================================================= */
 
 (function () {
+  "use strict";
 
-    "use strict";
+  const VERSION = "6.0";
 
-    const VERSION = "1.0";
+  const TOLERANCE = 0.05;
 
-    const TOLERANCE = 0.05;
+  let results = [];
 
-    let results = [];
-
-
-    /* =====================================================
+  /* =====================================================
        01 — OUTILS DE VALIDATION
        ===================================================== */
 
-    function finite(value) {
+  function finite(value) {
+    return typeof value === "number" && Number.isFinite(value);
+  }
 
-        return typeof value === "number" &&
-            Number.isFinite(value);
+  function sequence(value) {
+    return Array.isArray(value) || ArrayBuffer.isView(value) ? Array.from(value) : [];
+  }
+
+  function sum(values) {
+    return values.reduce(
+      (total, value) => total + value,
+
+      0,
+    );
+  }
+
+  function close(actual, expected, tolerance = TOLERANCE) {
+    if (!finite(actual) || !finite(expected)) {
+      throw new Error("Valeur numérique invalide.");
     }
 
-    function sequence(value) {
+    if (Math.abs(actual - expected) > tolerance) {
+      throw new Error(`Obtenu : ${actual} ; attendu : ${expected}`);
+    }
+  }
 
-        return Array.isArray(value) ||
-            ArrayBuffer.isView(value)
+  function assert(condition, message) {
+    if (!condition) {
+      throw new Error(message);
+    }
+  }
 
-            ? Array.from(value)
+  function skip(message) {
+    const error = new Error(message);
 
-            : [];
+    error.skipped = true;
+
+    throw error;
+  }
+
+  function test(category, name, callback) {
+    try {
+      callback();
+
+      results.push({
+        category,
+
+        test: name,
+
+        status: "OK",
+
+        detail: "",
+      });
+    } catch (error) {
+      results.push({
+        category,
+
+        test: name,
+
+        status: error.skipped ? "NON TESTÉ" : "ERREUR",
+
+        detail: error.message,
+      });
+    }
+  }
+
+  function requireSeries(object, key, length = 1) {
+    const values = sequence(object?.[key]);
+
+    if (values.length < length) {
+      skip(`Série ${key} indisponible ou incomplète.`);
     }
 
-    function sum(values) {
+    assert(
+      values.every(finite),
 
-        return values.reduce(
+      `Valeur non numérique dans ${key}.`,
+    );
 
-            (total, value) => total + value,
+    return values;
+  }
 
-            0
-
-        );
+  function requireNumber(object, key) {
+    if (!finite(object?.[key])) {
+      skip(`Indicateur ${key} indisponible.`);
     }
 
-    function close(actual, expected, tolerance = TOLERANCE) {
+    return object[key];
+  }
 
-        if (!finite(actual) || !finite(expected)) {
-
-            throw new Error(
-
-                "Valeur numérique invalide."
-
-            );
-        }
-
-        if (Math.abs(actual - expected) > tolerance) {
-
-            throw new Error(
-
-                `Obtenu : ${actual} ; attendu : ${expected}`
-
-            );
-        }
-    }
-
-    function assert(condition, message) {
-
-        if (!condition) {
-
-            throw new Error(message);
-        }
-    }
-
-    function skip(message) {
-
-        const error = new Error(message);
-
-        error.skipped = true;
-
-        throw error;
-    }
-
-    function test(category, name, callback) {
-
-        try {
-
-            callback();
-
-            results.push({
-
-                category,
-
-                test: name,
-
-                status: "OK",
-
-                detail: ""
-
-            });
-
-        } catch (error) {
-
-            results.push({
-
-                category,
-
-                test: name,
-
-                status: error.skipped
-
-                    ? "NON TESTÉ"
-
-                    : "ERREUR",
-
-                detail: error.message
-
-            });
-        }
-    }
-
-    function requireSeries(object, key, length = 1) {
-
-        const values = sequence(object?.[key]);
-
-        if (values.length < length) {
-
-            skip(`Série ${key} indisponible ou incomplète.`);
-        }
-
-        assert(
-
-            values.every(finite),
-
-            `Valeur non numérique dans ${key}.`
-
-        );
-
-        return values;
-    }
-
-    function requireNumber(object, key) {
-
-        if (!finite(object?.[key])) {
-
-            skip(`Indicateur ${key} indisponible.`);
-        }
-
-        return object[key];
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        02 — CALCULS FINANCIERS DE RÉFÉRENCE
        ===================================================== */
 
-    function referencePayment(capital, annualRate, months) {
+  function referencePayment(capital, annualRate, months) {
+    assert(
+      months > 0,
 
-        assert(
+      "Durée de crédit invalide.",
+    );
 
-            months > 0,
+    const rate = annualRate / 100 / 12;
 
-            "Durée de crédit invalide."
+    if (capital === 0) return 0;
 
-        );
-
-        const rate = annualRate / 100 / 12;
-
-        if (capital === 0) return 0;
-
-        if (rate === 0) {
-
-            return capital / months;
-        }
-
-        return capital * rate /
-
-            (1 - Math.pow(1 + rate, -months));
+    if (rate === 0) {
+      return capital / months;
     }
 
-    function referenceLoan(capital, annualRate, months) {
+    return (capital * rate) / (1 - Math.pow(1 + rate, -months));
+  }
 
-        const payment = referencePayment(
+  function referenceLoan(capital, annualRate, months) {
+    const payment = referencePayment(
+      capital,
 
-            capital,
+      annualRate,
 
-            annualRate,
+      months,
+    );
 
-            months
+    const rate = annualRate / 100 / 12;
 
-        );
+    const principal = [];
 
-        const rate = annualRate / 100 / 12;
+    const interest = [];
 
-        const principal = [];
+    const balance = [capital];
 
-        const interest = [];
+    let remaining = capital;
 
-        const balance = [capital];
+    for (let month = 1; month <= months; month++) {
+      const cost = remaining * rate;
 
-        let remaining = capital;
+      const repayment = Math.min(
+        remaining,
 
-        for (let month = 1; month <= months; month++) {
+        Math.max(0, payment - cost),
+      );
 
-            const cost = remaining * rate;
+      remaining = Math.max(
+        0,
 
-            const repayment = Math.min(
+        remaining - repayment,
+      );
 
-                remaining,
+      interest.push(cost);
 
-                Math.max(0, payment - cost)
+      principal.push(repayment);
 
-            );
-
-            remaining = Math.max(
-
-                0,
-
-                remaining - repayment
-
-            );
-
-            interest.push(cost);
-
-            principal.push(repayment);
-
-            balance.push(remaining);
-        }
-
-        return {
-
-            payment,
-
-            principal,
-
-            interest,
-
-            balance
-
-        };
+      balance.push(remaining);
     }
 
-    function referenceNPV(flows, annualRate) {
+    return {
+      payment,
 
-        assert(
+      principal,
 
-            annualRate > -100,
+      interest,
 
-            "Taux d'actualisation invalide."
+      balance,
+    };
+  }
 
-        );
+  function referenceNPV(flows, annualRate) {
+    assert(
+      annualRate > -100,
 
-        const monthlyFactor = Math.pow(
+      "Taux d'actualisation invalide.",
+    );
 
-            1 + annualRate / 100,
+    const monthlyFactor = Math.pow(
+      1 + annualRate / 100,
 
-            1 / 12
+      1 / 12,
+    );
 
-        );
+    return flows.reduce(
+      (total, flow, month) => total + flow / Math.pow(monthlyFactor, month),
 
-        return flows.reduce(
+      0,
+    );
+  }
 
-            (total, flow, month) =>
+  function referenceFutureValue(
+    initial,
 
-                total + flow /
+    monthlyContribution,
 
-                Math.pow(monthlyFactor, month),
+    annualRate,
 
-            0
+    months,
+  ) {
+    const factor = Math.pow(
+      1 + annualRate / 100,
 
-        );
+      1 / 12,
+    );
+
+    let wealth = initial;
+
+    for (let month = 0; month < months; month++) {
+      wealth = wealth * factor + monthlyContribution;
     }
 
-    function referenceFutureValue(
+    return wealth;
+  }
 
-        initial,
-
-        monthlyContribution,
-
-        annualRate,
-
-        months
-
-    ) {
-
-        const factor = Math.pow(
-
-            1 + annualRate / 100,
-
-            1 / 12
-
-        );
-
-        let wealth = initial;
-
-        for (let month = 0; month < months; month++) {
-
-            wealth = wealth * factor +
-
-                monthlyContribution;
-        }
-
-        return wealth;
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        03 — TESTS DES CALCULS DE RÉFÉRENCE
        ===================================================== */
 
-    function testReferenceCalculations() {
-
-        test("Financement", "Taux d'effort : assurance comprise et décote sur loyer brut", () => {
-            const p = { ...Finance.defaults(), price: 100000, notary: 8,
-                rent: 700, equity: 20000, salary: 2500, other_loans: 100,
-                years: 20, rate: 3.5, insurance: 0.3, bank_rent_share: 70,
-                vacancy: 2, letting_delay: 3, insurance_on_balance: true };
-            const d = Finance.analyze(p);
-            const debt = 88000, r = p.rate / 1200;
-            const monthly = referencePayment(debt, p.rate, p.years * 12);
-            let balance = debt, service = 0;
-            for(let i = 0; i < 12; i++) {
-                service += monthly + balance * p.insurance / 1200;
-                balance -= monthly - balance * r;
-            }
-            const expectedPayments = p.other_loans + service / 12;
-            close(d.borrowing.existing_payments, expectedPayments);
-            close(d.borrowing.recognized_rent, 490);
-            close(d.borrowing.debt_ratio, expectedPayments / 2990 * 100);
-            close(d.borrowing.remaining_payment, Math.max(0, 2990 * 0.35 - expectedPayments));
-            const noVacancy = Finance.analyze({...p, vacancy: 0, letting_delay: 0});
-            close(d.borrowing.debt_ratio, noVacancy.borrowing.debt_ratio);
-            close(d.result.gross_yield, 8400 / 108000 * 100);
-            assert(d.result.cf_month < noVacancy.result.cf_month,
-                "La vacance doit continuer à dégrader la trésorerie.");
-        });
-
-        test("Financement", "Taux d'effort sans revenus retenus", () => {
-            const d = Finance.analyze({...Finance.defaults(), price: 100000, salary: 0, rent: 0});
-            assert(d.borrowing.debt_ratio === null, "Un ratio sans dénominateur est indéfini.");
-            close(d.borrowing.remaining_payment, 0);
-        });
-
-        test("Financement", "Service annuel maximal et capacité après extinction", () => {
-            const service = [...Array(12).fill(100), ...Array(12).fill(150), ...Array(12).fill(0)];
-            close(Finance.maximumAnnualPayment(service), 150);
-            close(Finance.maximumAnnualPayment(service, 24), 0);
-        });
-
-        test("Patrimoine", "Seuil à l'achat, après horizon ou non atteint", () => {
-            const p = {...Finance.defaults(), price: 100000, equity: 100000, rent: 500, horizon: 1};
-            const atStart = Finance.projection(p);
-            close(atStart.be, 0);
-            const later = Finance.projection({...p, equity: 110000, notary: 10});
-            close(later.be, 20);
-            assert(later.be > p.horizon * 12, "Le seuil peut dépasser la détention choisie.");
-            const never = Finance.projection({...p, equity: 110000, notary: 10, rent: 0});
-            assert(never.be === null, "Le seuil non atteint doit rester indéfini.");
-        });
-
-
-        test(
-
-            "Références",
-
-            "Crédit de 200 000 € à 4 % sur 20 ans",
-
-            () => {
-
-                close(
-
-                    referencePayment(200000, 4, 240),
-
-                    1211.960658
-
-                );
-            }
-        );
-
-        test(
-
-            "Références",
-
-            "Crédit à taux zéro",
-
-            () => {
-
-                close(
-
-                    referencePayment(120000, 0, 120),
-
-                    1000
-
-                );
-            }
-        );
-
-        test(
-
-            "Références",
-
-            "Extinction du capital emprunté",
-
-            () => {
-
-                const loan = referenceLoan(
-
-                    200000, 4, 240
-
-                );
-
-                close(sum(loan.principal), 200000);
-
-                close(loan.balance[240], 0);
-            }
-        );
-
-        test(
-
-            "Références",
-
-            "VAN d'un investissement à 10 %",
-
-            () => {
-
-                const flows = [
-
-                    -1000,
-
-                    ...Array(11).fill(0),
-
-                    1100
-
-                ];
-
-                close(referenceNPV(flows, 10), 0);
-            }
-        );
-
-        test(
-
-            "Références",
-
-            "Capitalisation sans rendement",
-
-            () => {
-
-                close(
-
-                    referenceFutureValue(
-
-                        20000, 300, 0, 240
-
-                    ),
-
-                    92000
-
-                );
-            }
-        );
-
-        test(
-
-            "Références",
-
-            "Capitalisation composée sur dix ans",
-
-            () => {
-
-                close(
-
-                    referenceFutureValue(
-
-                        10000, 0, 5, 120
-
-                    ),
-
-                    10000 * Math.pow(1.05, 10)
-
-                );
-            }
-        );
+  // Cas déterministes V6. Références calculées indépendamment des projections.
+  function v6Tests() {
+    const base = { price: 100000, equity: 120000, rent: 1000, horizon: 1 };
+    const run = (o) => Finance.projection({ ...base, ...o });
+    const tax = (regime, o = {}, q = {}) => run({ ...o, afterTax: true, fiscal: { regime, tmi: 30, ...q } });
+    function rejects(fn) {
+      let error;
+      try {
+        fn();
+      } catch (e) {
+        error = e;
+      }
+      assert(error instanceof Error, "Simulation à refuser");
     }
+    const check = (name, fn) => test("Finance V6", name, fn);
+    check("Coût hors banque et apport plafonné", () => {
+      const a = run({ bank: 900, notary: 8, works: 1500, furniture: 500 });
+      close(a.gross_yield, (12000 / 110000) * 100);
+      close(a.equity, 110900);
+      close(a.debt, 0);
+      close(a.gain, 1100);
+    });
+    check("Dette avant et après échéance à taux zéro", () => {
+      for (const horizon of [1, 10, 50]) {
+        const a = run({ equity: 0, years: 10, horizon });
+        close(a.remaining, horizon === 1 ? 90000 : 0);
+        close(a.remaining + a.principal_paid, 100000);
+        close(a.gain, 12000 * horizon);
+        assert(a.irr === null, "Aucun flux négatif");
+      }
+    });
+    check("Vacance totale, nulle, loyer nul et moins-value", () => {
+      close(run({ vacancy: 12 }).rent_total, 0);
+      close(run({ vacancy: 0 }).rent_total, 12000);
+      const a = run({ rent: 0, growth: -10, notary: 5 });
+      close(a.gain, -15000);
+      assert(a.be === null, "Seuil inattendu");
+    });
+    check("Pic, travaux et franchissements multiples", () => {
+      const a = run({ notary: 5, exceptional: 10000, exceptional_year: 1, effort_target: 500 });
+      close(a.be, 5);
+      close(a.stable, 15);
+      close(a.worst_effort, 9000);
+      close(a.recurringPeak, 0);
+      assert(!Finance.objectiveCheck(a.inputs, a).passed, "Objectif non respecté");
+    });
+    check("Seuil de cession sans revente au bilan", () => {
+      const a = run({ sell: false, sale_fee: 6 });
+      close(a.be, 6);
+      close(a.gain, 12000);
+      close(a.saleGains[0], -6000);
+    });
+    check("TRI absent, multiple et flux espacés", () => {
+      for (const flows of [
+        [1, 2],
+        [-1, -2],
+        [-100, 230, -132],
+        [0, 0],
+        [-100, 600, -1100, 600],
+      ])
+        assert(Finance.irr(flows) === null, "TRI non unique ou absent");
+      close(Finance.irr([-100, ...Array(11).fill(0), 110]), 10);
+    });
+    const fiscal = (name, fn) => test("Fiscalité V6", name, fn);
+    fiscal("Quatre régimes, bases indépendantes et changement de mode", () => {
+      for (const [key, amount] of [
+        ["micro", 3964.8],
+        ["real", 11980 * 0.472],
+        ["bic", 2916],
+        ["lmnp", 10000 * 0.486],
+      ]) {
+        const a = tax(key, {}, { land: 20, buildingYears: 40 });
+        close(a.taxTotal, amount);
+        close(a.gain, 12000 - amount);
+        close(a.cf_month, 1000 - amount / 12);
+        close(a.ledger.rows[0].total + a.saleTax, amount);
+        close(a.gross_yield, 12);
+        close(Finance.projection({ ...a.inputs, afterTax: false }).gain, 12000);
+      }
+    });
+    fiscal("TMI nulle, abattement minimum et absence de recettes", () => {
+      close(tax("micro", {}, { tmi: 0 }).taxTotal, 1444.8);
+      close(tax("bic", { rent: 20 }).taxTotal, 0);
+      close(tax("lmnp", { rent: 0 }).taxTotal, 0);
+    });
+    fiscal("Déficit foncier, part intérêts et extinction après dix ans", () => {
+      const next = Fiscality.ledger({ regime: "real", globalIncome: 50000, tmi: 30 });
+      const first = next({ year: 1, rent: 1000, interest: 2000, expenses: 12000 });
+      close(first.global, 10700);
+      close(first.stock, 2300);
+      close(first.ir, -3210);
+      close(next({ year: 11, rent: 1000, interest: 0, expenses: 0 }).stock, 1300);
+      close(next({ year: 12, rent: 1000, interest: 0, expenses: 0 }).base, 1000);
+    });
+    fiscal("Réintégration si interruption avant fin N+3", () => {
+      const q = { eligibleWorks: 20000, globalIncome: 40000 };
+      close(tax("real", { works: 20000 }, q).saleTax, 2406);
+      close(tax("real", { works: 20000, horizon: 4 }, q).saleTax, 0);
+    });
+    fiscal("LMNP, déficits et amortissements plafonnés puis consommés", () => {
+      const next = Fiscality.ledger({ regime: "lmnp", tmi: 30 });
+      const y = (year, rent) => next({ year, rent, expenses: 2000, interest: 0, assets: [2000, 0, 500] });
+      const a = y(1, 1000);
+      close(a.pending, 2500);
+      close(a.stock, 1000);
+      const b = y(2, 4000);
+      close(b.amort, 2000);
+      close(b.pending, 3000);
+      close(b.recapture, 1600);
+      const c = y(3, 10000);
+      close(c.used, 1000);
+      close(c.pending, 0);
+      close(c.base, 1500);
+      close(c.recapture, 6000);
+    });
+    fiscal("Seuils micro et risque LMP", () => {
+      rejects(() => run({ afterTax: true }));
+      rejects(() => tax("micro", { rent: 1251 }));
+      close(tax("micro", { rent: 1250 }).ledger.rows[0].base, 10500);
+      rejects(() => tax("lmnp", { rent: 2100 }));
+      const q = { professionalIncome: 100000 };
+      close(tax("bic", { rent: 7000, horizon: 2 }, q).limit, 2);
+      rejects(() => tax("bic", { rent: 7000, horizon: 3 }, q));
+    });
+    fiscal("Plus-value, abattements, surtaxe et sortie LMNP", () => {
+      const sale = (m) => Fiscality.sale(100000, 142500, 0, m);
+      close(sale(60).total, 35000 * 0.362);
+      close(sale(72).total, 20000 * (0.19 * 0.94 + 0.172 * 0.9835));
+      close(sale(264).total, 20000 * 0.72 * 0.172);
+      close(sale(360).total, 0);
+      close(Fiscality.surcharge(55000), 850);
+      close(Fiscality.surcharge(300000), 18000);
+      close(tax("lmnp", { growth: 10 }, { land: 20, buildingYears: 40 }).saleTax, 4500 * 0.362);
+      close(tax("real", { growth: -5 }).saleTax, 0);
+    });
+    fiscal("Report global distinct sur six ans", () => {
+      const next = Fiscality.ledger({ regime: "real", globalIncome: 0, tmi: 30 });
+      const x = next({ year: 1, rent: 0, interest: 500, expenses: 9000 });
+      close(x.globalStock, 9000);
+      close(x.stock, 500);
+      const y = next({ year: 7, rent: 2000, expenses: 0, interest: 0 });
+      close(y.global, 1500);
+      close(y.ps, 258);
+      close(y.ir, 0);
+      close(next({ year: 8, rent: 2000, expenses: 0, interest: 0 }).globalStock, 0);
+    });
+    check("Prix et apport compatibles avec la limite bancaire", () => {
+      const x = Finance.feasibleTerms({
+        price: 100000,
+        salary: 1000,
+        bank_rent_share: 0,
+        initial_liquidity: 40000,
+        rent: 800,
+        years: 20,
+        effort_target: 0,
+      });
+      close(x.price, 84000);
+      close(x.equity, 16000);
+    });
+    fiscal("Résidence principale exonérée même après copie du locatif", () => {
+      const a = Finance.residenceProjection({
+        ...base,
+        growth: 50,
+        fiscal: { regime: "lmnp", tmi: 30 },
+        afterTax: true,
+      });
+      close(a.gain, 50000);
+      close(a.taxTotal, 0);
+    });
+    fiscal("Réconciliation annuelle et flux investisseur", () => {
+      const a = tax("lmnp", { horizon: 15, rate: 3.5, equity: 25000, growth: 3, insurance: 0.3 });
+      const cash = a.annual.slice(0, 15).reduce((s, y) => s + y.cashflow, 0);
+      close(a.gain, cash + a.exit - 25000);
+      close(a.gain, sum(a.flows));
+      close(a.taxTotal, a.ledger.rows.slice(0, 15).reduce((s, r) => s + r.ir + r.ps, 0) + a.saleTax);
+      close(a.remaining + a.principal_paid, 75000);
+    });
+  }
+  function testReferenceCalculations() {
+    test("Financement", "Taux d'effort : assurance comprise et décote sur loyer brut", () => {
+      const p = {
+        ...Finance.defaults(),
+        price: 100000,
+        notary: 8,
+        rent: 700,
+        equity: 20000,
+        salary: 2500,
+        other_loans: 100,
+        years: 20,
+        rate: 3.5,
+        insurance: 0.3,
+        bank_rent_share: 70,
+        vacancy: 2,
+        letting_delay: 3,
+        insurance_on_balance: true,
+      };
+      const d = Finance.analyze(p);
+      const debt = 88000,
+        r = p.rate / 1200;
+      const monthly = referencePayment(debt, p.rate, p.years * 12);
+      let balance = debt,
+        service = 0;
+      for (let i = 0; i < 12; i++) {
+        service += monthly + (balance * p.insurance) / 1200;
+        balance -= monthly - balance * r;
+      }
+      const expectedPayments = p.other_loans + service / 12;
+      close(d.borrowing.existing_payments, expectedPayments);
+      close(d.borrowing.recognized_rent, 490);
+      close(d.borrowing.debt_ratio, (expectedPayments / 2990) * 100);
+      close(d.borrowing.remaining_payment, Math.max(0, 2990 * 0.35 - expectedPayments));
+      const noVacancy = Finance.analyze({ ...p, vacancy: 0, letting_delay: 0 });
+      close(d.borrowing.debt_ratio, noVacancy.borrowing.debt_ratio);
+      close(d.result.gross_yield, (8400 / 108000) * 100);
+      assert(
+        d.result.cf_month < noVacancy.result.cf_month,
+        "La vacance doit continuer à dégrader la trésorerie.",
+      );
+    });
 
+    test("Financement", "Taux d'effort sans revenus retenus", () => {
+      const d = Finance.analyze({ ...Finance.defaults(), price: 100000, salary: 0, rent: 0 });
+      assert(d.borrowing.debt_ratio === null, "Un ratio sans dénominateur est indéfini.");
+      close(d.borrowing.remaining_payment, 0);
+    });
 
-    /* =====================================================
+    test("Financement", "Service annuel maximal et capacité après extinction", () => {
+      const service = [...Array(12).fill(100), ...Array(12).fill(150), ...Array(12).fill(0)];
+      close(Finance.maximumAnnualPayment(service), 150);
+      close(Finance.maximumAnnualPayment(service, 24), 0);
+    });
+
+    test("Patrimoine", "Seuil à l'achat, après horizon ou non atteint", () => {
+      const p = { ...Finance.defaults(), price: 100000, equity: 100000, rent: 500, horizon: 1 };
+      const atStart = Finance.projection(p);
+      close(atStart.be, 0);
+      const later = Finance.projection({ ...p, equity: 110000, notary: 10 });
+      close(later.be, 20);
+      assert(later.be > p.horizon * 12, "Le seuil peut dépasser la détention choisie.");
+      const never = Finance.projection({ ...p, equity: 110000, notary: 10, rent: 0 });
+      assert(never.be === null, "Le seuil non atteint doit rester indéfini.");
+    });
+
+    test(
+      "Références",
+
+      "Crédit de 200 000 € à 4 % sur 20 ans",
+
+      () => {
+        close(
+          referencePayment(200000, 4, 240),
+
+          1211.960658,
+        );
+      },
+    );
+
+    test(
+      "Références",
+
+      "Crédit à taux zéro",
+
+      () => {
+        close(
+          referencePayment(120000, 0, 120),
+
+          1000,
+        );
+      },
+    );
+
+    test(
+      "Références",
+
+      "Extinction du capital emprunté",
+
+      () => {
+        const loan = referenceLoan(200000, 4, 240);
+
+        close(sum(loan.principal), 200000);
+
+        close(loan.balance[240], 0);
+      },
+    );
+
+    test(
+      "Références",
+
+      "VAN d'un investissement à 10 %",
+
+      () => {
+        const flows = [-1000, ...Array(11).fill(0), 1100];
+
+        close(referenceNPV(flows, 10), 0);
+      },
+    );
+
+    test(
+      "Références",
+
+      "Capitalisation sans rendement",
+
+      () => {
+        close(
+          referenceFutureValue(20000, 300, 0, 240),
+
+          92000,
+        );
+      },
+    );
+
+    test(
+      "Références",
+
+      "Capitalisation composée sur dix ans",
+
+      () => {
+        close(
+          referenceFutureValue(10000, 0, 5, 120),
+
+          10000 * Math.pow(1.05, 10),
+        );
+      },
+    );
+  }
+
+  /* =====================================================
        04 — STRUCTURE DE FINANCEMENT
        ===================================================== */
 
-    function testFinancing(p, a) {
+  function testFinancing(p, a) {
+    test(
+      "Financement",
 
-        test(
+      "Équilibre emplois / ressources",
 
-            "Financement",
+      () => {
+        close(
+          requireNumber(a, "total"),
 
-            "Équilibre emplois / ressources",
+          requireNumber(a, "equity") + requireNumber(a, "debt"),
+        );
+      },
+    );
 
-            () => {
+    test(
+      "Financement",
 
-                close(
+      "Dette initiale cohérente",
 
-                    requireNumber(a, "total"),
+      () => {
+        const balance = requireSeries(a, "balance");
 
-                    requireNumber(a, "equity") +
+        close(
+          balance[0],
 
-                    requireNumber(a, "debt")
+          requireNumber(a, "debt"),
+        );
+      },
+    );
 
-                );
-            }
+    test(
+      "Financement",
+
+      "Capital restant dû toujours positif ou nul",
+
+      () => {
+        const balance = requireSeries(a, "balance");
+
+        assert(
+          balance.every((value) => value >= -TOLERANCE),
+
+          "Une dette négative a été détectée.",
+        );
+      },
+    );
+
+    test(
+      "Financement",
+
+      "Échéance bancaire conforme à la formule actuarielle",
+
+      () => {
+        const principal = requireSeries(a, "principal_series");
+
+        const interest = requireSeries(a, "interest_series");
+
+        const expected = referencePayment(
+          requireNumber(a, "debt"),
+
+          requireNumber(p, "rate"),
+
+          requireNumber(p, "years") * 12,
         );
 
-        test(
+        close(
+          principal[0] + interest[0],
 
-            "Financement",
+          expected,
+        );
+      },
+    );
 
-            "Dette initiale cohérente",
+    test(
+      "Financement",
 
-            () => {
+      "Réconciliation mensuelle du capital restant dû",
 
-                const balance = requireSeries(
+      () => {
+        const balance = requireSeries(a, "balance", 2);
 
-                    a, "balance"
+        const principal = requireSeries(a, "principal_series");
 
-                );
+        const months = Math.min(
+          principal.length,
 
-                close(
-
-                    balance[0],
-
-                    requireNumber(a, "debt")
-
-                );
-            }
+          balance.length - 1,
         );
 
-        test(
+        for (let i = 0; i < months; i++) {
+          close(
+            balance[i] - principal[i],
 
-            "Financement",
+            balance[i + 1],
+          );
+        }
+      },
+    );
 
-            "Capital restant dû toujours positif ou nul",
+    test(
+      "Financement",
 
-            () => {
+      "Extinction de la dette à la fin du crédit",
 
-                const balance = requireSeries(
+      () => {
+        const months = p.years * 12;
 
-                    a, "balance"
+        const balance = requireSeries(a, "balance", months + 1);
 
-                );
+        close(balance[months], 0);
+      },
+    );
 
-                assert(
+    test(
+      "Financement",
 
-                    balance.every(value => value >= -TOLERANCE),
+      "Absence de remboursement après extinction",
 
-                    "Une dette négative a été détectée."
+      () => {
+        const months = p.years * 12;
 
-                );
-            }
-        );
+        const principal = requireSeries(a, "principal_series", months + 1);
 
-        test(
+        const interest = requireSeries(a, "interest_series", months + 1);
 
-            "Financement",
+        const insurance = requireSeries(a, "insurance_series", months + 1);
 
-            "Échéance bancaire conforme à la formule actuarielle",
+        close(sum(principal.slice(months)), 0);
 
-            () => {
+        close(sum(interest.slice(months)), 0);
 
-                const principal = requireSeries(
+        close(sum(insurance.slice(months)), 0);
+      },
+    );
 
-                    a, "principal_series"
+    test(
+      "Financement",
 
-                );
+      "Réconciliation des échéances bancaires",
 
-                const interest = requireSeries(
+      () => {
+        const principal = requireSeries(a, "principal_series");
 
-                    a, "interest_series"
+        const interest = requireSeries(a, "interest_series");
 
-                );
+        const insurance = requireSeries(a, "insurance_series");
 
-                const expected = referencePayment(
+        const service = requireSeries(a, "service_series");
 
-                    requireNumber(a, "debt"),
+        for (let i = 0; i < service.length; i++) {
+          close(
+            service[i],
 
-                    requireNumber(p, "rate"),
+            principal[i] + interest[i] + insurance[i],
+          );
+        }
+      },
+    );
+  }
 
-                    requireNumber(p, "years") * 12
-
-                );
-
-                close(
-
-                    principal[0] + interest[0],
-
-                    expected
-
-                );
-            }
-        );
-
-        test(
-
-            "Financement",
-
-            "Réconciliation mensuelle du capital restant dû",
-
-            () => {
-
-                const balance = requireSeries(
-
-                    a, "balance", 2
-
-                );
-
-                const principal = requireSeries(
-
-                    a, "principal_series"
-
-                );
-
-                const months = Math.min(
-
-                    principal.length,
-
-                    balance.length - 1
-
-                );
-
-                for (let i = 0; i < months; i++) {
-
-                    close(
-
-                        balance[i] - principal[i],
-
-                        balance[i + 1]
-
-                    );
-                }
-            }
-        );
-
-        test(
-
-            "Financement",
-
-            "Extinction de la dette à la fin du crédit",
-
-            () => {
-
-                const months = p.years * 12;
-
-                const balance = requireSeries(
-
-                    a, "balance", months + 1
-
-                );
-
-                close(balance[months], 0);
-            }
-        );
-
-        test(
-
-            "Financement",
-
-            "Absence de remboursement après extinction",
-
-            () => {
-
-                const months = p.years * 12;
-
-                const principal = requireSeries(
-
-                    a, "principal_series", months + 1
-
-                );
-
-                const interest = requireSeries(
-
-                    a, "interest_series", months + 1
-
-                );
-
-                const insurance = requireSeries(
-
-                    a, "insurance_series", months + 1
-
-                );
-
-                close(sum(principal.slice(months)), 0);
-
-                close(sum(interest.slice(months)), 0);
-
-                close(sum(insurance.slice(months)), 0);
-            }
-        );
-
-        test(
-
-            "Financement",
-
-            "Réconciliation des échéances bancaires",
-
-            () => {
-
-                const principal = requireSeries(
-
-                    a, "principal_series"
-
-                );
-
-                const interest = requireSeries(
-
-                    a, "interest_series"
-
-                );
-
-                const insurance = requireSeries(
-
-                    a, "insurance_series"
-
-                );
-
-                const service = requireSeries(
-
-                    a, "service_series"
-
-                );
-
-                for (let i = 0; i < service.length; i++) {
-
-                    close(
-
-                        service[i],
-
-                        principal[i] +
-
-                        interest[i] +
-
-                        insurance[i]
-
-                    );
-                }
-            }
-        );
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        05 — TRÉSORERIE ET EXPLOITATION
        ===================================================== */
 
-    function testCashflow(p, a) {
+  function testCashflow(p, a) {
+    test(
+      "Trésorerie",
 
-        test(
+      "Cash-flow mensuel moyen de première année",
 
-            "Trésorerie",
+      () => {
+        const cf = requireSeries(a, "cf", 12);
 
-            "Cash-flow mensuel moyen de première année",
+        close(
+          requireNumber(a, "cf_month"),
 
-            () => {
-
-                const cf = requireSeries(a, "cf", 12);
-
-                close(
-
-                    requireNumber(a, "cf_month"),
-
-                    sum(cf.slice(0, 12)) / 12
-
-                );
-            }
+          sum(cf.slice(0, 12)) / 12,
         );
+      },
+    );
 
-        test(
+    test(
+      "Trésorerie",
 
-            "Trésorerie",
+      "Loyers cumulés sur la détention",
 
-            "Loyers cumulés sur la détention",
+      () => {
+        const months = p.horizon * 12;
 
-            () => {
+        const rent = requireSeries(a, "rent_series", months);
 
-                const months = p.horizon * 12;
+        close(
+          requireNumber(a, "rent_total"),
 
-                const rent = requireSeries(
-
-                    a, "rent_series", months
-
-                );
-
-                close(
-
-                    requireNumber(a, "rent_total"),
-
-                    sum(rent.slice(0, months))
-
-                );
-            }
+          sum(rent.slice(0, months)),
         );
+      },
+    );
 
-        test(
+    test(
+      "Trésorerie",
 
-            "Trésorerie",
+      "Effort personnel cumulé",
 
-            "Effort personnel cumulé",
+      () => {
+        const months = p.horizon * 12;
 
-            () => {
+        const cf = requireSeries(a, "cf", months);
 
-                const months = p.horizon * 12;
+        const effort = sum(cf.slice(0, months).map((value) => Math.max(-value, 0)));
 
-                const cf = requireSeries(
+        close(
+          requireNumber(a, "effort"),
 
-                    a, "cf", months
-
-                );
-
-                const effort = sum(
-
-                    cf.slice(0, months).map(
-
-                        value => Math.max(-value, 0)
-
-                    )
-
-                );
-
-                close(
-
-                    requireNumber(a, "effort"),
-
-                    effort
-
-                );
-            }
+          effort,
         );
+      },
+    );
 
-        test(
+    test(
+      "Trésorerie",
 
-            "Trésorerie",
+      "Excédents distribués",
 
-            "Excédents distribués",
+      () => {
+        const months = p.horizon * 12;
 
-            () => {
+        const cf = requireSeries(a, "cf", months);
 
-                const months = p.horizon * 12;
+        const distributions = sum(cf.slice(0, months).map((value) => Math.max(value, 0)));
 
-                const cf = requireSeries(
+        close(
+          requireNumber(a, "distributions"),
 
-                    a, "cf", months
-
-                );
-
-                const distributions = sum(
-
-                    cf.slice(0, months).map(
-
-                        value => Math.max(value, 0)
-
-                    )
-
-                );
-
-                close(
-
-                    requireNumber(a, "distributions"),
-
-                    distributions
-
-                );
-            }
+          distributions,
         );
+      },
+    );
 
-        test(
+    test(
+      "Trésorerie",
 
-            "Trésorerie",
+      "Réconciliation des flux positifs et négatifs",
 
-            "Réconciliation des flux positifs et négatifs",
+      () => {
+        const months = p.horizon * 12;
 
-            () => {
+        const cf = requireSeries(a, "cf", months);
 
-                const months = p.horizon * 12;
+        close(
+          sum(cf.slice(0, months)),
 
-                const cf = requireSeries(
-
-                    a, "cf", months
-
-                );
-
-                close(
-
-                    sum(cf.slice(0, months)),
-
-                    requireNumber(a, "distributions") -
-
-                    requireNumber(a, "effort")
-
-                );
-            }
+          requireNumber(a, "distributions") - requireNumber(a, "effort"),
         );
-    }
+      },
+    );
+  }
 
-
-    /* =====================================================
+  /* =====================================================
        06 — PATRIMOINE ET ENRICHISSEMENT
        ===================================================== */
 
-    function testWealth(p, a) {
+  function testWealth(p, a) {
+    test(
+      "Patrimoine",
 
-        test(
+      "Dette restante à l'horizon de détention",
 
-            "Patrimoine",
+      () => {
+        const months = p.horizon * 12;
 
-            "Dette restante à l'horizon de détention",
+        const balance = requireSeries(a, "balance", months + 1);
 
-            () => {
+        close(
+          requireNumber(a, "remaining"),
 
-                const months = p.horizon * 12;
+          balance[months],
+        );
+      },
+    );
 
-                const balance = requireSeries(
+    test(
+      "Patrimoine",
 
-                    a, "balance", months + 1
+      "Valeur nette terminale",
 
-                );
+      () => {
+        const months = p.horizon * 12;
 
-                close(
+        const terminal = requireSeries(a, "terminal_series", months + 1);
 
-                    requireNumber(a, "remaining"),
+        close(
+          requireNumber(a, "exit"),
 
-                    balance[months]
+          terminal[months],
+        );
+      },
+    );
 
-                );
-            }
+    test(
+      "Patrimoine",
+
+      "Enrichissement net sans double comptage",
+
+      () => {
+        const months = p.horizon * 12;
+
+        const cf = requireSeries(a, "cf", months);
+
+        const expected = requireNumber(a, "exit") + sum(cf.slice(0, months)) - requireNumber(a, "equity");
+
+        close(
+          requireNumber(a, "gain"),
+
+          expected,
+        );
+      },
+    );
+
+    test(
+      "Patrimoine",
+
+      "Réconciliation des apports et distributions",
+
+      () => {
+        close(
+          requireNumber(a, "gain"),
+
+          requireNumber(a, "exit") +
+            requireNumber(a, "distributions") -
+            requireNumber(a, "effort") -
+            requireNumber(a, "equity"),
+        );
+      },
+    );
+
+    test(
+      "Patrimoine",
+
+      "Capital financé par le propriétaire et les locataires",
+
+      () => {
+        const months = p.horizon * 12;
+
+        const principal = requireSeries(a, "principal_series", months);
+
+        close(
+          requireNumber(a, "tenant_principal") + requireNumber(a, "owner_principal"),
+
+          sum(principal.slice(0, months)),
+        );
+      },
+    );
+
+    test(
+      "Patrimoine",
+
+      "Premier seuil de rentabilité nominale",
+
+      () => {
+        const month = a.be;
+
+        if (!finite(month)) {
+          skip("Aucun seuil numérique communiqué.");
+        }
+
+        assert(
+          Number.isInteger(month) && month >= 0,
+
+          "Mois de rentabilité invalide.",
         );
 
-        test(
+        const terminal = requireSeries(a, "terminal_series", month + 1);
 
-            "Patrimoine",
+        const cf = requireSeries(a, "cf", Math.max(1, month));
 
-            "Valeur nette terminale",
+        const equity = requireNumber(a, "equity");
 
-            () => {
+        let cumulative = 0;
 
-                const months = p.horizon * 12;
+        for (let i = 0; i <= month; i++) {
+          if (i > 0) cumulative += cf[i - 1];
 
-                const terminal = requireSeries(
+          const gain = !p.sell ? a.saleGains[i] : terminal[i] + cumulative - equity;
 
-                    a, "terminal_series", months + 1
+          if (i < month) {
+            assert(
+              gain < TOLERANCE,
 
-                );
+              "Un seuil antérieur a été détecté.",
+            );
+          } else {
+            assert(
+              gain >= -TOLERANCE,
 
-                close(
+              "Le gain reste négatif au seuil annoncé.",
+            );
+          }
+        }
+      },
+    );
+  }
 
-                    requireNumber(a, "exit"),
-
-                    terminal[months]
-
-                );
-            }
-        );
-
-        test(
-
-            "Patrimoine",
-
-            "Enrichissement net sans double comptage",
-
-            () => {
-
-                const months = p.horizon * 12;
-
-                const cf = requireSeries(
-
-                    a, "cf", months
-
-                );
-
-                const expected =
-
-                    requireNumber(a, "exit") +
-
-                    sum(cf.slice(0, months)) -
-
-                    requireNumber(a, "equity");
-
-                close(
-
-                    requireNumber(a, "gain"),
-
-                    expected
-
-                );
-            }
-        );
-
-        test(
-
-            "Patrimoine",
-
-            "Réconciliation des apports et distributions",
-
-            () => {
-
-                close(
-
-                    requireNumber(a, "gain"),
-
-                    requireNumber(a, "exit") +
-
-                    requireNumber(a, "distributions") -
-
-                    requireNumber(a, "effort") -
-
-                    requireNumber(a, "equity")
-
-                );
-            }
-        );
-
-        test(
-
-            "Patrimoine",
-
-            "Capital financé par le propriétaire et les locataires",
-
-            () => {
-
-                const months = p.horizon * 12;
-
-                const principal = requireSeries(
-
-                    a, "principal_series", months
-
-                );
-
-                close(
-
-                    requireNumber(a, "tenant_principal") +
-
-                    requireNumber(a, "owner_principal"),
-
-                    sum(principal.slice(0, months))
-
-                );
-            }
-        );
-
-        test(
-
-            "Patrimoine",
-
-            "Premier seuil de rentabilité nominale",
-
-            () => {
-
-                const month = a.be;
-
-                if (!finite(month)) {
-
-                    skip("Aucun seuil numérique communiqué.");
-                }
-
-                assert(
-
-                    Number.isInteger(month) && month >= 0,
-
-                    "Mois de rentabilité invalide."
-
-                );
-
-                const terminal = requireSeries(
-
-                    a, "terminal_series", month + 1
-
-                );
-
-                const cf = requireSeries(
-
-                    a, "cf", Math.max(1, month)
-
-                );
-
-                const equity = requireNumber(a, "equity");
-
-                let cumulative = 0;
-
-                for (let i = 0; i <= month; i++) {
-
-                    if (i > 0) cumulative += cf[i - 1];
-
-                    const gain = terminal[i] +
-
-                        cumulative - equity;
-
-                    if (i < month) {
-
-                        assert(
-
-                            gain < TOLERANCE,
-
-                            "Un seuil antérieur a été détecté."
-
-                        );
-
-                    } else {
-
-                        assert(
-
-                            gain >= -TOLERANCE,
-
-                            "Le gain reste négatif au seuil annoncé."
-
-                        );
-                    }
-                }
-            }
-        );
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        07 — COMPARAISON AVEC UN PLACEMENT FINANCIER
        ===================================================== */
 
-    function testAlternative(p, a, alternative) {
+  function testAlternative(p, a, alternative) {
+    test(
+      "Placement financier",
 
-        test(
+      "Comparaison à efforts personnels identiques",
 
-            "Placement financier",
+      () => {
+        if (!alternative) {
+          skip("Comparaison financière indisponible.");
+        }
 
-            "Comparaison à efforts personnels identiques",
+        const months = p.horizon * 12;
 
-            () => {
+        const cf = requireSeries(a, "cf", months);
 
-                if (!alternative) {
+        const rate = requireNumber(alternative, "rate");
 
-                    skip("Comparaison financière indisponible.");
-                }
+        assert(
+          rate > -100,
 
-                const months = p.horizon * 12;
-
-                const cf = requireSeries(
-
-                    a, "cf", months
-
-                );
-
-                const rate = requireNumber(
-
-                    alternative, "rate"
-
-                );
-
-                assert(
-
-                    rate > -100,
-
-                    "Rendement alternatif invalide."
-
-                );
-
-                const factor = Math.pow(
-
-                    1 + rate / 100,
-
-                    1 / 12
-
-                );
-
-                let financial = requireNumber(
-
-                    a, "equity"
-
-                );
-
-                let surplus = 0;
-
-                for (let i = 0; i < months; i++) {
-
-                    financial = financial * factor +
-
-                        Math.max(-cf[i], 0);
-
-                    surplus = surplus * factor +
-
-                        Math.max(cf[i], 0);
-                }
-
-                close(
-
-                    requireNumber(
-
-                        alternative, "alternative"
-
-                    ),
-
-                    financial
-
-                );
-
-                close(
-
-                    requireNumber(
-
-                        alternative, "property_wealth"
-
-                    ),
-
-                    requireNumber(a, "exit") + surplus
-
-                );
-            }
+          "Rendement alternatif invalide.",
         );
 
-        test(
+        const factor = Math.pow(
+          1 + rate / 100,
 
-            "Placement financier",
-
-            "Écart de patrimoine correctement signé",
-
-            () => {
-
-                if (!alternative) {
-
-                    skip("Comparaison financière indisponible.");
-                }
-
-                close(
-
-                    requireNumber(alternative, "difference"),
-
-                    requireNumber(
-
-                        alternative, "property_wealth"
-
-                    ) -
-
-                    requireNumber(
-
-                        alternative, "alternative"
-
-                    )
-
-                );
-            }
+          1 / 12,
         );
 
-        test(
+        let financial = requireNumber(a, "equity");
 
-            "Placement financier",
+        let surplus = 0;
 
-            "VAN au taux du placement alternatif",
+        for (let i = 0; i < months; i++) {
+          financial = financial * factor + Math.max(-cf[i], 0);
 
-            () => {
+          surplus = surplus * factor + Math.max(cf[i], 0);
+        }
 
-                if (!alternative) {
+        close(
+          requireNumber(alternative, "alternative"),
 
-                    skip("Comparaison financière indisponible.");
-                }
-
-                const months = p.horizon * 12;
-
-                const cf = requireSeries(
-
-                    a, "cf", months
-
-                );
-
-                const rate = requireNumber(
-
-                    alternative, "rate"
-
-                );
-
-                const flows = [
-
-                    -requireNumber(a, "equity"),
-
-                    ...cf.slice(0, months)
-
-                ];
-
-                flows[months] += requireNumber(a, "exit");
-
-                const npv = referenceNPV(flows, rate);
-
-                const expected = npv *
-
-                    Math.pow(
-
-                        1 + rate / 100,
-
-                        p.horizon
-
-                    );
-
-                close(
-
-                    requireNumber(alternative, "difference"),
-
-                    expected
-
-                );
-            }
+          financial,
         );
-    }
 
+        close(
+          requireNumber(alternative, "property_wealth"),
 
-    /* =====================================================
+          requireNumber(a, "exit") + surplus,
+        );
+      },
+    );
+
+    test(
+      "Placement financier",
+
+      "Écart de patrimoine correctement signé",
+
+      () => {
+        if (!alternative) {
+          skip("Comparaison financière indisponible.");
+        }
+
+        close(
+          requireNumber(alternative, "difference"),
+
+          requireNumber(alternative, "property_wealth") - requireNumber(alternative, "alternative"),
+        );
+      },
+    );
+
+    test(
+      "Placement financier",
+
+      "VAN au taux du placement alternatif",
+
+      () => {
+        if (!alternative) {
+          skip("Comparaison financière indisponible.");
+        }
+
+        const months = p.horizon * 12;
+
+        const cf = requireSeries(a, "cf", months);
+
+        const rate = requireNumber(alternative, "rate");
+
+        const flows = [-requireNumber(a, "equity"), ...cf.slice(0, months)];
+
+        flows[months] += requireNumber(a, "exit");
+
+        const npv = referenceNPV(flows, rate);
+
+        const expected =
+          npv *
+          Math.pow(
+            1 + rate / 100,
+
+            p.horizon,
+          );
+
+        close(
+          requireNumber(alternative, "difference"),
+
+          expected,
+        );
+      },
+    );
+  }
+
+  /* =====================================================
        08 — STRATÉGIES PATRIMONIALES
        ===================================================== */
 
-    function findSeries(object, keys) {
+  function findSeries(object, keys) {
+    for (const key of keys) {
+      const values = sequence(object?.[key]);
 
-        for (const key of keys) {
-
-            const values = sequence(object?.[key]);
-
-            if (values.length) return values;
-        }
-
-        return [];
+      if (values.length) return values;
     }
 
-    function testStrategies(comparison) {
+    return [];
+  }
 
-        if (!comparison?.strategies) {
+  function testStrategies(comparison) {
+    if (!comparison?.strategies) {
+      test(
+        "Stratégies",
 
-            test(
+        "Disponibilité des projections patrimoniales",
 
-                "Stratégies",
+        () => skip("Ouvrir la page Stratégie patrimoniale et renseigner les hypothèses."),
+      );
 
-                "Disponibilité des projections patrimoniales",
+      return;
+    }
 
-                () => skip(
+    for (const [key, strategy] of Object.entries(comparison.strategies)) {
+      test(
+        "Stratégies",
 
-                    "Ouvrir la page Stratégie patrimoniale et renseigner les hypothèses."
+        `${key} — Réconciliation du patrimoine final`,
 
-                )
+        () => {
+          if (!strategy.feasible) {
+            skip("Stratégie non réalisable.");
+          }
 
+          const assets = findSeries(
+            strategy,
+
+            ["asset", "assets", "asset_series", "property_series"],
+          );
+
+          const portfolio = findSeries(
+            strategy,
+
+            ["portfolio", "portfolio_series", "port"],
+          );
+
+          const month = comparison.horizon * 12;
+
+          if (assets.length <= month || portfolio.length <= month) {
+            skip("Séries patrimoniales indisponibles.");
+          }
+
+          close(
+            requireNumber(strategy, "final_wealth"),
+
+            assets[month] + portfolio[month],
+          );
+        },
+      );
+
+      test(
+        "Stratégies",
+
+        `${key} — Respect de la contrainte de liquidité`,
+
+        () => {
+          const portfolio = findSeries(
+            strategy,
+
+            ["portfolio", "portfolio_series", "port"],
+          );
+
+          const month = comparison.horizon * 12;
+
+          if (portfolio.length <= month) {
+            skip("Série de liquidités indisponible.");
+          }
+
+          if (strategy.feasible) {
+            assert(
+              portfolio
+                .slice(0, month + 1)
+
+                .every((value) => value >= -TOLERANCE),
+
+              "Une stratégie réalisable présente un déficit de liquidité.",
             );
+          }
+        },
+      );
+    }
 
-            return;
+    test(
+      "Stratégies",
+
+      "Écart entre les deux stratégies comparées",
+
+      () => {
+        const A = comparison.strategies.A;
+
+        const B = comparison.strategies[comparison.alternative_key];
+
+        if (!A?.feasible || !B?.feasible) {
+          skip("Les deux stratégies ne sont pas réalisables.");
         }
 
-        for (const [key, strategy] of Object.entries(
+        close(
+          requireNumber(comparison, "difference"),
 
-            comparison.strategies
-
-        )) {
-
-            test(
-
-                "Stratégies",
-
-                `${key} — Réconciliation du patrimoine final`,
-
-                () => {
-
-                    if (!strategy.feasible) {
-
-                        skip("Stratégie non réalisable.");
-                    }
-
-                    const assets = findSeries(
-
-                        strategy,
-
-                        [
-
-                            "asset",
-                            "assets",
-
-                            "asset_series",
-
-                            "property_series"
-
-                        ]
-
-                    );
-
-                    const portfolio = findSeries(
-
-                        strategy,
-
-                        [
-
-                            "portfolio",
-
-                            "portfolio_series",
-
-                            "port"
-
-                        ]
-
-                    );
-
-                    const month = comparison.horizon * 12;
-
-                    if (
-
-                        assets.length <= month ||
-
-                        portfolio.length <= month
-
-                    ) {
-
-                        skip("Séries patrimoniales indisponibles.");
-                    }
-
-                    close(
-
-                        requireNumber(
-
-                            strategy, "final_wealth"
-
-                        ),
-
-                        assets[month] + portfolio[month]
-
-                    );
-                }
-            );
-
-            test(
-
-                "Stratégies",
-
-                `${key} — Respect de la contrainte de liquidité`,
-
-                () => {
-
-                    const portfolio = findSeries(
-
-                        strategy,
-
-                        [
-
-                            "portfolio",
-
-                            "portfolio_series",
-
-                            "port"
-
-                        ]
-
-                    );
-
-                    const month = comparison.horizon * 12;
-
-                    if (portfolio.length <= month) {
-
-                        skip("Série de liquidités indisponible.");
-                    }
-
-                    if (strategy.feasible) {
-
-                        assert(
-
-                            portfolio.slice(0, month + 1)
-
-                                .every(value =>
-
-                                    value >= -TOLERANCE
-
-                                ),
-
-                            "Une stratégie réalisable présente un déficit de liquidité."
-
-                        );
-                    }
-                }
-            );
-        }
-
-        test(
-
-            "Stratégies",
-
-            "Écart entre les deux stratégies comparées",
-
-            () => {
-
-                const A = comparison.strategies.A;
-
-                const B = comparison.strategies[
-
-                    comparison.alternative_key
-
-                ];
-
-                if (!A?.feasible || !B?.feasible) {
-
-                    skip("Les deux stratégies ne sont pas réalisables.");
-                }
-
-                close(
-
-                    requireNumber(comparison, "difference"),
-
-                    requireNumber(B, "final_wealth") -
-
-                    requireNumber(A, "final_wealth")
-
-                );
-            }
+          requireNumber(B, "final_wealth") - requireNumber(A, "final_wealth"),
         );
-    }
+      },
+    );
+  }
 
-
-    /* =====================================================
+  /* =====================================================
        09 — TESTS DE SAUVEGARDE
        ===================================================== */
 
-    function testStorage() {
+  function testStorage() {
+    const storage = window.LolaStorage;
 
-        const storage = window.LolaStorage;
+    test(
+      "Sauvegarde",
 
-        test(
+      "Chargement du module",
 
-            "Sauvegarde",
+      () => {
+        assert(
+          !!storage,
 
-            "Chargement du module",
+          "Le fichier storage.js n'est pas chargé.",
+        );
+      },
+    );
 
-            () => {
+    if (!storage) return;
 
-                assert(
+    test(
+      "Sauvegarde",
 
-                    !!storage,
+      "Disponibilité du stockage local",
 
-                    "Le fichier storage.js n'est pas chargé."
+      () => {
+        assert(
+          storage.available(),
 
-                );
-            }
+          "Le navigateur refuse le stockage local.",
+        );
+      },
+    );
+
+    test(
+      "Sauvegarde",
+
+      "Exportation et réimportation des hypothèses",
+
+      () => {
+        const original = {
+          inputs: {
+            price: 150000,
+
+            rent: 850,
+
+            years: 20,
+
+            horizon: 15,
+          },
+
+          result: {
+            temporary: true,
+          },
+        };
+
+        const exported = storage.createExport(
+          original,
+
+          "Test LOLA",
         );
 
-        if (!storage) return;
+        const imported = storage.parseImport(JSON.stringify(exported));
 
-        test(
+        close(imported.data.inputs.price, 150000);
 
-            "Sauvegarde",
+        close(imported.data.inputs.rent, 850);
 
-            "Disponibilité du stockage local",
+        assert(
+          imported.data.result === undefined,
 
-            () => {
+          "Les résultats temporaires ont été sauvegardés.",
+        );
+      },
+    );
 
-                assert(
+    test(
+      "Sauvegarde",
 
-                    storage.available(),
+      "Rejet d'un fichier JSON invalide",
 
-                    "Le navigateur refuse le stockage local."
+      () => {
+        let rejected = false;
 
-                );
-            }
+        try {
+          storage.parseImport("Fichier invalide");
+        } catch {
+          rejected = true;
+        }
+
+        assert(
+          rejected,
+
+          "Un fichier invalide a été accepté.",
+        );
+      },
+    );
+
+    test(
+      "Sauvegarde",
+
+      "Protection contre les propriétés dangereuses",
+
+      () => {
+        const data = JSON.parse('{"inputs":{"price":100000,"__proto__":{"polluted":true}}}');
+
+        const clean = storage.validateState(data);
+
+        assert(
+          !Object.prototype.hasOwnProperty.call(clean.inputs, "__proto__"),
+
+          "Une propriété dangereuse a été conservée.",
+        );
+      },
+    );
+
+    test(
+      "Sauvegarde",
+
+      "Restauration avec valeurs par défaut",
+
+      () => {
+        const defaults = {
+          price: 0,
+
+          rent: 0,
+
+          years: 20,
+        };
+
+        const saved = {
+          price: 150000,
+
+          rent: 850,
+
+          unknown: 999,
+        };
+
+        const merged = storage.merge(
+          defaults,
+
+          saved,
         );
 
-        test(
+        close(merged.price, 150000);
 
-            "Sauvegarde",
+        close(merged.rent, 850);
 
-            "Exportation et réimportation des hypothèses",
+        close(merged.years, 20);
 
-            () => {
+        assert(
+          merged.unknown === undefined,
 
-                const original = {
-
-                    inputs: {
-
-                        price: 150000,
-
-                        rent: 850,
-
-                        years: 20,
-
-                        horizon: 15
-
-                    },
-
-                    result: {
-
-                        temporary: true
-
-                    }
-
-                };
-
-                const exported = storage.createExport(
-
-                    original,
-
-                    "Test LOLA"
-
-                );
-
-                const imported = storage.parseImport(
-
-                    JSON.stringify(exported)
-
-                );
-
-                close(imported.data.inputs.price, 150000);
-
-                close(imported.data.inputs.rent, 850);
-
-                assert(
-
-                    imported.data.result === undefined,
-
-                    "Les résultats temporaires ont été sauvegardés."
-
-                );
-            }
+          "Un paramètre inconnu a été restauré.",
         );
+      },
+    );
+  }
 
-        test(
-
-            "Sauvegarde",
-
-            "Rejet d'un fichier JSON invalide",
-
-            () => {
-
-                let rejected = false;
-
-                try {
-
-                    storage.parseImport("Fichier invalide");
-
-                } catch {
-
-                    rejected = true;
-                }
-
-                assert(
-
-                    rejected,
-
-                    "Un fichier invalide a été accepté."
-
-                );
-            }
-        );
-
-        test(
-
-            "Sauvegarde",
-
-            "Protection contre les propriétés dangereuses",
-
-            () => {
-
-                const data = JSON.parse(
-
-                    '{"inputs":{"price":100000,"__proto__":{"polluted":true}}}'
-
-                );
-
-                const clean = storage.validateState(data);
-
-                assert(
-
-                    !Object.prototype.hasOwnProperty.call(
-
-                        clean.inputs, "__proto__"
-
-                    ),
-
-                    "Une propriété dangereuse a été conservée."
-
-                );
-            }
-        );
-
-        test(
-
-            "Sauvegarde",
-
-            "Restauration avec valeurs par défaut",
-
-            () => {
-
-                const defaults = {
-
-                    price: 0,
-
-                    rent: 0,
-
-                    years: 20
-
-                };
-
-                const saved = {
-
-                    price: 150000,
-
-                    rent: 850,
-
-                    unknown: 999
-
-                };
-
-                const merged = storage.merge(
-
-                    defaults,
-
-                    saved
-
-                );
-
-                close(merged.price, 150000);
-
-                close(merged.rent, 850);
-
-                close(merged.years, 20);
-
-                assert(
-
-                    merged.unknown === undefined,
-
-                    "Un paramètre inconnu a été restauré."
-
-                );
-            }
-        );
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        10 — CONTRÔLES D'INTÉGRATION
        ===================================================== */
 
-    function testIntegration(state) {
+  function testIntegration(state) {
+    test(
+      "Intégration",
 
-        test(
+      "Module graphique disponible",
 
-            "Intégration",
+      () => {
+        assert(
+          typeof window.LolaCharts?.render === "function",
 
-            "Module graphique disponible",
-
-            () => {
-
-                assert(
-
-                    typeof window.LolaCharts?.render === "function",
-
-                    "Le fichier charts.js n'est pas chargé."
-
-                );
-            }
+          "Le fichier charts.js n'est pas chargé.",
         );
+      },
+    );
 
-        test(
+    test(
+      "Intégration",
 
-            "Intégration",
+      "État de simulation accessible",
 
-            "État de simulation accessible",
+      () => {
+        if (!state) {
+          skip("L'état de l'application n'est pas exposé.");
+        }
 
-            () => {
+        assert(
+          !!state.inputs,
 
-                if (!state) {
-
-                    skip("L'état de l'application n'est pas exposé.");
-                }
-
-                assert(
-
-                    !!state.inputs,
-
-                    "Les hypothèses sont indisponibles."
-
-                );
-            }
+          "Les hypothèses sont indisponibles.",
         );
+      },
+    );
 
-        test(
+    test(
+      "Intégration",
 
-            "Intégration",
+      "Résultats financiers accessibles",
 
-            "Résultats financiers accessibles",
+      () => {
+        if (!state?.result?.result) {
+          skip("Aucune projection financière accessible.");
+        }
 
-            () => {
+        assert(
+          typeof state.result.result === "object",
 
-                if (!state?.result?.result) {
-
-                    skip("Aucune projection financière accessible.");
-                }
-
-                assert(
-
-                    typeof state.result.result === "object",
-
-                    "Format de projection invalide."
-
-                );
-            }
+          "Format de projection invalide.",
         );
-    }
+      },
+    );
+  }
 
-
-    /* =====================================================
+  /* =====================================================
        11 — RAPPORT DE VALIDATION
        ===================================================== */
 
-    function report() {
+  function report() {
+    const passed = results.filter((item) => item.status === "OK").length;
 
-        const passed = results.filter(
+    const failed = results.filter((item) => item.status === "ERREUR").length;
 
-            item => item.status === "OK"
+    const skipped = results.filter((item) => item.status === "NON TESTÉ").length;
 
-        ).length;
+    return {
+      version: VERSION,
 
-        const failed = results.filter(
+      date: new Date().toISOString(),
 
-            item => item.status === "ERREUR"
+      total: results.length,
 
-        ).length;
+      passed,
 
-        const skipped = results.filter(
+      failed,
 
-            item => item.status === "NON TESTÉ"
+      skipped,
 
-        ).length;
+      success: failed === 0 && skipped === 0,
 
-        return {
+      results: results.map((item) => ({ ...item })),
+    };
+  }
 
-            version: VERSION,
+  function printReport() {
+    const summary = report();
 
-            date: new Date().toISOString(),
+    console.group("LOLA — Rapport de validation financière");
 
-            total: results.length,
+    console.table(summary.results);
 
-            passed,
+    console.log(
+      `${summary.passed} réussis — ` + `${summary.failed} erreurs — ` + `${summary.skipped} non testés`,
+    );
 
-            failed,
-
-            skipped,
-
-            success: failed === 0 && skipped === 0,
-
-            results: results.map(item => ({ ...item }))
-
-        };
+    if (summary.failed > 0) {
+      console.error("Des incohérences doivent être examinées.");
+    } else if (summary.skipped > 0) {
+      console.warn("Validation partielle : certains contrôles n'ont pas pu être exécutés.");
+    } else {
+      console.info("Tous les contrôles exécutés ont réussi.");
     }
 
-    function printReport() {
+    console.groupEnd();
 
-        const summary = report();
+    return summary;
+  }
 
-        console.group(
-
-            "LOLA — Rapport de validation financière"
-
-        );
-
-        console.table(summary.results);
-
-        console.log(
-
-            `${summary.passed} réussis — ` +
-
-            `${summary.failed} erreurs — ` +
-
-            `${summary.skipped} non testés`
-
-        );
-
-        if (summary.failed > 0) {
-
-            console.error(
-
-                "Des incohérences doivent être examinées."
-
-            );
-
-        } else if (summary.skipped > 0) {
-
-            console.warn(
-
-                "Validation partielle : certains contrôles n'ont pas pu être exécutés."
-
-            );
-
-        } else {
-
-            console.info(
-
-                "Tous les contrôles exécutés ont réussi."
-
-            );
-        }
-
-        console.groupEnd();
-
-        return summary;
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        12 — EXÉCUTION DES TESTS
        ===================================================== */
 
-    function run(state = window.LolaApp?.state) {
+  function run(state = window.LolaApp?.state) {
+    results = [];
 
-        results = [];
+    testReferenceCalculations();
+    v6Tests();
 
-        testReferenceCalculations();
+    testStorage();
 
-        testStorage();
+    testIntegration(state);
 
-        testIntegration(state);
+    const p = state?.inputs;
 
-        const p = state?.inputs;
+    const a = state?.result?.result;
 
-        const a = state?.result?.result;
+    if (p && a && p.price > 0 && Number.isInteger(p.horizon) && p.horizon > 0) {
+      testFinancing(p, a);
 
-        if (
+      testCashflow(p, a);
 
-            p &&
+      testWealth(p, a);
 
-            a &&
+      testAlternative(
+        p,
 
-            p.price > 0 &&
+        a,
 
-            Number.isInteger(p.horizon) &&
+        state.result.alternative,
+      );
+    } else {
+      test(
+        "Simulation",
 
-            p.horizon > 0
+        "Validation du projet immobilier",
 
-        ) {
-
-            testFinancing(p, a);
-
-            testCashflow(p, a);
-
-            testWealth(p, a);
-
-            testAlternative(
-
-                p,
-
-                a,
-
-                state.result.alternative
-
-            );
-
-        } else {
-
-            test(
-
-                "Simulation",
-
-                "Validation du projet immobilier",
-
-                () => skip(
-
-                    "Renseigner un projet immobilier avant de lancer les contrôles financiers."
-
-                )
-
-            );
-        }
-
-        testStrategies(state?.strategyResult);
-
-        return printReport();
+        () => skip("Renseigner un projet immobilier avant de lancer les contrôles financiers."),
+      );
     }
 
+    testStrategies(state?.strategyResult);
 
-    /* =====================================================
+    return printReport();
+  }
+
+  /* =====================================================
        13 — INTERFACE DE DIAGNOSTIC
        ===================================================== */
 
-    function showReport() {
+  function showReport() {
+    const summary = run();
 
-        const summary = run();
+    const previous = document.getElementById("lola-test-report");
 
-        const previous = document.getElementById(
+    if (previous) previous.remove();
 
-            "lola-test-report"
+    const dialog = document.createElement("dialog");
 
-        );
+    dialog.id = "lola-test-report";
 
-        if (previous) previous.remove();
-
-        const dialog = document.createElement("dialog");
-
-        dialog.id = "lola-test-report";
-
-        dialog.style.cssText = `
+    dialog.style.cssText = `
 
             width: min(850px, 92vw);
 
@@ -2011,39 +1553,32 @@
 
         `;
 
-        const title = document.createElement("h2");
+    const title = document.createElement("h2");
 
-        title.textContent = "Validation financière — LOLA";
+    title.textContent = "Validation financière — LOLA";
 
-        dialog.appendChild(title);
+    dialog.appendChild(title);
 
-        const description = document.createElement("p");
+    const description = document.createElement("p");
 
-        description.textContent =
+    description.textContent =
+      `${summary.passed} réussis · ` + `${summary.failed} erreurs · ` + `${summary.skipped} non testés`;
 
-            `${summary.passed} réussis · ` +
+    dialog.appendChild(description);
 
-            `${summary.failed} erreurs · ` +
+    const notice = document.createElement("p");
 
-            `${summary.skipped} non testés`;
+    notice.style.fontSize = "13px";
 
-        dialog.appendChild(description);
+    notice.textContent =
+      "Ces contrôles vérifient les identités financières et les résultats accessibles. Ils ne remplacent pas un audit complet du moteur.";
 
-        const notice = document.createElement("p");
+    dialog.appendChild(notice);
 
-        notice.style.fontSize = "13px";
+    for (const item of summary.results) {
+      const row = document.createElement("div");
 
-        notice.textContent =
-
-            "Ces contrôles vérifient les identités financières et les résultats accessibles. Ils ne remplacent pas un audit complet du moteur.";
-
-        dialog.appendChild(notice);
-
-        for (const item of summary.results) {
-
-            const row = document.createElement("div");
-
-            row.style.cssText = `
+      row.style.cssText = `
 
                 padding: 12px 0;
 
@@ -2053,51 +1588,35 @@
 
             `;
 
-            const status = document.createElement("strong");
+      const status = document.createElement("strong");
 
-            status.style.color =
+      status.style.color =
+        item.status === "OK" ? "#397565" : item.status === "ERREUR" ? "#A65353" : "#88764F";
 
-                item.status === "OK"
+      status.textContent = item.status + " — ";
 
-                    ? "#397565"
+      row.appendChild(status);
 
-                    : item.status === "ERREUR"
+      row.appendChild(document.createTextNode(item.test));
 
-                        ? "#A65353"
+      if (item.detail) {
+        const detail = document.createElement("p");
 
-                        : "#88764F";
+        detail.style.cssText = "margin:6px 0 0;color:#68756E;";
 
-            status.textContent = item.status + " — ";
+        detail.textContent = item.detail;
 
-            row.appendChild(status);
+        row.appendChild(detail);
+      }
 
-            row.appendChild(
+      dialog.appendChild(row);
+    }
 
-                document.createTextNode(item.test)
+    const closeButton = document.createElement("button");
 
-            );
+    closeButton.textContent = "Fermer le rapport";
 
-            if (item.detail) {
-
-                const detail = document.createElement("p");
-
-                detail.style.cssText =
-
-                    "margin:6px 0 0;color:#68756E;";
-
-                detail.textContent = item.detail;
-
-                row.appendChild(detail);
-            }
-
-            dialog.appendChild(row);
-        }
-
-        const closeButton = document.createElement("button");
-
-        closeButton.textContent = "Fermer le rapport";
-
-        closeButton.style.cssText = `
+    closeButton.style.cssText = `
 
             margin-top: 22px;
 
@@ -2115,78 +1634,63 @@
 
         `;
 
-        closeButton.addEventListener(
+    closeButton.addEventListener(
+      "click",
 
-            "click",
+      () => dialog.close(),
+    );
 
-            () => dialog.close()
+    dialog.appendChild(closeButton);
 
-        );
+    dialog.addEventListener(
+      "close",
 
-        dialog.appendChild(closeButton);
+      () => dialog.remove(),
+    );
 
-        dialog.addEventListener(
+    document.body.appendChild(dialog);
 
-            "close",
+    dialog.showModal();
 
-            () => dialog.remove()
+    return summary;
+  }
 
-        );
-
-        document.body.appendChild(dialog);
-
-        dialog.showModal();
-
-        return summary;
-    }
-
-
-    /* =====================================================
+  /* =====================================================
        14 — INTERFACE PUBLIQUE
        ===================================================== */
 
-    window.LolaTests = {
+  window.LolaTests = {
+    version: VERSION,
 
-        version: VERSION,
+    run,
 
-        run,
+    report,
 
-        report,
+    showReport,
 
-        showReport,
+    reference: {
+      payment: referencePayment,
 
-        reference: {
+      loan: referenceLoan,
 
-            payment: referencePayment,
+      npv: referenceNPV,
 
-            loan: referenceLoan,
+      futureValue: referenceFutureValue,
+    },
+  };
 
-            npv: referenceNPV,
+  // Aucun test automatique pendant une simulation normale.
+  // Le diagnostic peut être activé avec ?tests=1.
 
-            futureValue: referenceFutureValue
+  function initialize() {
+    const params = new URLSearchParams(window.location.search);
 
-        }
+    if (params.get("tests") === "1") {
+      const button = document.createElement("button");
 
-    };
+      button.textContent = "Vérifier les calculs";
 
-    // Aucun test automatique pendant une simulation normale.
-    // Le diagnostic peut être activé avec ?tests=1.
-
-    function initialize() {
-
-        const params = new URLSearchParams(
-
-            window.location.search
-
-        );
-
-        if (params.get("tests") === "1") {
-
-            const button = document.createElement("button");
-
-            button.textContent = "Vérifier les calculs";
-
-            button.style.cssText = `
+      button.style.cssText = `
 
                 position: fixed;
 
@@ -2212,33 +1716,25 @@
 
             `;
 
-            button.addEventListener(
+      button.addEventListener(
+        "click",
 
-                "click",
+        showReport,
+      );
 
-                showReport
-
-            );
-
-            document.body.appendChild(button);
-        }
+      document.body.appendChild(button);
     }
+  }
 
-    if (document.readyState === "loading") {
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
 
-        document.addEventListener(
+      initialize,
 
-            "DOMContentLoaded",
-
-            initialize,
-
-            { once: true }
-
-        );
-
-    } else {
-
-        initialize();
-    }
-
+      { once: true },
+    );
+  } else {
+    initialize();
+  }
 })();
