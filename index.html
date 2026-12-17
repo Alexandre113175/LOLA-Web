@@ -5,14 +5,14 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=6.1.0" />
-    <script defer src="fiscality.js?v=6.1.0"></script>
-    <script defer src="finance.js?v=6.1.0"></script>
-    <script defer src="storage.js?v=6.1.0"></script>
-    <script defer src="charts.js?v=6.1.0"></script>
-    <script defer src="app.js?v=6.1.0"></script>
-    <script defer src="interface.js?v=6.1.0"></script>
-    <script defer src="tests.js?v=6.1.0"></script>
+    <link rel="stylesheet" href="style.css?v=6.3.0" />
+    <script defer src="fiscality.js?v=6.3.0"></script>
+    <script defer src="finance.js?v=6.3.0"></script>
+    <script defer src="storage.js?v=6.3.0"></script>
+    <script defer src="charts.js?v=6.3.0"></script>
+    <script defer src="app.js?v=6.3.0"></script>
+    <script defer src="interface.js?v=6.3.0"></script>
+    <script defer src="tests.js?v=6.3.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -72,8 +72,9 @@
           ›
         </button>
         <div class="settings-layout">
-          <nav class="settings-navigation">
-            <button data-settings="acquisition" class="active"><span>01</span>Acquisition</button
+          <nav class="settings-navigation" aria-label="Hypothèses du projet">
+            <button data-settings="quick" class="active quick-nav">Essentiel <small>Simulation rapide</small></button>
+            <button data-settings="acquisition" class=""><span>01</span>Acquisition</button
             ><button data-settings="financing" class=""><span>02</span>Financement</button
             ><button data-settings="rental" class=""><span>03</span>Location</button
             ><button data-settings="expenses" class=""><span>04</span>Charges et travaux</button
@@ -89,7 +90,8 @@
                 <div id="settings-progress-bar"></div>
               </div>
             </div>
-            <section id="settings-acquisition">
+            <section id="settings-quick"><p class="quick-intro">Commencez par ces six données. Les autres hypothèses restent accessibles dans les rubriques détaillées.</p><div id="inputs-quick"></div><div id="quick-preview" aria-live="polite"></div><button type="button" id="quick-apply" class="button-primary">Voir ma synthèse</button></section>
+            <section id="settings-acquisition" hidden>
               <div id="inputs-acquisition"></div>
             </section>
             <section id="settings-financing" hidden>
@@ -123,12 +125,13 @@
           <div class="save-status">
             <span class="status-dot"></span><span id="settings-save-status">Hypothèses</span>
           </div>
-          <button id="apply-settings" class="button-primary">Appliquer les hypothèses →</button
+          <button id="apply-settings" class="button-primary">Actualiser la simulation</button
           ><button id="reset-project" class="text-button">Réinitialiser</button>
         </div>
       </aside>
       <main id="main-content" class="main-content">
         <div class="dashboard">
+          <div class="project-toolbar"><div><small>SIMULATION PATRIMONIALE</small><span>Votre projet, vos décisions.</span></div><button type="button" id="edit-project" class="button-primary">Modifier le projet</button></div>
           <section class="tax-strip" aria-label="Fiscalité du projet">
             <div class="mode-switch">
               <button id="before" aria-pressed="true">Avant fiscalité</button
@@ -144,9 +147,9 @@
             </div>
             <form id="tax-form" novalidate>
               <ol class="ir-steps" aria-label="Étapes du calcul">
-                <li>1 · Mon foyer</li>
-                <li>2 · Mon bien</li>
-                <li>3 · Mon bilan</li>
+                <li><button type="button" data-ir-step="0">Mon foyer</button></li>
+                <li><button type="button" data-ir-step="1">Mon bien</button></li>
+                <li><button type="button" data-ir-step="2">Mon bilan</button></li>
               </ol>
               <section id="ir-home">
                 <h3 tabindex="-1">Combien d’impôt sur mes revenus actuels ?</h3>
