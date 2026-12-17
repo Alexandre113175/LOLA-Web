@@ -3076,3 +3076,194 @@ body .financial-table tbody tr:nth-child(even) {
     min-height: 120px;
   }
 }
+/* Parcours d'estimation de l'impôt du foyer */
+#tax-dialog {
+  width: min(740px, 96vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#tax-form {
+  line-height: 1.45;
+}
+#tax-form h3 {
+  font:
+    normal clamp(21px, 3vw, 28px)/1.2 Georgia,
+    serif;
+  color: var(--navy);
+  margin: 20px 0 10px;
+}
+#tax-form h4 {
+  font-size: 16px;
+  margin: 18px 0 8px;
+}
+.ir-steps {
+  display: flex;
+  padding: 0;
+  list-style: none;
+  gap: 4px;
+  margin: 10px 0;
+}
+.ir-steps li {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 3px solid var(--border);
+  padding: 8px 0;
+}
+.ir-steps [aria-current] {
+  color: #173f35;
+  border-color: #a58951;
+}
+#tax-form label {
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  justify-content: start;
+}
+#tax-form input,
+#tax-form select {
+  font-weight: 400;
+  min-height: 44px;
+  background: #fff;
+  width: 100%;
+  color: #173f35;
+  border: 1px solid #98a9a1;
+  border-radius: 7px;
+  padding: 10px;
+  min-width: 0;
+}
+#tax-form small {
+  display: block;
+  color: #465c52;
+  font:
+    400 13px/1.5 system-ui,
+    sans-serif;
+}
+.ir-full {
+  grid-column: 1/-1;
+}
+.ir-tip {
+  border-left: 3px solid #b49a68;
+  padding: 12px 16px;
+  background: #f5f3ea;
+}
+#tax-form details {
+  border-block: 1px solid var(--border);
+  padding: 0;
+  margin: 14px 0;
+}
+#tax-form summary {
+  font-weight: 600;
+  padding: 13px 0;
+  cursor: pointer;
+  color: var(--navy);
+}
+.ir-hero {
+  padding: 18px 20px;
+  display: grid;
+  gap: 5px;
+  background: #173f35;
+  color: #fff;
+  border-radius: 9px;
+  margin: 18px 0 8px;
+}
+.ir-hero strong {
+  font:
+    normal 29px Georgia,
+    serif;
+  color: #fff7e1;
+}
+.ir-lines {
+  margin: 0 0 14px;
+}
+.ir-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 0;
+  align-items: baseline;
+}
+.ir-lines dd {
+  margin: 0;
+  text-align: right;
+  flex-shrink: 0;
+  font-weight: 650;
+}
+.ir-lines div:last-child {
+  color: var(--navy);
+}
+.ir-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+.ir-actions button {
+  min-height: 46px;
+  margin: 0;
+}
+.ir-actions .tax-apply {
+  width: auto;
+  flex: 1;
+}
+#tax-form .ir-note {
+  margin-bottom: 16px;
+}
+#tax-error:empty {
+  display: none;
+}
+#tax-form .tax-grid:empty {
+  display: none;
+}
+#project-tax_income:disabled {
+  opacity: 1;
+  background: #e9f0ea;
+  color: #173f35;
+}
+@media (max-width: 520px) {
+  #tax-dialog {
+    padding: 16px;
+    scrollbar-gutter: auto;
+  }
+  .ir-steps li {
+    font-size: 12px;
+  }
+  .ir-lines div {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ir-lines dd {
+    margin-left: auto;
+  }
+  .ir-actions button {
+    padding-inline: 9px;
+  }
+  #tax-form input,
+  #tax-form select {
+    font-size: 16px;
+  }
+}
+#ir-save,
+#ir-personal,
+#ir-check button {
+  width: 100%;
+  margin: 12px 0 4px;
+  border: 1px solid #63877a;
+  color: var(--navy);
+  background: #f3f7f2;
+}
+#ir-check {
+  color: var(--ink);
+  margin-top: 14px;
+}
+#ir-live:empty {
+  display: none;
+}
+#tax-dialog .dialog-header h2 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
