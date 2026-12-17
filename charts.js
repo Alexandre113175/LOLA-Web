@@ -81,7 +81,7 @@
         }
         if (state.page === 'summary') {
             summaryVisuals(a, p);
-            line('overview-trajectory', 'Trajectoire de votre enrichissement', 'Gain nominal projeté, avant fiscalité immobilière.', labels, [s('Enrichissement net', [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])]);
+            line('overview-trajectory', 'Trajectoire de votre enrichissement', 'Gain nominal projeté, avant fiscalité immobilière. Les points du graphique sont annuels ; le seuil ci-dessus est calculé mois par mois.', labels, [s('Enrichissement net', [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])]);
             line('property-wealth-chart', 'Constitution du patrimoine', 'Valeur du bien, dette résiduelle et valeur nette terminale selon les hypothèses de sortie.', labels, [s('Valeur du bien', [a.market, ...annual(a.value_series, n).slice(1)]), s('Dette restante', annual(a.balance, n, true), palette[2]), s('Valeur nette terminale', annual(a.terminal_series, n, true), palette[1])]);
             line('enrichment-chart', 'Enrichissement net', (a.be == null ? 'Aucun seuil de rentabilité nominale identifié.' : `Premier seuil non négatif : ${Math.floor(a.be / 12)} an(s) et ${a.be % 12} mois.`) + ' Gain avant fiscalité.', labels, [s('Enrichissement net', [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])]);
             line('cashflow-evolution-chart', 'Trésorerie mensuelle moyenne', 'Moyenne des douze mois de chaque année, travaux exceptionnels inclus dans le cash-flow.', labels.slice(1), [s('Loyers encaissés', average(a.rent_series, n)), s('Service de la dette', average(a.service_series, n), palette[1]), s('Cash-flow net', average(a.cf, n), palette[3])]);
