@@ -313,6 +313,55 @@
 
     function testReferenceCalculations() {
 
+        test("Financement", "Taux d'effort : assurance comprise et décote sur loyer brut", () => {
+            const p = { ...Finance.defaults(), price: 100000, notary: 8,
+                rent: 700, equity: 20000, salary: 2500, other_loans: 100,
+                years: 20, rate: 3.5, insurance: 0.3, bank_rent_share: 70,
+                vacancy: 2, letting_delay: 3, insurance_on_balance: true };
+            const d = Finance.analyze(p);
+            const debt = 88000, r = p.rate / 1200;
+            const monthly = referencePayment(debt, p.rate, p.years * 12);
+            let balance = debt, service = 0;
+            for(let i = 0; i < 12; i++) {
+                service += monthly + balance * p.insurance / 1200;
+                balance -= monthly - balance * r;
+            }
+            const expectedPayments = p.other_loans + service / 12;
+            close(d.borrowing.existing_payments, expectedPayments);
+            close(d.borrowing.recognized_rent, 490);
+            close(d.borrowing.debt_ratio, expectedPayments / 2990 * 100);
+            close(d.borrowing.remaining_payment, Math.max(0, 2990 * 0.35 - expectedPayments));
+            const noVacancy = Finance.analyze({...p, vacancy: 0, letting_delay: 0});
+            close(d.borrowing.debt_ratio, noVacancy.borrowing.debt_ratio);
+            close(d.result.gross_yield, 8400 / 108000 * 100);
+            assert(d.result.cf_month < noVacancy.result.cf_month,
+                "La vacance doit continuer à dégrader la trésorerie.");
+        });
+
+        test("Financement", "Taux d'effort sans revenus retenus", () => {
+            const d = Finance.analyze({...Finance.defaults(), price: 100000, salary: 0, rent: 0});
+            assert(d.borrowing.debt_ratio === null, "Un ratio sans dénominateur est indéfini.");
+            close(d.borrowing.remaining_payment, 0);
+        });
+
+        test("Financement", "Service annuel maximal et capacité après extinction", () => {
+            const service = [...Array(12).fill(100), ...Array(12).fill(150), ...Array(12).fill(0)];
+            close(Finance.maximumAnnualPayment(service), 150);
+            close(Finance.maximumAnnualPayment(service, 24), 0);
+        });
+
+        test("Patrimoine", "Seuil à l'achat, après horizon ou non atteint", () => {
+            const p = {...Finance.defaults(), price: 100000, equity: 100000, rent: 500, horizon: 1};
+            const atStart = Finance.projection(p);
+            close(atStart.be, 0);
+            const later = Finance.projection({...p, equity: 110000, notary: 10});
+            close(later.be, 20);
+            assert(later.be > p.horizon * 12, "Le seuil peut dépasser la détention choisie.");
+            const never = Finance.projection({...p, equity: 110000, notary: 10, rent: 0});
+            assert(never.be === null, "Le seuil non atteint doit rester indéfini.");
+        });
+
+
         test(
 
             "Références",
