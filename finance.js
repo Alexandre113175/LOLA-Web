@@ -1350,7 +1350,12 @@ const Finance = (() => {
 
     const housing = p.housing_rent + p.housing_charges + p.housing_energy + p.housing_insurance;
 
-    const disposableIncome = p.salary - p.tax_income;
+    // L'IR du foyer hors projet reste dans le budget dans les deux vues.
+    // Seul l'écart d'IR entre dans les flux immobiliers après impôt.
+    const personalTax = p.fiscal?.household
+      ? TaxEngine.incomeTax(TaxEngine.household(p.fiscal.household)).tax / 12
+      : p.tax_income;
+    const disposableIncome = p.salary - personalTax;
 
     const savingsBefore = disposableIncome - p.living - p.other_loans - housing;
 
@@ -1361,7 +1366,7 @@ const Finance = (() => {
     return {
       salary: p.salary,
 
-      tax_income: p.tax_income,
+      tax_income: personalTax,
 
       disposable_income: disposableIncome,
 
