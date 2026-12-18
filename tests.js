@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V6
+   Web V6.7.1
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "6.0";
+  const VERSION = "6.7.1";
 
   const TOLERANCE = 0.05;
 
@@ -1457,6 +1457,289 @@
        10 — CONTRÔLES D'INTÉGRATION
        ===================================================== */
 
+  // Ces contrôles sont non destructifs, y compris sur un projet déjà sauvegardé.
+  function testScenarios() {
+    const check = (name, fn) => test("Scénarios V6.6", name, fn);
+    const scenarios = window.LolaScenarios;
+    const cash = { price: 100000, rent: 500, equity: 100000, horizon: 1, growth: 2, required_return: 10 };
+    const loan = { price: 120000, rent: 1000, equity: 0, years: 10, horizon: 1, rate: 0, growth: 0 };
+    const fiscal = { regime: "micro", household: { wage: 46000 } };
+    const variants = (base, change = {}) => {
+      const { rows } = scenarios.compare(base, { ...scenarios.defaults(base.inputs), ...change });
+      return Object.fromEntries(rows.map((r) => [r.key, r]));
+    };
+    check("Gain nominal positif et rendement exigé non atteint", () => {
+      const d = Finance.analyze(cash);
+      const verdict = scenarios.assess(d);
+      close(d.result.gain, 8000);
+      assert(verdict.nominal && !verdict.objective, "Le gain et la VAN doivent être distingués.");
+      assert(
+        verdict.notes.some((n) => n.includes("Revenus")),
+        "Faisabilité sans revenus à vérifier.",
+      );
+    });
+    check("Achat comptant · vacance, prix et effets combinés", () => {
+      const d = Finance.analyze(cash);
+      const rows = variants(d);
+      assert(!rows.rate, "Le financement doit être ignoré.");
+      close(rows.growth.data.result.gain, 6000);
+      close(rows.vacancy.data.result.gain, 7500);
+      close(rows.combined.data.result.gain, 5500);
+      close(rows.combined.delta, -2500);
+    });
+    check("Crédit intégral · taux, effort et TRI indéterminé", () => {
+      const d = Finance.analyze(loan);
+      const rows = variants(d);
+      assert(rows.growth.data.result.irr === null, "Aucun flux négatif pour ce TRI.");
+      close(rows.vacancy.delta, -1000);
+      close(rows.vacancy.data.result.worst_effort, 1000 / 12);
+      assert(rows.rate.data.result.worst_effort > 0, "Hausse des intérêts sans effet.");
+    });
+    check("Référence intacte, même horizon et même apport", () => {
+      const d = Finance.analyze({ ...loan, equity: 10000 });
+      const before = JSON.stringify(d.inputs);
+      const rows = variants(d, { growth: "-1,25", rate: "2,50" });
+      assert(JSON.stringify(d.inputs) === before, "Simulation ayant modifié le projet.");
+      for (const { data } of Object.values(rows)) {
+        close(data.result.equity, 10000);
+        close(data.inputs.horizon, 1);
+      }
+      close(rows.growth.delta, -1500);
+      close(rows.combined.data.inputs.rate, 2.5);
+    });
+    check("Fiscalité incluse une seule fois dans le gain au prix stable", () => {
+      const d = Finance.analyze({ ...cash, fiscal, afterTax: true });
+      const a = variants(d).growth.data.result;
+      const due = 6000 * 0.7 * (0.3 + 0.172);
+      close(a.taxTotal, due);
+      close(a.saleTax, 0);
+      close(a.gain, 6000 - due);
+    });
+    check("Micro-foncier dépassé dans deux variantes uniquement", () => {
+      const d = Finance.analyze({ ...loan, rent: 1400, vacancy: 2, fiscal, afterTax: true });
+      const rows = variants(d, { vacancy: 0 });
+      assert(rows.growth.data && rows.rate.data, "Deux variantes doivent rester disponibles.");
+      for (const row of [rows.vacancy, rows.combined])
+        assert(/micro-foncier/i.test(row.error) && !row.data, "Fiscalité incompatible non signalée.");
+    });
+    check("Valeurs limites et saisies refusées", () => {
+      const d = Finance.analyze({ ...loan, vacancy: 12 });
+      close(scenarios.defaults(d.inputs).vacancy, 12);
+      for (const change of [{ rate: -1 }, { growth: -100 }, { vacancy: 12.01 }, { vacancy: "" }]) {
+        let rejected = false;
+        try {
+          variants(d, change);
+        } catch {
+          rejected = true;
+        }
+        assert(rejected, "Hypothèse invalide acceptée.");
+      }
+    });
+  }
+
+  function testLibrary() {
+    const check = (name, fn) => test("Simulations V6.7", name, fn);
+    const sample = { price: 120000, equity: 120000, rent: 500, horizon: 3, growth: 0 };
+    check("Même horizon, originaux inchangés", () => {
+      const b = { ...sample, horizon: 10, rent: 750 };
+      const { first, second, notes } = LolaProjects.compare(sample, b);
+      close(first.result.gain, 18000);
+      close(second.result.gain, 27000);
+      assert(b.horizon === 10 && notes.length, "Durée initiale perdue.");
+    });
+    check("Avertissement en cas de périmètres différents", () => {
+      const { notes } = LolaProjects.compare(sample, {
+        ...sample,
+        sell: false,
+        afterTax: true,
+        fiscal: { regime: "micro", tmi: 30 },
+      });
+      assert(
+        notes.some((t) => t.includes("fiscaux")) && notes.some((t) => t.includes("revente")),
+        "Mélange de modes.",
+      );
+    });
+    check("La copie est limitée aux hypothèses", () => {
+      const data = LolaApp.projectData();
+      assert(
+        data.inputs && data.residence && !data.result && !data.strategyResult && !data.page,
+        "État transitoire inclus.",
+      );
+      const loaded = LolaApp.prepareProject({ inputs: sample });
+      assert(
+        loaded.residence.price === 0 && loaded.futureYears === null && !loaded.buyLater,
+        "Options héritées.",
+      );
+    });
+    check("Fiche sans identité ni budget du foyer", () => {
+      const d = Finance.analyze({
+        ...sample,
+        salary: 123457,
+        city: "PRIVE",
+        initial_liquidity: 190003,
+        afterTax: true,
+        fiscal: { regime: "micro", household: { wage: 78543 } },
+      });
+      const text = LolaProjects.sheetHTML(d).replace(/\s/g, "");
+      assert(!/PRIVE|123457|190003|78543/.test(text), "Donnée privée imprimée.");
+      assert(text.includes("Micro-foncier"), "Périmètre fiscal absent.");
+    });
+    check("Fiche de conservation et gain réconcilié", () => {
+      const d = Finance.analyze({ ...sample, sell: false });
+      const html = LolaProjects.sheetHTML(d);
+      assert(
+        html.includes("Valeur nette conservée") && html.includes(LolaApp.format.signed(18000)),
+        "Valeur terminale ambiguë.",
+      );
+      close(d.result.gain, d.result.exit + d.result.distributions - d.result.effort - d.result.equity);
+    });
+  }
+
+  function testIntegratedProjects() {
+    const check = (title, fn) => test("Intégration V6.7.1", title, fn);
+    const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
+    check("Formats historiques · données brutes, state et data", () => {
+      for (const record of [sample, { state: sample }, { data: sample }]) {
+        const parsed = LolaStorage.parseImport(JSON.stringify(record));
+        const p = LolaApp.prepareProject(parsed.data).inputs;
+        close(p.price, 210000.55, 1e-6);
+        close(p.rent, 912.32, 1e-6);
+        close(p.vacancy, 0.25, 1e-6);
+        close(p.capex_events[0][1], 912.65, 1e-6);
+      }
+    });
+    check("Refus des formats futurs et des bibliothèques à la place d’un projet", () => {
+      for (const record of [
+        { version: LolaStorage.version + 1 },
+        { format: "lola-library" },
+        { application: "Externe" },
+      ]) {
+        let failed = false;
+        try {
+          LolaStorage.parseImport(JSON.stringify({ ...record, data: sample }));
+        } catch {
+          failed = true;
+        }
+        assert(failed, "Import incompatible accepté.");
+      }
+    });
+    check("Deux projets ouverts ne partagent pas leurs options de risque et d’optimisation", () => {
+      const a = LolaApp.prepareProject(sample);
+      a.risk.works = 9000;
+      a.optimization.rent_increase = 450;
+      const b = LolaApp.prepareProject(sample);
+      close(b.risk.works, 15000);
+      close(b.optimization.rent_increase, 100);
+    });
+    check("Précision des montants et de la vacance, échéances en années entières", () => {
+      for (const id of ["project-price", "project-rent", "project-vacancy", "project-salary"])
+        close(Number(document.getElementById(id).step), 0.01, 1e-8);
+      close(Number(document.getElementById("project-years").step), 1);
+    });
+  }
+
+  function testRefonte() {
+    const check = (name, fn) => test("Refonte V6.4", name, fn);
+    check("Une seule saisie par hypothèse et six champs essentiels", () => {
+      const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
+        (e) => e.dataset.field,
+      );
+      assert(fields.length === new Set(fields).size, "Hypothèse en double.");
+      const keys = [...document.querySelectorAll("#inputs-quick input")].map((e) => e.dataset.field);
+      assert(
+        keys.join(",") === "price,rent,equity,works,years,rate",
+        "Essentiels absents ou dans le désordre.",
+      );
+    });
+    check("Trois espaces et quatre questions de synthèse", () => {
+      assert(document.querySelectorAll("#spaces [data-page]").length === 3, "Navigation incomplète.");
+      for (const section of ["acquisition", "operating", "wealth", "personal"])
+        assert(
+          document.querySelector("#section-" + section + " .section-heading h2"),
+          "Section absente : " + section,
+        );
+    });
+    test("Navigation V6.5", "Liens directs vers les hypothèses du projet", () => {
+      for (const button of document.querySelectorAll("[data-edit]")) {
+        const key = button.dataset.edit;
+        assert(
+          document.getElementById("project-" + key)?.dataset.field === key,
+          "Champ introuvable : " + key,
+        );
+      }
+    });
+    test("Navigation V6.5", "Aller-retour pour chacune des quatre questions", () => {
+      const links = [...document.querySelectorAll("#summary-navigation [data-scroll^='section-']")];
+      assert(links.length === 4, "Le sommaire doit donner accès aux quatre questions.");
+      for (const link of links) {
+        const id = link.dataset.scroll,
+          root = document.getElementById(id);
+        assert(
+          root?.querySelector("[data-contents]")?.dataset.contents === id &&
+            root.querySelector("[data-edit]"),
+          "Raccourci absent : " + id,
+        );
+      }
+    });
+    test("Navigation V6.5", "Aucun zéro signé après arrondi à l’euro", () => {
+      const { money, signed } = window.LolaApp.format;
+      for (const amount of [-0.49, -1e-9, 0, 0.49])
+        assert(signed(amount) === money(0), "Signe trompeur après arrondi.");
+      assert(
+        signed(-0.5) === money(-1) && signed(0.5) === "+" + money(1),
+        "Arrondi des demi-euros incorrect.",
+      );
+    });
+    check("Sélecteur global synchronisé", () => {
+      const active = document.querySelectorAll('.mode-switch [aria-pressed="true"]');
+      assert(
+        active.length === 1 && active[0].id === (window.LolaApp.state.inputs.afterTax ? "after" : "before"),
+        "Mode fiscal incohérent.",
+      );
+    });
+    const project = {
+      price: 210000,
+      notary: 7.5,
+      works: 8600,
+      bank: 1250,
+      equity: 48000,
+      rent: 1120,
+      rate: 3.2,
+      years: 20,
+      horizon: 15,
+    };
+    check("Financement et rendement sur coût hors banque", () => {
+      const a = Finance.projection(project);
+      close(a.debt, 187600);
+      close(a.gross_yield, (13440 / 234350) * 100, 1e-8);
+    });
+    check("IR du salaire une seule fois, avec et sans fiscalité du bien", () => {
+      for (const afterTax of [false, true]) {
+        const d = Finance.analyze({
+          ...project,
+          salary: 3650,
+          afterTax,
+          fiscal: { regime: "micro", household: { wage: 46000 } },
+        });
+        // Une part, 41 400 € après frais ; tranches de 11 % et de 30 %.
+        close(d.personal.tax_income, 5524 / 12);
+        close(d.personal.savings_after, 3650 - 5524 / 12 + d.result.cf_month);
+      }
+    });
+    check("Seuil absent en cas de perte permanente", () => {
+      const a = Finance.projection({
+        price: 100000,
+        equity: 100000,
+        notary: 8,
+        rent: 0,
+        growth: 0,
+        rate: 0,
+        horizon: 1,
+      });
+      assert(a.be === null && a.gain < 0, "Un gain ou un seuil fictif est annoncé.");
+    });
+  }
+
   function testIntegration(state) {
     test(
       "Intégration",
@@ -1576,6 +1859,10 @@
     testStorage();
 
     testIntegration(state);
+    testRefonte();
+    testScenarios();
+    testLibrary();
+    testIntegratedProjects();
 
     const p = state?.inputs;
 
