@@ -1,4 +1,4 @@
-/* LOLA V6.8.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V6.8.1 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -402,7 +402,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Gain à prix stable", signed(flat.gain)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V6.8.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V6.8.1<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -440,6 +440,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const page = $("expense-page");
     if (!page) return;
     page.hidden = !$("sheet-detail").checked;
+    $("show-expenses").hidden = page.hidden;
+    for (const id of ["print-sheet", "sheet-print-end"])
+      $(id).textContent = page.hidden ? "Imprimer la page 1" : "Imprimer les 2 pages";
     $("sheet-content").querySelectorAll(".sheet-index").forEach((el, i) => {
       el.textContent = page.hidden ? "" : " · " + (i + 1) + "/2";
     });
@@ -449,27 +452,68 @@ document.addEventListener("DOMContentLoaded", () => {
   $("sheet-detail").addEventListener("change", updateSheetOptions);
   $("sheet-reference").addEventListener("input", updateSheetOptions);
 
+  function revealExpenses() {
+    const second = $("expense-page");
+    const dialog = $("sheet");
+    second.tabIndex = -1;
+    second.focus({ preventScroll: true });
+    dialog.scrollTop += second.getBoundingClientRect().top -
+      dialog.querySelector(".dialog-header").getBoundingClientRect().bottom;
+  }
+
   function openSheet(showExpenses = false) {
     try {
       $("sheet-content").innerHTML = sheetHTML(app.state.result);
       $("sheet-reference").value = "";
+      // Le choix d’une fiche courte ne vaut que pour la fiche ouverte.
+      $("sheet-detail").checked = true;
       updateSheetOptions();
       $("sheet").showModal();
       $("sheet").scrollTop = 0;
-      if (showExpenses) {
-        const second = $("expense-page");
-        const dialog = $("sheet");
-        second.tabIndex = -1;
-        second.focus({ preventScroll: true });
-        dialog.scrollTop = second.getBoundingClientRect().top -
-          dialog.querySelector(".dialog-header").getBoundingClientRect().bottom;
-      }
+      if (showExpenses) revealExpenses();
     } catch (e) {
       alert(e.message);
     }
   }
+
+  // Imprimer dans le flux normal du document. La hauteur et le défilement
+  // du dialogue ne doivent ni rogner le tableau ni changer sa pagination.
+  function clearPrint() {
+    $("print-copy").replaceChildren();
+    document.documentElement.classList.remove("print-sheet-only", "print-summary-extra");
+  }
+  function preparePrint() {
+    clearPrint();
+    const paper = $("print-copy");
+    const sheet = $("sheet").open;
+    if (sheet) {
+      updateSheetOptions();
+      for (const section of $("sheet-content").children) {
+        if (!section.hidden) paper.append(section.cloneNode(true));
+      }
+    } else {
+      // Ctrl+P et « Imprimer la vue complète » conservent la synthèse
+      // affichée et ajoutent son annexe, sans modifier les autres onglets.
+      if (app.state.page !== "summary" || !app.state.inputs.price ||
+          document.querySelector("dialog[open]")) return;
+      const template = document.createElement("template");
+      template.innerHTML = sheetHTML(app.state.result);
+      paper.append(template.content.querySelector(".expense-page"));
+      paper.querySelector(".sheet-index").textContent = " · Annexe";
+    }
+    paper.querySelectorAll(".expense-period").forEach(el => el.remove());
+    paper.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+    document.documentElement.classList.add(sheet ? "print-sheet-only" : "print-summary-extra");
+  }
+  function printDocument() {
+    preparePrint();
+    window.print();
+  }
+  window.addEventListener("beforeprint", preparePrint);
+  window.addEventListener("afterprint", clearPrint);
+  $("show-expenses").onclick = revealExpenses;
   $("close-sheet").onclick = () => $("sheet").close();
-  $("print-sheet").onclick = $("sheet-print-end").onclick = () => window.print();
+  $("print-sheet").onclick = $("sheet-print-end").onclick = printDocument;
   $("sheet-top").onclick = () => {
     $("sheet").scrollTop = 0;
     $("sheet-detail").focus({ preventScroll: true });
@@ -477,13 +521,15 @@ document.addEventListener("DOMContentLoaded", () => {
   $("open-expenses").onclick = () => {
     if (!app.applySettings()) return;
     origin = $("open-expenses");
-    $("sheet-detail").checked = true;
     openSheet(true);
   };
   for (const id of ["library", "sheet"])
     $(id).addEventListener("close", () => {
       if ($(id).open) return;
-      if (id === "sheet") $("sheet-content").replaceChildren();
+      if (id === "sheet") {
+        clearPrint();
+        $("sheet-content").replaceChildren();
+      }
       if (origin?.getClientRects().length) origin.focus({ preventScroll: true });
     });
   for (const key of ["library", "sheet"]) {
@@ -501,5 +547,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ compare, sheetHTML, expenseReport, precise });
+  window.LolaProjects = Object.freeze({ compare, sheetHTML, expenseReport, precise, printDocument });
 });
