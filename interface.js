@@ -1,4 +1,4 @@
-/* LOLA V6.8.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V7.0.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -30,8 +30,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (fromSummary) app.showPage("project", false);
     const field = $("project-" + key);
     if (!field) return;
-    const group = field.closest("details");
-    if (group) group.open = true;
+    for (let group = field.closest("details"); group; group = group.parentElement.closest("details"))
+      group.open = true;
     $("field-return")?.remove();
     const back = document.createElement("button");
     back.id = "field-return";
@@ -199,5 +199,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { version: "6.8.0" };
+  window.LolaInterface = { version: "7.0.0" };
 });
