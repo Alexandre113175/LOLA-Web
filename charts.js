@@ -7,7 +7,7 @@
     currency: "EUR",
     maximumFractionDigits: 0,
   });
-  const money = (v) => (Number.isFinite(v) ? fmt.format(v) : "—");
+  const money = (v) => (Number.isFinite(v) ? fmt.format(Math.abs(v) < 0.5 ? 0 : v) : "—");
   const esc = (v) =>
     String(v ?? "").replace(
       /[&<>"']/g,
@@ -243,7 +243,9 @@
         "Enrichissement net",
         (a.be == null
           ? "Aucun seuil de rentabilité nominale identifié."
-          : `Premier seuil non négatif : ${Math.floor(a.be / 12)} an(s) et ${a.be % 12} mois.`) +
+          : a.be === 0
+            ? "Le seuil est atteint dès l’acquisition."
+            : `Premier seuil atteint après ${window.LolaApp?.format?.duration?.(a.be) ?? a.be + " mois"}${a.be > n * 12 ? ", au-delà de la détention choisie" : ""}.`) +
           (p.afterTax ? " Gain après fiscalité estimée." : " Gain avant fiscalité."),
         labels,
         [s("Enrichissement net", [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])],
