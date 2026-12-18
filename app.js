@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V6.8.0
+ Web V6.8.1
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -3684,7 +3684,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "La vue complète peut afficher les revenus du foyer. Pour les masquer, utilisez la fiche A4. Imprimer cette vue complète ?",
       )
     )
-      window.print();
+      window.LolaProjects ? LolaProjects.printDocument() : window.print();
   });
   /* =====================================================
    19 — INITIALISATION
@@ -3723,7 +3723,7 @@ document.addEventListener("DOMContentLoaded", () => {
     notify("Les hypothèses enregistrées étaient invalides. Projet réinitialisé.");
   }
   refreshDraft();
-  text("app-version", "V6.8.0");
+  text("app-version", "V6.8.1");
   showPage("project", false);
   window.LolaApp.ready = true;
 });
