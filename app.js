@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V6.8.1
+ Web V7.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -197,6 +197,10 @@ document.addEventListener("DOMContentLoaded", () => {
         "€",
         "Ne pas les ajouter s'ils sont déjà inclus dans le prix.",
       ),
+      field("dpe", "Classe énergétique (DPE)", "", "Vérifiez les échéances dans Risques et revente.", {
+        type: "select", choices: [["", "Non renseignée"], ..."ABCDEFG".split("").map(k => [k, k])],
+      }),
+      field("referenceSqm", "Ventes comparables vérifiées", "€/m²", "Facultatif · médiane de ventes DVF comparables.", { optional: true }),
       group("Travaux et valorisation"),
       field("works", "Travaux initiaux", "€"),
       field("furniture", "Mobilier et équipements", "€"),
@@ -560,18 +564,52 @@ document.addEventListener("DOMContentLoaded", () => {
         fieldHtml(f, draft, detailed && essentials.includes(f.key) ? "detail" : "project")
       ).join("") + "</div>";
     html("inputs-quick", grid(essentials.map((key) => fields.find((f) => f.key === key))));
+    // Garder tous les champs montés et une seule clé par hypothèse.
+    const priorities = {
+      acquisition: ["price", "notary", "works", "furniture", "city", "surface"],
+      financing: ["equity", "bank", "years", "rate", "insurance"],
+      rental: ["rent", "vacancy"],
+      expenses: ["charges", "tax", "pno", "upkeep"],
+      personal: ["salary", "tax_income", "living", "other_loans", "housing_rent", "housing_charges"],
+      savings: ["initial_liquidity", "minimum_reserve"],
+      objectives: ["required_return", "effort_target"],
+    };
+    const labels = {
+      acquisition: "Frais exacts, agence, DPE et valeur de marché",
+      financing: "Assurance sur solde et remboursement anticipé",
+      rental: "Indexation, délai et calendrier de vacance",
+      expenses: "Gestion, charges complémentaires et travaux futurs",
+      personal: "Énergie, assurance et évolution du logement",
+      savings: "Placement alternatif, inflation et critères bancaires",
+      objectives: "Plafond d’apport et autres objectifs",
+    };
+    const defaults = Finance.defaults();
     for (const [section, defs] of Object.entries(FIELDS)) {
-      html("inputs-" + section, grid(defs, true));
+      const keys = priorities[section];
+      if (!keys) {
+        html("inputs-" + section, grid(defs, true));
+        continue;
+      }
+      const main = keys.map(key => defs.find(f => f.key === key));
+      const extra = defs.filter(f => f.key && !keys.includes(f.key));
+      const expanded = extra.some(f => (draft[f.key] ?? "") !== (defaults[f.key] ?? "")) ||
+        (section === "expenses" && draft.capex_events.length);
+      html("inputs-" + section, grid(main, true) +
+        '<details class="fine-tune" ' + (expanded ? "open" : "") + '><summary>' +
+        labels[section] + '</summary>' + grid(extra, true) + '</details>');
     }
     $("inputs-personal").insertAdjacentHTML(
       "afterbegin",
       '<button id="ir-personal" type="button">Calculer mon impôt sur le revenu →</button>',
     );
-    bind("ir-personal", "click", () => configureTax());
+    bind("ir-personal", "click", () => configureTax("", true));
     syncBudget();
     renderCapexEvents();
   }
   // Un zéro peut être intentionnel. Seul l’utilisateur arbitre ces hypothèses.
+  function confirmed(p, key) {
+    return Array.isArray(p.confirmedZeros) && p.confirmedZeros.includes(key) && p[key] === 0;
+  }
   function reviewFields(p, a) {
     const checks = [];
     if (!p.rent) checks.push(["rent", "Loyer mensuel"]);
@@ -581,14 +619,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!p.charges) checks.push(["charges", "Charges non récupérables"]);
     if (!p.tax) checks.push(["tax", "Taxe foncière"]);
     if (!p.salary) checks.push(["salary", "Revenus du foyer"]);
-    return checks;
+    return checks.filter(([key]) => !confirmed(p, key));
   }
   function reviewHtml(checks, open) {
     if (!checks.length) return "";
     return `<details class="review" ${open ? "open" : ""}>
       <summary>Estimation provisoire · ${checks.length === 1 ? "1 point" : checks.length + " points"} à vérifier</summary>
-      <small>Ces valeurs sont à zéro. Laissez-les ainsi si elles correspondent à votre situation.</small>
-      ${checks.map(([key, label]) => `<button type="button" data-edit="${key}">${label}<span aria-hidden="true">→</span></button>`).join("")}
+      <small>Ces montants sont comptés à zéro. Renseignez un poste ou confirmez son absence.</small>
+      ${checks.map(([key, label]) => `<div class="check-row"><button type="button" data-edit="${key}">${label}<span aria-hidden="true">→</span></button><button type="button" data-zero="${key}" aria-label="Confirmer zéro pour ${label}">Confirmer 0</button></div>`).join("")}
     </details>`;
   }
   function describeSettings(p, a) {
@@ -628,19 +666,24 @@ document.addEventListener("DOMContentLoaded", () => {
       <strong>${ready ? signed(a.gain) : "—"}</strong>
       <small>${fiscalWarning ? "Fiscalité suspendue · " : ""}${ready ? (p.sell ? "Revente simulée incluse" : "Sans revente") : "Saisissez le prix d’achat pour démarrer."}</small></div>
       <div class="estimate">
-      ${indicator("cashflow", "Cash-flow mensuel¹", signed(a.cf_month))}
-      ${indicator("grossyield", "Rentabilité brute", percent(a.gross_yield))}
+      ${indicator("cashflow", "Cash-flow / mois · an 1", signed(a.cf_month))}
       ${indicator("irr", "TRI investisseur", percent(a.irr))}
       ${indicator("breakeven", "Seuil de rentabilité", duration(a.be) + horizonNote)}
-      <div class="estimate-row"><span>Coût initial total</span><b>${ready ? money(a.total) : "—"}</b></div>
-      <small>¹ Moyenne de l’année 1. ${ready && a.cf_month < 0 ? "Effort à prévoir : " + money(-a.cf_month) + " par mois." : ""}</small>
+      ${ready ? '<small class="quick-note">' + (a.van < 0 ? "Sous la cible de " : "Cible atteinte · ") +
+        percent(p.required_return) + " par an" + (checks.length ? " · résultat provisoire" : "") + '</small>' : ""}
+      <details class="preview-more" ${$("quick-preview").querySelector(".preview-more[open]") ? "open" : ""}>
+        <summary>Coût et rentabilité locative</summary>
+        <div class="estimate-row"><span>Coût initial total</span><b>${ready ? money(a.total) : "—"}</b></div>
+        ${indicator("grossyield", "Rentabilité brute", percent(a.gross_yield))}
+        ${indicator("netyield", "Nette de charges", percent(a.net_yield))}
+      </details>
       ${ready ? reviewHtml(checks, !!open) : ""}
       ${ready && a.equity < p.equity ? "<p>Apport plafonné au besoin de financement.</p>" : ""}
       </div>`,
     );
   }
   function renderCapexEvents() {
-    const parent = $("inputs-expenses");
+    const parent = $("inputs-expenses").querySelector("details");
     if (!parent) return;
     const old = $("capex-editor");
     if (old) old.remove();
@@ -770,6 +813,8 @@ document.addEventListener("DOMContentLoaded", () => {
   panel.addEventListener("input", (event) => {
     const field = event.target;
     const key = field.dataset.field;
+    if (key && Array.isArray(draft.confirmedZeros))
+      draft.confirmedZeros = draft.confirmedZeros.filter(name => name !== key);
     if (essentials.includes(key)) {
       const other = $((field.id.startsWith("detail-") ? "project-" : "detail-") + key);
       // Copier le texte formaté, y compris la virgule en cours de frappe.
@@ -780,6 +825,18 @@ document.addEventListener("DOMContentLoaded", () => {
       editedViews.set(key, field);
     }
     queueSettings();
+  });
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-zero]");
+    if (!button || !applySettings()) return;
+    const key = button.dataset.zero;
+    if (draft[key] !== 0) return;
+    const host = state.page === "project" ? $("quick-preview") : $("provisional");
+    const keys = Array.isArray(draft.confirmedZeros) ? draft.confirmedZeros : [];
+    draft.confirmedZeros = [...new Set([...keys, key])];
+    panel.classList.add("dirty");
+    if (applySettings()) (host.querySelector(".review summary") ||
+      $(state.page === "project" ? "quick-apply" : "open-sheet")).focus({ preventScroll: true });
   });
   window.addEventListener("pagehide", () => applySettings(false));
   function taxFallback(error) {
@@ -852,8 +909,8 @@ document.addEventListener("DOMContentLoaded", () => {
       text("project-error", el ? "" : message);
       text("quick-preview", "Estimation suspendue. " + message);
       if (focus) {
-        const details = el?.closest("details");
-        if (details) details.open = true;
+        for (let box = el?.closest("details"); box; box = box.parentElement.closest("details"))
+          box.open = true;
         if (el) {
           el.focus({ preventScroll: true });
           el.scrollIntoView({ block: "center" });
@@ -886,7 +943,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (page === "strategy") analysis = "strategy";
     if (page === "analysis" && analysis === "strategy") page = "strategy";
     const prior = route();
-    positions.set(prior, window.scrollY);
+    // Restaurer la section même si la hauteur du contexte fiscal a changé.
+    const anchors = [...$("page-" + state.page).querySelectorAll(
+      ".financial-section[id], #overview, .options > details, .basics, #preview"
+    )].filter(el => el.getClientRects().length && el.getBoundingClientRect().top <= 145);
+    const anchor = anchors.at(-1);
+    positions.set(prior, { y: window.scrollY, anchor, offset: anchor?.getBoundingClientRect().top });
     state.analysis = analysis;
     state.page = page;
     // Le contexte appartient à la navigation, y compris au retour sur une vue en cache.
@@ -903,13 +965,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if (active) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     }
-    const host = route() === "accounts" ? $("ledger-host") : $("overview");
-    if ($("expert").parentElement !== host) host.append($("expert"));
+    taxSummary();
     if (rendered.get(route()) !== state.result) renderCurrentPage();
     else if (page !== "project") requestCharts();
     if (page !== "project") $("field-return")?.remove();
     if (scroll) {
-      const y = prior === route() ? 0 : positions.get(route()) || 0;
+      const saved = prior === route() ? null : positions.get(route());
+      const y = saved?.y > 100 && saved.anchor?.getClientRects().length
+        ? window.scrollY + saved.anchor.getBoundingClientRect().top - saved.offset : saved?.y || 0;
       window.scrollTo({ top: y, behavior: "instant" });
       if (!document.activeElement?.getClientRects().length || y > 100) {
         const title = $("page-" + main).querySelector("h1");
@@ -946,7 +1009,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   document.addEventListener("input", (e) => {
-    if (e.target.closest("#page-analysis,#page-strategy")) e.target.dataset.editing = "true";
+    if (e.target.closest("#page-analysis,#page-strategy") && !e.target.closest("#offer-lab, #market-data"))
+      e.target.dataset.editing = "true";
   });
   function row(label, value, type = "", metric = "") {
     return `
@@ -1110,7 +1174,7 @@ document.addEventListener("DOMContentLoaded", () => {
       calculation: (a, p) => [
         ["Apport initial", money(a.equity)],
         ["Flux immobiliers cumulés (non actualisés)", signed(a.distributions - a.effort)],
-        ["Valeur nette terminale", money(a.exit)],
+        [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
         ["Durée de détention", p.horizon + " ans"],
         ["TRI annualisé", percent(a.irr)],
       ],
@@ -1154,7 +1218,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ],
       formula: "Valeur nette terminale + excédents encaissés − apport − efforts cumulés",
       calculation: (a) => [
-        ["Valeur nette terminale", money(a.exit)],
+        [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
         ["Excédents encaissés", signed(a.distributions)],
         ["Apport", signed(-a.equity)],
         ["Efforts cumulés", signed(-a.effort)],
@@ -1457,6 +1521,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function liveHome() {
     const auto = control("method").value === "auto";
+    for (const button of form.querySelectorAll("[data-method]"))
+      button.setAttribute("aria-pressed", String(button.dataset.method === control("method").value));
     $("ir-auto").hidden = !auto;
     $("ir-manual").hidden = auto;
     form
@@ -1496,6 +1562,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   function rentalFields() {
+    syncRegimes();
     const lease = control("lease").value,
       furnished = lease === "furnished",
       regime = control("regime").value;
@@ -1570,13 +1637,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const y = x.ledger.rows[0];
       html(
         "ir-check",
-        "<h4>Votre bien · première année</h4>" +
-          lines([
-            ["Recettes fiscales", money(y.rent)],
-            ["Base imposable après déductions", money(y.base)],
-            ["IR supplémentaire et prélèvements sociaux", signed(y.total)],
-          ]) +
-          (["bic", "lmnp"].includes(q.regime)
+        (p.price ? "<strong>Impact fiscal sur le cash-flow · an 1 &nbsp; " +
+          signed(-y.total / 12) + "/mois</strong>" : "Renseignez le prix d’achat pour évaluer la fiscalité du bien.") +
+          (["bic", "lmnp"].includes(q.regime) && y.rent > 23000
             ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
               money(q.professionalIncome) +
               "). LOLA bloque alors la simulation LMNP.</p>"
@@ -1588,7 +1651,7 @@ document.addEventListener("DOMContentLoaded", () => {
               : ""),
       );
     } catch (e) {
-      text("ir-check", e.message);
+      text("ir-check", /Renseignez le salaire|tranche marginale/i.test(e.message) ? "" : e.message);
       if (e instanceof RangeError && /Micro-foncier|micro-BIC/.test(e.message)) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1599,7 +1662,7 @@ document.addEventListener("DOMContentLoaded", () => {
           rentalPreview();
           updateReview();
           text("tax-error", "");
-          control("regime").focus();
+          $("to-regime").focus();
         };
         $("ir-check").append(btn);
       }
@@ -1696,7 +1759,76 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  function configureTax(error = "") {
+  // Le choix du bail et du régime pilote les mêmes contrôles que le calcul fiscal.
+  function syncRegimes() {
+    const lease = control("lease").value;
+    const regime = control("regime").value;
+    for (const button of form.querySelectorAll("[data-lease]"))
+      button.setAttribute("aria-pressed", String(button.dataset.lease === lease));
+    for (const button of form.querySelectorAll("[data-regime]")) {
+      button.hidden = ["micro", "real"].includes(button.dataset.regime) !== (lease === "bare");
+      button.setAttribute("aria-pressed", String(button.dataset.regime === regime));
+    }
+    text("chosen-regime", Fiscality.regimes[regime] || "");
+    text("regime-label", regime === "real" ? "Travaux déductibles et déficit foncier" :
+      regime === "lmnp" ? "Charges, CFE et amortissements à vérifier" : "Provisions, CFE et comptabilité");
+    $("regime-settings").hidden = !$("ir-property").hidden || !$("ir-save").hidden || regime === "micro" || !regime;
+  }
+  function taxScreen(home, solo = false) {
+    clearTimeout(taxTimer);
+    $("ir-property").hidden = home;
+    for (const key of ["ir-selected", "ir-home"]) $(key).hidden = !home;
+    for (const key of ["ir-review", "ir-check", "ir-next"]) $(key).hidden = !home || solo;
+    $("ir-save").hidden = !solo;
+    $("method-tabs").hidden = solo;
+    if (solo) control("method").value = "auto";
+    $("ir-personal-result").open = solo;
+    text("to-regime", solo ? "← Simuler une location" : "← Modifier le régime");
+    text("home-help", solo ? "Retrouvez le cumul net fiscal sur votre bulletin de décembre." :
+      "Le barème 2026 sur les revenus 2025 reste constant dans la projection.");
+    text("tax-error", "");
+    rentalFields();
+    if (solo) {
+      $("regime-settings").hidden = true;
+      text("chosen-regime", "Impôt hors projet");
+    }
+    if (home) {
+      liveHome();
+      if (!solo) {
+        rentalPreview();
+        updateReview();
+      }
+    }
+    $("tax-dialog").scrollTop = 0;
+    $(home ? "ir-home" : "ir-property").querySelector("h3").focus({preventScroll:true});
+  }
+  for (const button of form.querySelectorAll("[data-lease], [data-regime]"))
+    button.onclick = () => {
+      if (button.dataset.lease) {
+        if (button.dataset.lease === control("lease").value) return;
+        control("lease").value = button.dataset.lease;
+        rentalOptions();
+      } else {
+        control("regime").value = button.dataset.regime;
+        rentalFields();
+      }
+      $("regime-terms").open = false;
+    };
+  for (const button of form.querySelectorAll("[data-method]")) {
+    button.onclick = () => {
+      control("method").value = button.dataset.method;
+      control("method").dispatchEvent(new Event("input", { bubbles: true }));
+    };
+  }
+  $("reuse-tax").onclick = () => {
+    taxScreen(true);
+    form.requestSubmit();
+  };
+  $("to-home").onclick = () => taxScreen(true);
+  $("to-regime").onclick = () => taxScreen(false);
+  $("home-only").onclick = () => taxScreen(true, true);
+
+  function configureTax(error = "", solo = false) {
     if (!applySettings()) return;
     clearTimeout(taxTimer);
     const q = state.inputs.fiscal || Fiscality.defaults;
@@ -1728,7 +1860,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ])
       control(key).value = h[key] ?? "";
     control("cash").value = state.inputs.salary || "";
-    control("lease").value = !q.regime ? "" : ["micro", "real"].includes(q.regime) ? "bare" : "furnished";
+    control("lease").value = !q.regime ? "bare" : ["micro", "real"].includes(q.regime) ? "bare" : "furnished";
     const label = ([types, key, name, hint]) =>
       '<label data-regimes="' +
       types +
@@ -1749,11 +1881,10 @@ document.addEventListener("DOMContentLoaded", () => {
         byRegime.slice(6).map(label).join("") +
         "</div></details>",
     );
+    $("reuse-tax").hidden = !q.household || !state.inputs.price;
     rentalOptions(q.regime);
     $("tax-dialog").showModal();
-    liveHome();
-    rentalPreview();
-    $("tax-dialog").scrollTop = 0;
+    taxScreen(solo, solo);
     text("tax-error", error);
     if (error) $("tax-error").focus();
   }
@@ -1784,6 +1915,8 @@ document.addEventListener("DOMContentLoaded", () => {
       fiscalWarning = "";
       Object.assign(draft, { afterTax, fiscal: next.fiscal });
       if (changed) {
+        if (Array.isArray(draft.confirmedZeros))
+          next.confirmedZeros = draft.confirmedZeros = draft.confirmedZeros.filter(key => key !== "salary");
         draft.salary = salary;
         $("project-salary").value = number(salary);
       }
@@ -1792,6 +1925,7 @@ document.addEventListener("DOMContentLoaded", () => {
       clearTimeout(taxTimer);
       renderCurrentPage();
       persist();
+      return true;
     } catch (e) {
       if (!$("tax-dialog").open) configureTax(e.message);
       else {
@@ -1831,10 +1965,12 @@ document.addEventListener("DOMContentLoaded", () => {
   bind("ir-review", "toggle", updateReview);
   form.addEventListener("input", (e) => {
     text("tax-error", "");
+    if (e.target.closest("#ir-home")) $("reuse-tax").hidden = true;
     if (e.target.name === "lease") rentalOptions();
     if (["regime", "method"].includes(e.target.name)) rentalFields();
     if (e.target.closest("#ir-home")) liveHome();
     clearTimeout(taxTimer);
+    if ($("ir-next").hidden) return;
     taxTimer = setTimeout(() => {
       rentalPreview();
       updateReview();
@@ -1844,9 +1980,17 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     try {
       const auto = control("method").value === "auto";
+      if (!$("ir-property").hidden) return taxScreen(true);
       if (!auto && !control("tmi").value)
         throw Error("Indiquez une tranche ou utilisez le calcul par revenus.");
-      setTax(true, fiscalInputs(), auto ? amount("cash") : state.inputs.salary);
+      if (!$("ir-save").hidden) return $("ir-save").click();
+      if (setTax(true, fiscalInputs(), auto ? amount("cash") : state.inputs.salary) && state.inputs.price) {
+        showPage("summary", false);
+        window.scrollTo({ top: 0, behavior: "instant" });
+        const title = $("page-summary").querySelector("h1");
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      }
     } catch (err) {
       text("tax-error", err.message);
       $("tax-error").focus();
@@ -1865,7 +2009,7 @@ document.addEventListener("DOMContentLoaded", () => {
       (afterTax
         ? price ? " · Impact sur " + duration(horizon * 12) + " " + signed(-a.taxTotal) : " · En attente du projet"
         : " · Avant fiscalité"));
-    $("tax-summary").hidden = !fiscal;
+    $("tax-summary").hidden = !fiscal || (state.page === "summary" && afterTax && !fiscalWarning && price > 0);
     $("tax-summary").classList.toggle("tax-fallback", !!fiscalWarning);
     const name =
       fiscal?.household && !fiscal.regime
@@ -2029,7 +2173,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     if (state.result.liquidity_margin < 0)
       warnings.push("Réserve insuffisante de " + money(-state.result.liquidity_margin) + ".");
-    if (state.result.borrowing.debt_ratio > 35 || (a.debt && p.years > 25))
+    if ((p.salary && state.result.borrowing.debt_ratio > 35) || (a.debt && p.years > 25))
       warnings.push(
         "Financement hors repères HCSF usuels (35 %, 25 ans). Dérogations possibles, à vérifier avec la banque.",
       );
@@ -2091,6 +2235,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const personal = analysis.personal;
     if ($("empty-project")) $("empty-project").hidden = p.price > 0;
     const bank = analysis.borrowing;
+    const knowsBudget = p.salary > 0 || confirmed(p, "salary");
+    $("impact").hidden = !p.afterTax || !p.price;
+    if (p.afterTax && p.price) {
+      const y = a.ledger.rows[0];
+      html("impact", `<details><summary>${escape(Fiscality.regimes[p.fiscal.regime])} · impact fiscal sur ${p.horizon} ans <b>${signed(-a.taxTotal)}</b></summary>
+        ${lines([
+          ["Enrichissement avant impôt", signed(a.gain + a.taxTotal)],
+          ["Impact de la location sur la durée", signed(a.saleTax - a.taxTotal)],
+          ["Impact de la cession", p.sell ? signed(-a.saleTax) : "Sans revente"],
+          ["Effet mensuel sur la trésorerie · an 1", signed(-y.total / 12)],
+        ])}<p>IR et prélèvements sociaux estimés. ${p.fiscal.household ? "Calcul différentiel du foyer" : "Tranche constante"} · barème 2026 figé. Ces impôts sont déjà inclus dans le résultat.</p>
+        <button type="button" id="change-regime">Revoir le régime et mon foyer →</button></details>`);
+      $("change-regime").onclick = () => configureTax();
+    }
     const configured = p.price > 0;
     window.LolaScenarios?.summary(analysis);
     html(
@@ -2105,7 +2263,7 @@ document.addEventListener("DOMContentLoaded", () => {
     kpi("kpi-irr", percent(a.irr));
     kpi("kpi-equity", money(a.equity));
     kpi("kpi-property-net", money(a.property_equity));
-    kpi("kpi-debt-ratio", percent(bank.debt_ratio));
+    kpi("kpi-debt-ratio", knowsBudget ? percent(bank.debt_ratio) : "—");
     text(
       "kpi-gain-note",
       configured
@@ -2128,7 +2286,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "kpi-debt-note",
       !configured
         ? "Après projet · indicatif"
-        : bank.debt_ratio === null
+        : !knowsBudget || bank.debt_ratio === null
           ? "Revenus bancaires non renseignés"
           : `${bank.debt_ratio > p.max_debt_ratio + 1e-7 ? "Au-dessus" : "Dans la limite"} du seuil de ${percent(p.max_debt_ratio)}${p.salary === 0 ? " · hors salaire" : ""}`,
     );
@@ -2136,7 +2294,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (debtKpi)
       debtKpi.classList.toggle(
         "kpi-loss",
-        configured && valid(bank.debt_ratio) && bank.debt_ratio > p.max_debt_ratio + 1e-7,
+        configured && knowsBudget && valid(bank.debt_ratio) && bank.debt_ratio > p.max_debt_ratio + 1e-7,
       );
     text(
       "kpi-property-note",
@@ -2161,17 +2319,13 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
       <div class="reading-secondary">${secondary.map(([l, v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`,
       );
-    lead("acquisition", "Investissement total", money(a.total), "Tous frais initiaux compris", [
-      ["Apport personnel", money(a.equity)],
-      ["Dette bancaire", money(a.debt)],
-    ]);
     lead(
       "operating",
       a.cf_month < 0 ? "Effort mensuel" : "Excédent mensuel",
       money(Math.abs(a.cf_month)),
       "Moyenne mensuelle de la première année",
       [
-        ["Cash-flow net · an 1", signed(a.cf_month)],
+        ["Pic d’effort, travaux compris", money(a.worst_effort)],
         ["Couverture sur " + duration(p.horizon * 12), percent(a.self_financing)],
       ],
     );
@@ -2186,7 +2340,7 @@ document.addEventListener("DOMContentLoaded", () => {
       signed(a.gain),
       `À ${p.horizon} ans · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
       [
-        ["Valeur nette terminale", money(a.exit)],
+        [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
         ["Capitaux personnels engagés", money(a.equity + a.effort)],
       ],
     );
@@ -2200,11 +2354,14 @@ document.addEventListener("DOMContentLoaded", () => {
         ["Liquidités hors réserve", signed(personal.available_liquidity)],
       ],
     );
-    expert(a, p);
     renderAcquisition();
     renderOperating();
     renderWealth();
-    renderPersonal();
+    $("lead-personal").hidden = !knowsBudget;
+    if (knowsBudget) renderPersonal();
+    else html("personal-statement", "");
+    $("personal-statement").closest("details").hidden = !knowsBudget;
+    $("missing-budget").hidden = knowsBudget;
     renderFunding();
     requestCharts();
   }
@@ -2498,11 +2655,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (state.analysis === "risk") {
       renderRisk();
+      LolaTools.market(state.result);
     }
     if (state.analysis === "optimization") {
+      LolaTools.negotiation(state.result);
       renderOptimization();
     }
     requestCharts();
+  }
+  function placementReading(d) {
+    const p = d.inputs;
+    const name = p.savings_rate === 0 ? "épargne non rémunérée (0 %)" :
+      "placement à " + percent(p.savings_rate) + (p.afterTax ? " net par an" : " par an");
+    const delta = d.alternative.difference;
+    return "Écart immobilier − " + name + " à " + p.horizon + " ans · " + signed(delta) + ".";
   }
   function renderDiagnostic() {
     const p = state.inputs;
@@ -2518,9 +2684,6 @@ document.addEventListener("DOMContentLoaded", () => {
       d.flat.van < 0
         ? "Sans appréciation du bien, le rendement cible n'est pas atteint."
         : "Le rendement cible reste atteint sans appréciation du bien.",
-      d.alternative.difference >= 0
-        ? `L'immobilier devance le placement alternatif de ${money(d.alternative.difference)} à l'horizon choisi.`
-        : `Le placement alternatif devance l'immobilier de ${money(-d.alternative.difference)} à l'horizon choisi.`,
     ];
     if (a.worst_effort > p.effort_target)
       items.push(
@@ -2528,7 +2691,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     if (d.liquidity_margin < 0)
       items.push("Il manque " + money(-d.liquidity_margin) + " pour préserver la réserve de sécurité.");
-    if (d.borrowing.debt_ratio > 35 || (a.debt > 0 && p.years > 25))
+    if ((p.salary && d.borrowing.debt_ratio > 35) || (a.debt > 0 && p.years > 25))
       items.push("Hors repères HCSF usuels. Étudiez la durée et l’apport avec la banque.");
     if (p.vacancy >= 2)
       items.push("Au moins deux mois de vacance annuelle réduisent les loyers disponibles.");
@@ -2547,7 +2710,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
       <div class="diagnostic-grid">
         ${[
-          ["Cash-flow mensuel · an 1", signed(a.cf_month)],
+          ["Gain en euros constants · inflation " + percent(p.inflation), signed(a.real_gain)],
           ["VAN à prix stable", signed(d.flat.van)],
         ]
           .map(
@@ -2560,7 +2723,10 @@ document.addEventListener("DOMContentLoaded", () => {
           )
           .join("")}
       </div>
-      ${interpretation(items, "Lecture du projet")}
+      <p class="comparison-note">${placementReading(d)}</p>
+      <details class="detail-panel"><summary>Points de vigilance et hypothèses du diagnostic</summary>
+        ${interpretation(items, "Lecture du projet")}
+      </details>
     `,
     );
   }
@@ -3542,6 +3708,9 @@ document.addEventListener("DOMContentLoaded", () => {
       residence: Finance.normalize({ ...data.residence, afterTax: false, fiscal: null }),
       buyLater: data.buyLater === true,
     };
+    if (!/^[A-G]$/.test(String(next.inputs.dpe ?? ""))) next.inputs.dpe = "";
+    if (!Number.isFinite(next.inputs.referenceSqm) || next.inputs.referenceSqm <= 0)
+      next.inputs.referenceSqm = null;
     for (const key of [
       "delay",
       "occupancyCosts",
@@ -3637,6 +3806,12 @@ document.addEventListener("DOMContentLoaded", () => {
    18 — ÉVÉNEMENTS
    ===================================================== */
 
+  bind("show-ledger", "click", () => {
+    showPage("analysis", false, "accounts");
+    $("analysis-accounts").tabIndex = -1;
+    $("analysis-accounts").focus({preventScroll:true});
+    $("analysis-accounts").scrollIntoView({block:"start"});
+  });
   bind("review-tax", "click", () => configureTax());
   bind("tax-project", "click", () => configureTax());
   bind("compare-assumptions", "click", () => {
@@ -3723,7 +3898,7 @@ document.addEventListener("DOMContentLoaded", () => {
     notify("Les hypothèses enregistrées étaient invalides. Projet réinitialisé.");
   }
   refreshDraft();
-  text("app-version", "V6.8.1");
+  text("app-version", "V7.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
 });
