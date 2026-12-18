@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V6.7.1
+   Web V6.8.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "6.7.1";
+  const VERSION = "6.8.0";
 
   const TOLERANCE = 0.05;
 
@@ -1596,7 +1596,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V6.7.1", title, fn);
+    const check = (title, fn) => test("Intégration V6.8.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Formats historiques · données brutes, state et data", () => {
       for (const record of [sample, { state: sample }, { data: sample }]) {
@@ -1640,11 +1640,56 @@
 
   function testRefonte() {
     const check = (name, fn) => test("Refonte V6.4", name, fn);
-    check("Une seule saisie par hypothèse et six champs essentiels", () => {
+    test("Fiche V6.8", "Moyennes avec travaux à échéance et vacance", () => {
+      const d = Finance.analyze({
+        price: 120000, equity: 120000, horizon: 2, rent: 1200, vacancy: 1,
+        charges: 40, tax: 720, management: 5, cost_growth: 10,
+        capex_events: [[2, 2400], [3, 9000]],
+      });
+      const report = LolaProjects.expenseReport(d);
+      // 1 100 € de loyers par mois, gestion 55 €, charges 100 puis 110 €.
+      close(report.rows.at(-3).first, 155);
+      close(report.average, 260);
+      close(report.averageCash, 840);
+      close(report.rows.at(-3).full, 6240);
+      close(report.peakMonth, 24);
+    });
+    test("Fiche V6.8", "Prêt soldé avant la vente, sans double compte du capital", () => {
+      const d = Finance.analyze({ price: 120000, rate: 0, years: 10, rent: 800, horizon: 20 });
+      const r = LolaProjects.expenseReport(d);
+      close(r.rows.at(-3).first, 1000);
+      close(r.average, 500);
+      close(r.averageCash, 300);
+      close(r.peak, 200);
+      close(d.result.effort / r.months, 100);
+    });
+    test("Fiche V6.8", "IR locatif inclus et impôt de revente exclu des dépenses", () => {
+      const d = Finance.analyze({
+        price: 100000, equity: 100000, rent: 1000, horizon: 3, growth: 15,
+        afterTax: true, fiscal: { regime: "micro", tmi: 30 },
+      });
+      const report = LolaProjects.expenseReport(d);
+      assert(d.result.saleTax > 0, "Cession imposable attendue");
+      close(report.average * 36, d.result.taxTotal - d.result.saleTax);
+      close(report.averageCash, 1000 - report.average);
+      close(report.averageCash * 36, d.result.distributions - d.result.effort);
+    });
+    test("Fiche V6.8", "Réserves du bien sur le document sans revenus personnels", () => {
+      const html = LolaProjects.sheetHTML(Finance.analyze({ price: 100000, rent: 800 }));
+      assert(html.includes("Estimation provisoire") && html.includes("Taxe foncière"), "Réserves absentes");
+      assert(!html.includes("Revenus du foyer"), "Information privée");
+    });
+    check("Six essentiels synchronisés et une seule clé par hypothèse", () => {
       const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
         (e) => e.dataset.field,
       );
-      assert(fields.length === new Set(fields).size, "Hypothèse en double.");
+      assert(fields.length === new Set(fields).size + 6, "Nombre de vues inattendu.");
+      for (const key of ["price", "rent", "equity", "works", "years", "rate"]) {
+        const original = document.getElementById("project-" + key);
+        const detail = document.getElementById("detail-" + key);
+        assert(detail && original && detail.value === original.value, "Désynchronisation de " + key);
+        assert(detail.labels.length && original.labels.length, "Libellé absent pour " + key);
+      }
       const keys = [...document.querySelectorAll("#inputs-quick input")].map((e) => e.dataset.field);
       assert(
         keys.join(",") === "price,rent,equity,works,years,rate",
