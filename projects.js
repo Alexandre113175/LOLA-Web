@@ -1,4 +1,4 @@
-/* LOLA V6.8.1 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V7.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -281,7 +281,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const outflows = a.opex_series.slice(0, months).map((value, i) =>
       value + a.service_series[i] + a.capex_series[i] + a.taxes[i]
     );
-    line("Dépenses nettes", outflows, "total");
+    line("Sorties de trésorerie", outflows, "total");
     line("Loyers encaissés", a.rent_series, "income");
     line("Cash-flow", a.cf, "total");
     const deficit = a.cf.slice(0, months).map(v => Math.max(0, -v));
@@ -311,7 +311,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>${escape(mode)} · ${span} de détention · ${report.months} mois</p>
       ${caution}
       <dl class="sheet-totals monthly-totals">
-        <div><dt>Dépenses nettes / mois</dt><dd>${precise(report.average)}</dd></div>
+        <div><dt>Sorties / mois · crédit inclus</dt><dd>${precise(report.average)}</dd></div>
         <div><dt>Loyers perçus / mois</dt><dd>${precise(d.result.rent_total / report.months)}</dd></div>
         <div><dt>Cash-flow / mois</dt><dd>${precise(report.averageCash)}</dd></div>
       </dl>
@@ -341,6 +341,26 @@ document.addEventListener("DOMContentLoaded", () => {
     </section>`;
   }
 
+  // Projection mensuelle à la vente, origine et zéro toujours visibles.
+  function saleChart(a, p) {
+    if (!p.sell) return "<p>Bien conservé · dette résiduelle déduite, hors coûts de cession.</p>";
+    const values = a.saleGains.slice(0, p.horizon * 12 + 1);
+    const lo = Math.min(0, ...values), hi = Math.max(0, ...values);
+    const x = i => 4 + 226 * i / (values.length - 1);
+    const y = v => 4 + 42 * (hi - v) / (hi - lo || 1);
+    const points = values.map((v, i) => x(i).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
+    const dot = a.be !== null && a.be < values.length
+      ? `<circle cx="${x(a.be)}" cy="${y(values[a.be])}" r="3.3" fill="#986b2a"/>` : "";
+    return `<figure class="mini-sale">
+      <svg viewBox="0 0 234 50" role="img" aria-label="Évolution du gain en cas de revente, seuil ${escape(threshold(a))}">
+        <path d="M4 ${y(0)} H230" stroke="#71827e" stroke-dasharray="3 3"/>
+        <polyline points="${points}" fill="none" stroke="#245345" stroke-width="2"/>
+        ${dot}
+      </svg>
+      <figcaption>Gain à la vente · de 0 à ${years(p.horizon)} · pointillés à 0 €</figcaption>
+    </figure>`;
+  }
+
   function sheetHTML(d) {
     const { inputs: p, result: a, flat } = d;
     if (!p.price) throw Error("Renseignez un prix dans Projet avant de générer la fiche.");
@@ -357,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function block(heading, rows) {
       return `<section><h3>${heading}</h3><dl>${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
     }
-    const assumptions = block("01 · Acquisition et financement", [
+    const assumptions = block("01 · Coût et financement", [
       ["Prix du bien", money(a.price)],
       ["Frais d’achat et agence", money(a.notary + a.agency)],
       ["Travaux et mobilier", money(a.works + a.furniture)],
@@ -368,11 +388,11 @@ document.addEventListener("DOMContentLoaded", () => {
         "Prêt · durée et taux hors assurance",
         a.debt ? years(p.years) + " · " + percent(p.rate) : "Sans emprunt",
       ],
-      ["Mensualité initiale assurée", money(a.payment + a.ins)],
+      ["Échéance initiale assurée", money(a.payment + a.ins)],
       ["Coût initial total", money(a.total)],
     ]);
     const report = expenseReport(d);
-    const operatingRows = block("02 · Exploitation", [
+    const operatingRows = block("02 · Vie locative", [
       ["Loyer mensuel hors charges", money(p.rent)],
       ["Vacance par an", number(p.vacancy) + " mois"],
       ["Évolution loyers / charges par an", percent(p.rent_growth) + " / " + percent(p.cost_growth)],
@@ -381,7 +401,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Charges et travaux sur la durée", money(operating)],
       ["Intérêts et assurance sur la durée", money(a.interest_paid + a.insurance_paid)],
       ["Pic d’effort mensuel", money(a.worst_effort)],
-      ["Dépenses nettes / mois sur " + span, precise(report.average)],
+      ["Sorties / mois sur " + span, precise(report.average)],
     ]);
     const terminal = block("03 · " + (p.sell ? "Revente" : "Conservation") + " à " + span, [
       ["Évolution du prix par an", percent(p.growth)],
@@ -392,23 +412,23 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Impôt de cession", p.sell ? (p.afterTax ? money(a.saleTax) : "Exclu") : "Hors vente"],
       [exit, money(a.exit)],
     ]);
-    const bridge = block("04 · Bilan investisseur", [
+    const bridge = block("04 · Résultat pour l’investisseur", [
       ["Impôts locatifs cumulés¹", p.afterTax ? money(a.taxTotal - a.saleTax) : "Exclus"],
       ["Fiscalité totale du projet¹", p.afterTax ? money(a.taxTotal) : "Exclue"],
       ["Trésorerie distribuée", money(a.distributions)],
       ["Efforts cumulés hors apport", money(a.effort)],
       ["Flux nets cumulés", signed(flow)],
-      ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
       ["Gain à prix stable", signed(flat.gain)],
+      ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V6.8.1<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V7.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
       ? `<p class="sheet-caution"><b>Estimation provisoire · À vérifier</b> — ${escape(zeros.join(", "))} à zéro.</p>`
       : "";
-    const target = LolaScenarios.assess(d).objective ? "atteinte" : "non atteinte";
+    const target = LolaScenarios.assess(d).objective ? "atteint" : "non atteint";
     const kpis = [
       ["Enrichissement net", signed(a.gain)],
       ["Cash-flow / mois · an 1", signed(a.cf_month)],
@@ -420,8 +440,12 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>${escape(mode)} · ${p.sell ? "Revente à terme" : "Conservation du bien"}</p>
       ${caution}
       <dl class="sheet-totals">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
-      <p class="sheet-verdict"><b>Cible de ${percent(p.required_return)} par an ${target}</b> · VAN ${signed(a.van)}.
-        ${p.growth ? "À prix stable, le gain serait de " + signed(flat.gain) + " au lieu de " + signed(a.gain) + "." : "Le prix du bien est supposé stable."}</p>
+      <div class="sheet-verdict">
+        <div><b>Objectif de ${percent(p.required_return)} par an ${target}</b>
+          <p>${p.growth ? "À prix stable, " + (flat.gain < a.gain ? "le gain baisse de " : "le gain augmente de ") + money(Math.abs(flat.gain - a.gain)) + "." : "Le prix du bien est supposé stable."}</p>
+        </div>
+        ${saleChart(a, p)}
+      </div>
       <div class="sheet-grid">${assumptions}${operatingRows}${terminal}${bridge}</div>
       <section class="sheet-equation">
         <h3>Calcul de l’enrichissement à ${span}</h3>
