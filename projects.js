@@ -1,4 +1,4 @@
-/* LOLA V6.7.1 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V6.8.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -258,6 +258,89 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Liste explicite des données imprimables. Ne jamais copier le DOM de la
   // synthèse, le nom libre, la ville, les ratios bancaires ou le budget du foyer.
+  // La projection peut aller au-delà de la détention pour trouver le seuil.
+  // Couper chaque série au mois de sortie, y compris les impôts et le prêt.
+  function expenseReport(d) {
+    const { inputs: p, result: a } = d;
+    const months = p.horizon * 12;
+    const total = (series, n) => series.slice(0, n).reduce((sum, v) => sum + v, 0);
+    const rows = [];
+    function line(label, series, level = "") {
+      const first = total(series, 12);
+      const full = total(series, months);
+      rows.push({ label, level, first: first / 12, mean: full / months, full });
+    }
+    line("Exploitation", a.opex_series, "subtotal");
+    for (const [label, series] of Object.entries(a.operating_detail)) line(label, series);
+    line("Crédit, assurance comprise", a.service_series, "subtotal");
+    line("Capital remboursé", a.principal_series);
+    line("Intérêts", a.interest_series);
+    line("Assurance emprunteur", a.insurance_series);
+    line("Travaux exceptionnels", a.capex_series, "subtotal");
+    if (p.afterTax) line("IR et prélèvements sociaux nets", a.taxes, "subtotal");
+    const outflows = a.opex_series.slice(0, months).map((value, i) =>
+      value + a.service_series[i] + a.capex_series[i] + a.taxes[i]
+    );
+    line("Dépenses nettes", outflows, "total");
+    line("Loyers encaissés", a.rent_series, "income");
+    line("Cash-flow", a.cf, "total");
+    const deficit = a.cf.slice(0, months).map(v => Math.max(0, -v));
+    const peak = Math.max(...deficit);
+    return {
+      rows, months, peak,
+      peakMonth: peak > 0 ? deficit.indexOf(peak) + 1 : null,
+      average: total(outflows, months) / months,
+      averageCash: total(a.cf, months) / months,
+    };
+  }
+
+  const cents = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+  const precise = (v) => cents.format(Math.abs(v) < 0.005 ? 0 : v);
+  function expensePage(d, report, brand, mode, caution) {
+    const p = d.inputs, span = years(p.horizon);
+    const rows = report.rows.map(({ label, level, first, mean, full }) =>
+      `<tr class="${level || "expense-item"}"><th scope="row">${escape(label)}</th>
+        <td>${precise(first)}</td><td>${precise(mean)}</td><td>${money(full)}</td></tr>`
+    ).join("");
+    const peak = report.peakMonth
+      ? `Pic de ${precise(report.peak)} au mois ${report.peakMonth}.`
+      : "Aucun mois déficitaire.";
+    return `<section class="sheet-page expense-page" id="expense-page">
+      ${brand}
+      <h2>Dépenses mensuelles</h2>
+      <p>${escape(mode)} · ${span} de détention · ${report.months} mois</p>
+      ${caution}
+      <dl class="sheet-totals monthly-totals">
+        <div><dt>Dépenses nettes / mois</dt><dd>${precise(report.average)}</dd></div>
+        <div><dt>Loyers perçus / mois</dt><dd>${precise(d.result.rent_total / report.months)}</dd></div>
+        <div><dt>Cash-flow / mois</dt><dd>${precise(report.averageCash)}</dd></div>
+      </dl>
+      <h3>Moyennes mensuelles et cumul sur ${span}</h3>
+      <label class="expense-period">Période affichée
+        <select id="expense-view">
+          <option value="first">Par mois · année 1</option>
+          <option value="mean" selected>Par mois · sur ${span}</option>
+          <option value="full">Cumul sur ${span}</option>
+        </select>
+      </label>
+      <div class="expense-scroll" tabindex="0" role="region" aria-label="Dépenses détaillées">
+        <table class="expense-table">
+          <thead><tr><th scope="col">Poste</th><th scope="col">An 1<br>par mois</th>
+          <th scope="col">Sur ${span}<br>par mois</th><th scope="col">Cumul<br>sur ${span}</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <section class="sheet-equation">
+        <h3>Effort d’épargne · ${precise(d.result.effort / report.months)} par mois en moyenne</h3>
+        <p>${peak} L’effort additionne les déficits mensuels sans les compenser par les excédents. Les travaux ponctuels sont inclus à leur date prévue.</p>
+      </section>
+      <div class="sheet-terms">
+        <p>Les dépenses incluent le capital remboursé, qui réduit la dette. Apport, acquisition et revente sont exclus de ces flux mensuels. La vacance réduit les loyers encaissés.</p>
+        <p>${p.afterTax ? "Un impôt locatif négatif correspond à une économie d’impôt." : "Les impôts sur les revenus locatifs sont exclus."} Les paiements sont lissés, les cumuls arrondis à l’euro.</p>
+      </div>
+    </section>`;
+  }
+
   function sheetHTML(d) {
     const { inputs: p, result: a, flat } = d;
     if (!p.price) throw Error("Renseignez un prix dans Projet avant de générer la fiche.");
@@ -271,8 +354,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const operating = a.annual.slice(0, p.horizon).reduce((t, y) => t + y.operating_costs + y.exceptional, 0);
     const flow = a.distributions - a.effort;
     // Les composantes arrondies séparément peuvent s’écarter d’un euro du gain.
-    const cents = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-    const precise = (v) => cents.format(Math.abs(v) < 0.005 ? 0 : v);
     function block(heading, rows) {
       return `<section><h3>${heading}</h3><dl>${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
     }
@@ -281,7 +362,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Frais d’achat et agence", money(a.notary + a.agency)],
       ["Travaux et mobilier", money(a.works + a.furniture)],
       ["Frais bancaires", money(a.bank)],
-      ["Apport / emprunt", money(a.equity) + " / " + money(a.debt)],
+      ["Apport personnel", money(a.equity)],
+      ["Capital emprunté", money(a.debt)],
       [
         "Prêt · durée et taux hors assurance",
         a.debt ? years(p.years) + " · " + percent(p.rate) : "Sans emprunt",
@@ -289,6 +371,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Mensualité initiale assurée", money(a.payment + a.ins)],
       ["Coût initial total", money(a.total)],
     ]);
+    const report = expenseReport(d);
     const operatingRows = block("02 · Exploitation", [
       ["Loyer mensuel hors charges", money(p.rent)],
       ["Vacance par an", number(p.vacancy) + " mois"],
@@ -298,6 +381,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Charges et travaux sur la durée", money(operating)],
       ["Intérêts et assurance sur la durée", money(a.interest_paid + a.insurance_paid)],
       ["Pic d’effort mensuel", money(a.worst_effort)],
+      ["Dépenses nettes / mois sur " + span, precise(report.average)],
     ]);
     const terminal = block("03 · " + (p.sell ? "Revente" : "Conservation") + " à " + span, [
       ["Évolution du prix par an", percent(p.growth)],
@@ -318,41 +402,87 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Gain à prix stable", signed(flat.gain)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V6.8.0<span class="sheet-index"></span></span></div>`;
+    // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
+    const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
+    const caution = zeros.length
+      ? `<p class="sheet-caution"><b>Estimation provisoire · À vérifier</b> — ${escape(zeros.join(", "))} à zéro.</p>`
+      : "";
+    const target = LolaScenarios.assess(d).objective ? "atteinte" : "non atteinte";
     const kpis = [
       ["Enrichissement net", signed(a.gain)],
       ["Cash-flow / mois · an 1", signed(a.cf_month)],
       ["TRI investisseur", irr(a)],
-      ["Premier seuil", threshold(a)],
+      ["Revente à l’équilibre", threshold(a)],
     ];
-    return `<div class="sheet-brand"><strong>LOLA</strong><span>${date} · V6.7.1</span></div>
+    return `<section class="sheet-page decision-page">${brand}
       <h2>Investissement locatif à ${span}</h2>
       <p>${escape(mode)} · ${p.sell ? "Revente à terme" : "Conservation du bien"}</p>
+      ${caution}
       <dl class="sheet-totals">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
+      <p class="sheet-verdict"><b>Cible de ${percent(p.required_return)} par an ${target}</b> · VAN ${signed(a.van)}.
+        ${p.growth ? "À prix stable, le gain serait de " + signed(flat.gain) + " au lieu de " + signed(a.gain) + "." : "Le prix du bien est supposé stable."}</p>
       <div class="sheet-grid">${assumptions}${operatingRows}${terminal}${bridge}</div>
       <section class="sheet-equation">
-        <h3>${LolaScenarios.assess(d).objective ? "Rendement cible atteint" : "Rendement cible non atteint"} · ${percent(p.required_return)} par an</h3>
+        <h3>Calcul de l’enrichissement à ${span}</h3>
         <p>${exit} + flux nets cumulés − apport = enrichissement net</p>
         <strong>${precise(a.exit)} ${flow < 0 ? "−" : "+"} ${precise(Math.abs(flow))} − ${precise(a.equity)} ≈ ${signed(a.gain)}</strong>
       </section>
       <div class="sheet-terms">
         <p>¹ Impôts déjà pris en compte dans les flux ou la cession lorsqu’ils sont simulés. ${method}</p>
-        <p>Le seuil est la première vente hypothétique sans perte nominale. ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
+        <p>Équilibre au premier mois de revente sans perte nominale. ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
         <p>Simulation indicative. Le gain est arrondi à l’euro après calcul. Ni rendement garanti ni accord de crédit. Budget et revenus personnels omis.</p>
-      </div>`;
+      </div>
+    </section>${expensePage(d, report, brand, mode, caution)}`;
   }
-  function openSheet() {
+
+  function updateSheetOptions() {
+    const page = $("expense-page");
+    if (!page) return;
+    page.hidden = !$("sheet-detail").checked;
+    $("sheet-content").querySelectorAll(".sheet-index").forEach((el, i) => {
+      el.textContent = page.hidden ? "" : " · " + (i + 1) + "/2";
+    });
+    for (const span of $("sheet-content").querySelectorAll(".sheet-ref"))
+      span.textContent = $("sheet-reference").value.trim();
+  }
+  $("sheet-detail").addEventListener("change", updateSheetOptions);
+  $("sheet-reference").addEventListener("input", updateSheetOptions);
+
+  function openSheet(showExpenses = false) {
     try {
       $("sheet-content").innerHTML = sheetHTML(app.state.result);
+      $("sheet-reference").value = "";
+      updateSheetOptions();
       $("sheet").showModal();
       $("sheet").scrollTop = 0;
+      if (showExpenses) {
+        const second = $("expense-page");
+        const dialog = $("sheet");
+        second.tabIndex = -1;
+        second.focus({ preventScroll: true });
+        dialog.scrollTop = second.getBoundingClientRect().top -
+          dialog.querySelector(".dialog-header").getBoundingClientRect().bottom;
+      }
     } catch (e) {
       alert(e.message);
     }
   }
   $("close-sheet").onclick = () => $("sheet").close();
-  $("print-sheet").onclick = () => window.print();
+  $("print-sheet").onclick = $("sheet-print-end").onclick = () => window.print();
+  $("sheet-top").onclick = () => {
+    $("sheet").scrollTop = 0;
+    $("sheet-detail").focus({ preventScroll: true });
+  };
+  $("open-expenses").onclick = () => {
+    if (!app.applySettings()) return;
+    origin = $("open-expenses");
+    $("sheet-detail").checked = true;
+    openSheet(true);
+  };
   for (const id of ["library", "sheet"])
     $(id).addEventListener("close", () => {
+      if ($(id).open) return;
       if (id === "sheet") $("sheet-content").replaceChildren();
       if (origin?.getClientRects().length) origin.focus({ preventScroll: true });
     });
@@ -363,10 +493,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!app.applySettings()) return;
         origin = prefix === "open" ? trigger : $("files").querySelector("summary");
         $("files").open = false;
+        // La boîte de dialogue native restaure l’élément actif. Le bouton du
+        // menu vient de disparaître, son résumé est la cible visible.
+        origin.focus({ preventScroll: true });
         if (key === "library") guard(openLibrary)();
         else openSheet();
       };
     }
   }
-  window.LolaProjects = Object.freeze({ compare, sheetHTML });
+  window.LolaProjects = Object.freeze({ compare, sheetHTML, expenseReport, precise });
 });
