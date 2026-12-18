@@ -103,7 +103,7 @@
       `${label} · objectif de ${percent(p.required_return)} ${verdict.objective ? "atteint" : "non atteint"}`;
     const parts = [`La valeur actuelle nette (VAN) est de ${signed(a.van)} au rendement exigé.`];
     if (p.growth !== 0) {
-      parts.push(`À prix stable, l’enrichissement passerait de ${signed(a.gain)} à ${signed(flat.gain)}.`);
+      parts.push(`À prix stable, le gain serait de ${signed(flat.gain)}.`);
     } else parts.push("Le prix du bien est supposé stable.");
     if (a.worst_effort > p.effort_target + epsilon)
       parts.push(
