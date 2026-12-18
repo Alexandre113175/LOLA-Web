@@ -1,3555 +1,2495 @@
-/* =========================================================
- LOLA — IMMOBILIER & PATRIMOINE
- Interface et interactions
- Web V6.1
- ========================================================= */
-"use strict";
-document.addEventListener("DOMContentLoaded", () => {
-  if (!window.Finance || typeof window.Finance.defaults !== "function") return;
-  /* =====================================================
-   01 — ÉTAT DE L'APPLICATION
-   ===================================================== */
-  const $ = (id) => document.getElementById(id);
-  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
-  const state = {
-    inputs: Finance.defaults(),
-    residence: Finance.defaults(),
-    result: null,
-    page: "summary",
-    analysis: "performance",
-    settings: "quick",
-    period: "monthly",
-    showDetails: false,
-    buyLater: false,
-    delay: 5,
-    occupancyCosts: 0,
-    homeInsurance: 0,
-    futureRate: null,
-    futureEquity: null,
-    futureYears: null,
-    risk: {
-      start: 0,
-      months: 6,
-      rent_cut: 10,
-      cost_up: 20,
-      works: 15000,
-      exit_cut: 15,
-    },
-    optimization: {
-      price_reduction: 10000,
-      rent_increase: 100,
-      rate_reduction: 0.5,
-      duration_increase: 5,
-      equity_increase: 10000,
-    },
-  };
-  let draft = null;
-  let lastFocus = null;
-  let notificationTimer = null;
-  /* =====================================================
-   02 — FORMATAGE ET OUTILS
-   ===================================================== */
-  const euroFormatter = new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  });
-  const numberFormatter = new Intl.NumberFormat("fr-FR", {
-    maximumFractionDigits: 2,
-  });
-  function escape(value) {
-    return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
+/* LOLA 6.7.1 · base commune */
+:root {
+  --ink: #192a31;
+  --muted: #53636a;
+  --border: #dfdfd9;
+  --surface-soft: #f2f5f3;
+  --paper: #fffefa;
+  --sage: #335f52;
+  --gold: #967342;
+  --positive: #21654f;
+  --negative: #9d4038;
+  --serif: Georgia, "Times New Roman", serif;
+  --pad: clamp(22px, 2.55vw, 38px);
+  color: var(--ink);
+  background: #f6f4ee;
+  font:
+    15px/1.5 Manrope,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd {
+  margin: 0;
+}
+p,
+ul,
+dl {
+  margin-block: 10px;
+}
+h1,
+h2 {
+  font: 400 clamp(36px, 3.8vw, 55px)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: clamp(27px, 2.25vw, 36px);
+  letter-spacing: -0.032em;
+}
+h3 {
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  margin: 28px 0 14px;
+}
+h4 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+small,
+.caption,
+.field-help,
+.visual-note,
+.statement-note,
+.section-description {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+a {
+  color: var(--sage);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+button,
+summary {
+  cursor: pointer;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+  touch-action: manipulation;
+}
+button {
+  background: white;
+  border: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  min-height: 42px;
+}
+button:hover,
+summary:hover {
+  background: #ecf1ed;
+  color: var(--sage);
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #aa7027;
+  outline-offset: 3px;
+}
+main:focus,
+[tabindex="-1"]:focus {
+  outline: 0;
+}
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -12em;
+  z-index: 15;
+  background: white;
+  padding: 12px;
+}
+.skip:focus {
+  top: 8px;
+}
+.button-primary {
+  background: var(--sage);
+  color: white;
+  border: none;
+  padding: 14px 22px;
+  min-height: 50px;
+}
+.button-primary:hover {
+  color: white;
+  background: #214a40;
+}
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+  list-style: none;
+  min-height: 46px;
+  padding: 12px 4px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 6px 4px 4px;
+}
+details[open] > summary:after {
+  transform: rotate(225deg);
+  margin: 4px 6px 0 4px;
+}
+details {
+  border-block-start: 1px solid var(--border);
+  min-width: 0;
+}
+details[open] {
+  padding-bottom: 15px;
+}
+details[open] > summary {
+  color: var(--sage);
+}
+/* Navigation principale */
+.mast {
+  background: var(--paper);
+  border-bottom: 1px solid var(--border);
+}
+.mast-inner,
+main,
+.utilities,
+.wordmark,
+#spaces,
+.mode-switch,
+.intro,
+.tool,
+.overview-heading,
+.section-heading,
+.dialog-header,
+.section-toolbar,
+.cross-links {
+  display: flex;
+  align-items: center;
+}
+main {
+  display: block;
+  width: min(1180px, 92%);
+  margin: auto;
+  min-height: 80vh;
+}
+.mast-inner {
+  width: min(1360px, 93%);
+  margin: auto;
+  gap: 24px;
+  justify-content: space-between;
+  min-height: 84px;
+}
+.wordmark {
+  font: normal 31px var(--serif);
+  letter-spacing: 0.15em;
+  gap: 12px;
+}
+.wordmark svg {
+  color: var(--gold);
+}
+#spaces {
+  gap: clamp(14px, 2.4vw, 38px);
+}
+#spaces button,
+.mode-switch button,
+.tool,
+.section-navigation button,
+.analysis-navigation button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 0;
+}
+#spaces button {
+  height: 84px;
+  font-size: 15px;
+  border-bottom: 3px solid transparent;
+  padding-top: 3px;
+}
+#spaces button:hover,
+#spaces button.active,
+.section-navigation button.active,
+.analysis-navigation button.active {
+  color: var(--sage);
+  border-bottom-color: var(--sage);
+}
+.utilities {
+  gap: 9px;
+}
+.mode-switch {
+  border-radius: 24px;
+  padding: 4px;
+  background: #efeee8;
+}
+.mode-switch button {
+  padding: 0 13px;
+  min-height: 35px;
+  font-size: 13px;
+  border-radius: 20px;
+}
+.mode-switch button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 5px #1b2a3121;
+}
+.tool {
+  height: 42px;
+  width: 42px;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--ink);
+  min-height: 42px;
+}
+.tool:hover,
+#files[open] .tool {
+  background: var(--surface-soft);
+}
+.tool:after {
+  display: none;
+}
+#files {
+  position: relative;
+  border: 0;
+  padding: 0;
+}
+#files > div {
+  position: absolute;
+  right: 0;
+  top: 50px;
+  padding: 7px;
+  width: 225px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 6px 30px #19252d22;
+  z-index: 10;
+}
+#files button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+}
+#reset-project,
+.negative,
+.kpi-loss {
+  color: var(--negative);
+}
+#tax-summary {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.intro,
+#page-analysis > h1,
+#page-summary > h1 {
+  margin: clamp(26px, 3.2vw, 48px) 0 26px;
+  justify-content: space-between;
+}
+#settings-save-status {
+  font-size: 13px;
+  color: var(--muted);
+}
+#settings-save-status:before {
+  content: "";
+  display: inline-block;
+  background: #638675;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: 2px;
+}
+#settings-save-status[data-status="pending"]::before {
+  background: var(--gold);
+}
+#settings-save-status[data-status="error"] {
+  color: var(--negative);
+}
+#settings-save-status[data-status="error"]::before {
+  background: currentColor;
+}
+#tax-summary.tax-fallback {
+  color: #76432c;
+  border-bottom-color: #bc8d5b;
+  font-weight: 600;
+}
+.site-footer {
+  border-top: 1px solid var(--border);
+  margin: 50px 0 24px;
+  padding-top: 20px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.site-footer p {
+  margin: 0 0 0 auto;
+}
+/* Projet · les six entrées, puis la même source de données détaillée */
+#settings-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 32px clamp(25px, 3vw, 48px);
+  align-items: start;
+}
+.paper,
+#overview,
+.financial-section,
+#strategy-results {
+  border-radius: 22px;
+  box-shadow:
+    0 5px 20px #25291d06,
+    0 0 0 1px #2930290d;
+  background: var(--paper);
+  padding: var(--pad);
+  min-width: 0;
+}
+.basics > p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 8px 0 24px;
+}
+.form-grid,
+.tax-grid,
+.two-columns,
+.diagnostic-grid,
+.analysis-lead,
+.acquisition-ledgers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+.form-field,
+label,
+.input-wrapper,
+.tax-grid > *,
+.form-grid > * {
+  min-width: 0;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+}
+.input-wrapper {
+  position: relative;
+}
+input:not([type="checkbox"]),
+select {
+  display: block;
+  margin-top: 7px;
+  padding: 12px 14px;
+  max-width: 100%;
+  width: 100%;
+  min-height: 47px;
+  border: 1px solid #c6ccc6;
+  border-radius: 10px;
+  background: white;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+input:disabled,
+select:disabled {
+  color: var(--muted);
+  background: #eaece7;
+}
+.input-wrapper:has(.input-unit) input {
+  padding-right: 80px;
+}
+.input-unit {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+#inputs-quick input {
+  font-size: 20px;
+  font-weight: 550;
+  height: 55px;
+  padding-left: 17px;
+  padding-right: 48px;
+  background: #fcfcf9;
+}
+#inputs-quick input:focus,
+input:focus,
+select:focus {
+  background: white;
+  outline: 2px solid var(--sage);
+  outline-offset: 1px;
+}
+#inputs-quick input[aria-invalid="true"],
+input[aria-invalid="true"] {
+  border-color: var(--negative);
+}
+.form-group-title,
+.full-width,
+.ir-full {
+  grid-column: 1/-1;
+}
+.form-group-title {
+  margin: 12px 0 -6px;
+  color: var(--sage);
+}
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--sage);
+}
+.field-help {
+  margin-top: 5px;
+}
+.options {
+  grid-column: 1;
+  padding: 5px 4px;
+}
+.options h2 {
+  margin-bottom: 18px;
+}
+.options summary,
+#tax-project {
+  gap: 17px;
+  padding: 18px 8px;
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+}
+.options svg {
+  color: var(--sage);
+  flex: none;
+  width: 23px;
+  height: 23px;
+}
+.options summary span,
+#tax-project span {
+  flex: 1;
+  text-align: left;
+}
+.options small {
+  font-weight: 400;
+  margin-top: 1px;
+}
+.options details[open] {
+  padding-bottom: 26px;
+}
+.options details[open] > summary {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+#tax-project {
+  border-radius: 0;
+  border-width: 1px 0;
+  background: transparent;
+  width: 100%;
+}
+#tax-project:hover {
+  background: #ecf1ed;
+}
+#capex-editor {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#preview {
+  grid-column: 2;
+  grid-row: 1/3;
+  position: sticky;
+  top: 24px;
+  padding: 0 0 30px;
+  overflow: hidden;
+  background: white;
+}
+.panorama {
+  padding: 30px var(--pad);
+  background:
+    linear-gradient(95deg, #13242cef 3%, #152832c9 46%, #17283336),
+    linear-gradient(0deg, #16283278, transparent),
+    url("paris.jpg") center top/cover;
+  color: #fff;
+}
+.panorama > div {
+  color: #ffedce;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 28px;
+}
+.panorama button,
+.estimate-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  min-height: 34px;
+  color: inherit;
+}
+.panorama button:hover {
+  color: #ffedce;
+}
+.panorama strong {
+  font: normal clamp(38px, 3.7vw, 56px)/1.12 var(--serif);
+  letter-spacing: -0.028em;
+  display: block;
+  margin: 0 0 10px;
+}
+.panorama small {
+  color: #fff;
+}
+#preview i,
+.metric-help {
+  font: 600 12px/1 system-ui;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  border: 1px solid #abb8b2;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--muted);
+  vertical-align: middle;
+  padding: 0;
+  background: transparent;
+}
+#preview .panorama i,
+.overview-primary .metric-help {
+  color: #fff;
+  border-color: #ffffff8c;
+}
+.estimate {
+  padding: 12px var(--pad) 22px;
+}
+.estimate-row {
+  width: 100%;
+  border-radius: 0;
+  min-height: 51px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+}
+.estimate-row b {
+  font-size: 16px;
+  text-align: right;
+}
+#preview .estimate-row i {
+  margin-left: 4px;
+  width: 17px;
+  height: 17px;
+  font-size: 11px;
+}
+button.estimate-row:hover {
+  color: var(--sage);
+  background: var(--surface-soft);
+}
+.estimate small,
+.estimate p {
+  font-size: 12px;
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.estimate p:empty,
+#project-error:empty,
+#tax-error:empty {
+  display: none;
+}
+#quick-apply {
+  display: flex;
+  margin: auto;
+  width: calc(100% - var(--pad) * 2);
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+#project-error,
+#tax-error,
+#startup-error,
+.dirty #quick-preview {
+  color: var(--negative);
+  margin: 16px 0 0;
+}
+.dirty #quick-preview:not(:has(.estimate)),
+#startup-error {
+  padding: 20px;
+}
+.dirty #quick-preview:has(.estimate) {
+  color: inherit;
+  margin: 0;
+}
+/* Synthèse et analyse */
+.dashboard-navigation {
+  background: #f6f4ee;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+.section-navigation,
+.analysis-navigation,
+.segmented-control,
+.cross-links {
+  display: flex;
+  gap: 10px 25px;
+  flex-wrap: wrap;
+}
+.section-navigation,
+.analysis-navigation {
+  border-bottom: 1px solid #d3d4cc;
+}
+.section-navigation button,
+.analysis-navigation button {
+  min-height: 50px;
+  border-bottom: 2px solid transparent;
+}
+.reading-progress span {
+  display: block;
+  height: 2px;
+  background: #b5a48a;
+}
+#overview,
+.financial-section,
+#strategy-results {
+  margin: 26px 0;
+  scroll-margin-top: 75px;
+}
+#overview {
+  padding-top: 28px;
+}
+.overview-heading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.eyebrow,
+.overview-group > h3 {
+  display: none;
+}
+.overview-primary,
+.overview-pair,
+.overview-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.overview-primary,
+.analysis-lead,
+.strategy-winner {
+  background: linear-gradient(115deg, #18272f, #233e41);
+  color: white;
+  padding: var(--pad);
+  border-radius: 16px;
+  grid-template-columns: 1.1fr 1fr;
+}
+.overview-primary small,
+.analysis-lead .caption {
+  color: #e0e9e6;
+}
+.overview-primary strong,
+.analysis-lead strong,
+.reading-main strong {
+  display: block;
+  font: normal clamp(32px, 3.4vw, 50px)/1.16 var(--serif);
+  margin: 7px 0;
+  letter-spacing: -0.025em;
+}
+.overview-break-even {
+  border-left: 1px solid #ffffff40;
+  padding-left: var(--pad);
+}
+.overview-break-even strong {
+  color: #eed6b1;
+  font-size: clamp(30px, 3vw, 44px);
+}
+.overview-primary .kpi-loss {
+  color: #ffb9ab;
+}
+.overview-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.metric-help {
+  height: 28px;
+  width: 28px;
+}
+.metric-help:hover,
+.overview-primary .metric-help:hover {
+  background: #dceae3;
+  color: #1c3d33;
+}
+.overview-detail strong {
+  display: block;
+  font-size: clamp(22px, 2vw, 29px);
+  letter-spacing: -0.03em;
+  margin: 6px 0;
+}
+.overview-group {
+  padding: 24px 8px 10px;
+}
+.overview-group + .overview-group {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.section-heading {
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.section-heading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+.section-number {
+  flex: none;
+  white-space: nowrap;
+  font: italic 28px var(--serif);
+  color: #866538;
+  border-right: 1px solid var(--border);
+  padding-right: 18px;
+}
+.reading-lead,
+.visual-block,
+.interpretation,
+.metric-formula,
+.performance-visual,
+.ir-tip {
+  padding: 22px 26px;
+  background: var(--surface-soft);
+  border-radius: 13px;
+  margin: 18px 0;
+}
+.reading-lead {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+}
+.reading-main strong {
+  color: var(--sage);
+  font-size: 38px;
+}
+.reading-secondary > div,
+.diagnostic-item,
+.return-row > div:first-child,
+.return-conclusion,
+.ir-lines > div,
+.metric-calculation dl > div,
+.contribution-labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.reading-secondary b,
+.diagnostic-item strong,
+dd,
+.return-row strong {
+  font-weight: 650;
+  text-align: right;
+}
+.reading-secondary > div + div,
+.diagnostic-item,
+.return-conclusion,
+.ir-lines > div,
+.metric-calculation dl > div {
+  border-top: 1px solid var(--border);
+}
+.interpretation ul {
+  padding-left: 18px;
+}
+.interpretation li + li {
+  margin-top: 6px;
+}
+.interpretation,
+.statement,
+.chart-row,
+.cross-links,
+.section-description {
+  font-size: 14px;
+}
+.interpretation h3,
+.visual-block h3,
+.performance-visual h3,
+.metric-formula h3,
+.strategy-winner h3 {
+  margin-top: 0;
+}
+#empty-project,
+.section-toolbar,
+.cross-links {
+  margin: 20px 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.segmented-control {
+  gap: 4px;
+}
+.segmented-control .active {
+  background: var(--ink);
+  color: white;
+}
+.positive,
+.kpi-gain:not(.overview-primary *) {
+  color: var(--positive);
+}
+/* Tableaux et graphiques */
+.table-container,
+.lc-table,
+.statement {
+  overflow: auto;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+.table-container,
+.statement {
+  margin: 18px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.45;
+}
+th,
+td {
+  padding: 12px 14px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  vertical-align: middle;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+td:not(:first-child) {
+  white-space: nowrap;
+}
+.financial-table th {
+  white-space: nowrap;
+}
+thead th {
+  background: #edf0ee;
+  font-size: 13px;
+  color: #47575e;
+  font-weight: 600;
+}
+.financial-table thead th {
+  background: var(--ink);
+  color: white;
+}
+.statement-title {
+  margin: 0 0 14px;
+}
+.statement-group th,
+.subtotal > * {
+  background: #eeeee6;
+  font-weight: 650;
+}
+.total > * {
+  background: #20333b;
+  color: white;
+  font-weight: 650;
+}
+.total .metric-help {
+  color: white;
+}
+.statement-value {
+  font-weight: 600;
+}
+.statement-row .metric-help {
+  margin-left: 4px;
+}
+tbody tr:hover:not(.total) > * {
+  background: #f0f4ee;
+}
+tbody tr:hover:not(.total) .metric-help {
+  color: var(--ink);
+}
+.visual-total {
+  font-size: 25px;
+  font-weight: 650;
+  margin-bottom: 16px;
+}
+.contribution-bar,
+.stacked-bar,
+.return-track,
+.chart-track {
+  display: flex;
+  overflow: hidden;
+  background: #dedfd7;
+  height: 32px;
+  border-radius: 6px;
+}
+.contribution-tenant,
+.bar-tenant,
+.contribution-owner,
+.bar-owner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #456d61;
+  color: white;
+  font-size: 13px;
+}
+.contribution-owner,
+.bar-owner {
+  background: #263842;
+}
+.contribution-labels > div:last-child {
+  text-align: right;
+}
+.contribution-labels strong {
+  display: block;
+  font-size: 19px;
+}
+.return-track,
+.chart-track {
+  height: 10px;
+  position: relative;
+}
+.return-track i,
+.return-track b {
+  position: absolute;
+  height: 100%;
+  background: var(--sage);
+}
+.return-track i {
+  width: 2px;
+  background: #111;
+  z-index: 1;
+}
+.chart-fill,
+.legend-dot {
+  background: var(--sage);
+}
+.loss,
+.negative-fill,
+.return-track .loss {
+  background: var(--negative);
+}
+.return-row,
+.chart-row,
+.return-conclusion {
+  margin: 14px 0;
+}
+.chart-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 16px;
+}
+.chart-amount {
+  text-align: right;
+}
+.chart-legend,
+.legend-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+/* Explications et calcul du foyer */
+dialog {
+  color: var(--ink);
+  width: min(94vw, 640px);
+  max-width: 94vw;
+  max-height: 90dvh;
+  padding: 0 var(--pad) var(--pad);
+  border: 0;
+  border-radius: 20px;
+  overscroll-behavior: contain;
+  box-shadow: 0 20px 80px #101c2545;
+  font-size: 14px;
+}
+dialog::backdrop {
+  background: #11232b88;
+  backdrop-filter: blur(4px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.dialog-header {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 20px 0;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 3;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 15px;
+}
+.dialog-header h2 {
+  font-size: 29px;
+}
+.icon-button {
+  padding: 0;
+  width: 42px;
+  font-size: 23px;
+  border-radius: 50%;
+  flex: none;
+}
+#tax-dialog {
+  width: min(94vw, 1050px);
+}
+#tax-form {
+  display: grid;
+  gap: 20px 32px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tax-form > :not(section) {
+  grid-column: 1/-1;
+  margin: 0;
+}
+#tax-form h3 {
+  margin: 0 0 12px;
+  font: normal 25px var(--serif);
+}
+#tax-dialog details {
+  margin-top: 10px;
+}
+#tax-dialog summary {
+  font-size: 14px;
+}
+#tax-dialog input,
+#tax-dialog select {
+  padding: 10px;
+  font-size: 16px;
+}
+.tax-grid {
+  margin: 14px 0;
+  gap: 12px;
+  align-items: end;
+}
+.tax-grid small {
+  margin: 6px 0;
+  font-weight: 400;
+}
+#tax-fields .tax-grid {
+  align-items: start;
+}
+.ir-hero {
+  background: var(--ink);
+  color: white;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  margin-top: 15px;
+}
+.ir-hero strong {
+  font: normal 28px var(--serif);
+  margin: 5px 0;
+}
+#ir-live,
+#ir-lesson,
+#ir-check {
+  margin: 15px 0;
+}
+#ir-check button {
+  display: block;
+  margin-top: 8px;
+}
+#ir-next {
+  width: 100%;
+}
+#tax-error {
+  scroll-margin-top: 100px;
+}
+.notification {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: white;
+  z-index: 11;
+  padding: 12px 20px;
+  border-radius: 13px;
+  pointer-events: none;
+  width: max-content;
+  max-width: 90%;
+}
+@media (min-width: 930px) {
+  #tax-form > section {
+    min-width: 0;
   }
-  function valid(value) {
-    return value !== null && value !== undefined && Number.isFinite(value);
+  #ir-property {
+    border-left: 1px solid var(--border);
+    padding-left: 25px;
   }
-  function money(value) {
-    return valid(value) ? euroFormatter.format(value) : "—";
+}
+@media (max-width: 1100px) {
+  .mast-inner {
+    gap: 12px;
+    width: 96%;
   }
-  function signed(value) {
-    if (!valid(value)) return "—";
-    return value > 0 ? "+" + money(value) : money(value);
+  .wordmark {
+    font-size: 26px;
+    gap: 7px;
   }
-  function percent(value) {
-    return valid(value) ? numberFormatter.format(value) + " %" : "—";
+  #spaces {
+    gap: 14px;
   }
-  function number(value) {
-    return valid(value) ? numberFormatter.format(value) : "—";
+  #spaces button {
+    font-size: 14px;
   }
-  function multiple(value) {
-    return valid(value) ? numberFormatter.format(value) + "×" : "—";
+  main {
+    width: 94%;
   }
-  function duration(months) {
-    if (!Number.isInteger(months) || months < 0) return "Non atteint";
-    if (months === 0) return "Dès l’acquisition";
-    const years = Math.floor(months / 12),
-      rest = months % 12;
-    return [years ? years + (years === 1 ? " an" : " ans") : "", rest ? rest + " mois" : ""]
-      .filter(Boolean)
-      .join(" et ");
+  .form-grid {
+    gap: 16px;
   }
-  function monthly(value) {
-    return valid(value) ? signed(value) + " / mois" : "—";
+  #settings-panel {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 24px;
   }
-  function color(value) {
-    if (!valid(value)) return "";
-    return value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
+  .estimate-row b {
+    font-size: 15px;
   }
-  function html(id, content) {
-    const element = $(id);
-    if (element) {
-      element.innerHTML = content;
+}
+@media (max-width: 929px) {
+  .mast-inner {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 13px;
+    width: 92%;
+  }
+  #spaces {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 6vw;
+  }
+  #spaces button {
+    height: 55px;
+  }
+  #tax-form {
+    display: block;
+  }
+  #tax-form > section {
+    margin: 22px 0;
+  }
+  #tax-form .ir-actions {
+    margin: 15px 0;
+  }
+  .form-grid:not(#inputs-quick .form-grid),
+  .two-columns,
+  .acquisition-ledgers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #preview {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    padding: 0;
+  }
+  .panorama {
+    grid-row: 1/3;
+  }
+  #quick-preview:has(.panorama) {
+    display: contents;
+  }
+  #quick-apply {
+    margin-bottom: 22px;
+  }
+  .section-navigation,
+  .analysis-navigation {
+    column-gap: 15px;
+  }
+  .overview-metric-label {
+    font-size: 13px;
+  }
+  .overview-pair,
+  .overview-trio {
+    gap: 14px;
+  }
+  .reading-lead,
+  .visual-block,
+  .interpretation,
+  .metric-formula,
+  .performance-visual,
+  .ir-tip {
+    padding: 18px;
+  }
+  .reading-lead,
+  .analysis-lead {
+    gap: 12px;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --pad: 19px;
+    font-size: 14px;
+  }
+  main {
+    width: calc(100% - 30px);
+  }
+  .mast-inner {
+    width: calc(100% - 28px);
+    gap: 9px 0;
+  }
+  .wordmark {
+    font-size: 21px;
+    letter-spacing: 0.09em;
+  }
+  .wordmark svg {
+    width: 20px;
+    height: 27px;
+  }
+  .tool {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .mode-switch button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .utilities {
+    gap: 6px;
+  }
+  #spaces {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #spaces button {
+    font-size: 13px;
+    height: 44px;
+  }
+  #settings-save-status {
+    font-size: 11px;
+    max-width: 43%;
+    text-align: right;
+  }
+  .intro,
+  #page-analysis > h1,
+  #page-summary > h1 {
+    margin: 20px 2px;
+  }
+  .intro h1 {
+    font-size: 33px;
+  }
+  .basics h2,
+  .options h2 {
+    font-size: 24px;
+  }
+  .basics > p {
+    font-size: 13px;
+    margin: 6px 0 18px;
+  }
+  #inputs-quick label {
+    font-size: 13px;
+  }
+  #inputs-quick input {
+    font-size: 17px;
+    padding-left: 10px;
+    height: 47px;
+  }
+  .input-unit {
+    right: 11px;
+    font-size: 13px;
+  }
+  .form-grid,
+  .tax-grid,
+  .two-columns {
+    gap: 14px 12px;
+    align-items: end;
+  }
+  .tax-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #inputs-quick input {
+    padding-right: 36px;
+  }
+  #settings-panel {
+    gap: 18px;
+  }
+  #preview {
+    display: block;
+    padding-bottom: 20px;
+  }
+  #quick-apply {
+    margin: 0 auto;
+  }
+  .panorama {
+    padding-block: 20px;
+  }
+  .panorama > div {
+    margin-bottom: 10px;
+  }
+  .estimate-row {
+    min-height: 47px;
+  }
+  .estimate-row b {
+    max-width: 50%;
+  }
+  .section-navigation,
+  .analysis-navigation,
+  .cross-links {
+    gap: 4px 14px;
+    justify-content: flex-start;
+  }
+  .analysis-navigation button,
+  .section-navigation button {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .dashboard-navigation {
+    position: static;
+  }
+  #overview,
+  .financial-section,
+  #strategy-results {
+    scroll-margin-top: 14px;
+    margin: 18px 0;
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .overview-primary,
+  .reading-lead,
+  .analysis-lead,
+  .diagnostic-grid,
+  .overview-pair,
+  .overview-trio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .overview-break-even {
+    border: 0;
+    border-top: 1px solid #ffffff40;
+    padding: 13px 0 0;
+  }
+  .overview-primary strong {
+    font-size: 31px;
+  }
+  .overview-break-even strong {
+    font-size: 26px;
+  }
+  .overview-detail .overview-metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .overview-detail small {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .overview-detail strong {
+    font-size: 17px;
+    margin: 0;
+  }
+  .overview-metric-label {
+    gap: 6px;
+  }
+  .overview-group {
+    padding: 16px 0 6px;
+  }
+  .section-number {
+    border: none;
+    font-size: 20px;
+    padding: 0;
+  }
+  .section-heading {
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .section-heading p,
+  .contribution-labels,
+  .reading-secondary,
+  .reading-main {
+    font-size: 13px;
+  }
+  .contribution-labels strong {
+    font-size: 16px;
+  }
+  .section-heading h2 {
+    font-size: 24px;
+  }
+  .chart-row {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .chart-track {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .statement-table {
+    font-size: 13px;
+  }
+  th,
+  td {
+    padding: 10px 7px;
+  }
+  .segmented-control button {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .dialog-header {
+    padding: 13px 0;
+  }
+  .dialog-header h2 {
+    font-size: 25px;
+  }
+  .site-footer p {
+    margin: 0;
+  }
+}
+@media (max-width: 490px) {
+  .utilities {
+    display: contents;
+  }
+  .wordmark {
+    margin-right: auto;
+  }
+  .mode-switch {
+    order: 4;
+    flex-basis: 100%;
+    margin-bottom: 10px;
+  }
+  .mode-switch button {
+    flex: 1;
+    font-size: 13px;
+    min-height: 36px;
+  }
+  #files {
+    margin-left: 9px;
+  }
+  #spaces {
+    margin-top: -4px;
+  }
+  .intro h1 {
+    font-size: 30px;
+  }
+  .basics .form-grid {
+    align-items: stretch;
+  }
+  .basics .form-field {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #inputs-quick input {
+    font-size: 16px;
+  }
+  .reading-secondary > div,
+  .diagnostic-item,
+  .ir-lines > div,
+  .metric-calculation dl > div {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .reading-secondary b,
+  .diagnostic-item strong,
+  dd {
+    margin-left: auto;
+  }
+  .overview-detail .overview-metric {
+    grid-template-columns: 1fr;
+  }
+  .overview-detail strong {
+    font-size: 21px;
+  }
+  .overview-detail .overview-metric-label {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 355px) {
+  #spaces button {
+    font-size: 12px;
+  }
+  .wordmark {
+    font-size: 20px;
+  }
+  .intro h1 {
+    font-size: 27px;
+  }
+  .estimate-row {
+    font-size: 13px;
+  }
+  .estimate-row b {
+    max-width: 44%;
+    font-size: 14px;
+  }
+  .basics {
+    padding: 15px;
+  }
+  .segmented-control button {
+    padding: 6px;
+  }
+  .panorama strong {
+    font-size: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main > section:not([hidden]) {
+    animation: appear 0.18s ease-out;
+  }
+  @keyframes appear {
+    from {
+      transform: translateY(3px);
+      opacity: 0.75;
     }
   }
-  function text(id, content) {
-    const element = $(id);
-    if (element) {
-      element.textContent = content;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .mast,
+  .dashboard-navigation,
+  .analysis-navigation,
+  #quick-apply,
+  #settings-save-status,
+  .metric-help,
+  .skip {
+    display: none;
+  }
+  main {
+    width: 100%;
+  }
+  #preview {
+    position: static;
+  }
+  .table-container,
+  .statement {
+    overflow: visible;
+  }
+  * {
+    print-color-adjust: exact;
+  }
+  tr,
+  .reading-lead,
+  .overview-primary {
+    break-inside: avoid;
+  }
+}
+#provisional:empty {
+  display: none;
+}
+#provisional,
+#empty-analysis {
+  color: #79522f;
+}
+@media (min-width: 930px) and (min-height: 740px) {
+  .mast {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+  }
+  .dashboard-navigation {
+    top: 85px;
+  }
+  #overview,
+  .financial-section,
+  #strategy-results {
+    scroll-margin-top: 156px;
+  }
+  #preview {
+    top: 106px;
+  }
+  input,
+  select,
+  button,
+  summary,
+  svg[tabindex] {
+    scroll-margin-top: 148px;
+  }
+}
+@media (max-height: 810px) {
+  #preview {
+    position: static;
+  }
+}
+/* V6.5 • Navigation contextuelle. La synthèse reste une lecture continue. */
+.review {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  color: #785429;
+}
+.review summary {
+  scroll-margin-top: 20px;
+  font-size: 14px;
+}
+.review small {
+  margin: 0 0 10px;
+  max-width: 62ch;
+}
+.review button,
+.section-tools button,
+#field-return {
+  color: var(--sage);
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  padding: 8px 4px;
+  min-height: 44px;
+}
+.review button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+}
+.review button:hover,
+.section-tools button:hover,
+#field-return:hover {
+  background: #eaf0eb;
+}
+.section-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -8px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+#field-return {
+  line-height: 1.3;
+  text-align: left;
+  margin-top: 4px;
+}
+#field-error {
+  color: var(--negative);
+  font-weight: 600;
+  margin-top: 6px;
+}
+:is(#overview, .summary-stack section, #preview, h1)[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+#preview:has(.review[open]) {
+  position: static;
+}
+@media (max-width: 720px) {
+  #summary-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    border-block: 1px solid #d2d5cf;
+    counter-reset: questions;
+  }
+  #summary-navigation [data-scroll="overview"],
+  .wide-label {
+    display: none;
+  }
+  #summary-navigation button {
+    text-align: left;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    counter-increment: questions;
+  }
+  #summary-navigation button:before {
+    content: counter(questions, decimal-leading-zero);
+    color: #846239;
+    font: italic 16px var(--serif);
+  }
+  #summary-navigation button:nth-child(2),
+  #summary-navigation button:nth-child(3) {
+    border-bottom: 1px solid var(--border);
+  }
+  #summary-navigation button.active {
+    color: var(--sage);
+  }
+  .section-tools {
+    gap: 2px;
+    margin-bottom: 14px;
+  }
+  .section-tools button {
+    font-size: 12px;
+  }
+  .basics .form-field:has(#field-return),
+  .basics .form-field:has(#field-error) {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .options details[open] > div,
+  .review[open] button,
+  #field-return {
+    animation: appear 0.16s ease-out;
+  }
+  .button-primary svg,
+  .review button span {
+    transition: transform 0.16s ease;
+  }
+  .button-primary:hover svg {
+    transform: translateX(3px);
+  }
+  .review button:hover span {
+    transform: translate(2px, -2px);
+  }
+  .form-field:has(#field-return) input:focus {
+    animation: target-field 0.4s ease-out;
+  }
+  @keyframes target-field {
+    from {
+      box-shadow: 0 0 0 6px #52756830;
+    }
+    to {
+      box-shadow: 0 0 0 0 transparent;
     }
   }
-  function setKpi(id, content) {
-    const element = $(id);
-    if (!element) return;
-    const target = element.querySelector("strong") || element;
-    if (target.textContent !== String(content)) {
-      target.classList.remove("lola-value-update");
-      void target.offsetWidth;
-      target.classList.add("lola-value-update");
-    }
-    target.textContent = content;
-    target.classList.toggle("kpi-loss", /^\s*[-−]/.test(String(content)));
-    target.classList.toggle("kpi-gain", /^\s*\+/.test(String(content)));
-  }
-  function notify(message) {
-    let element = $("lola-notification");
-    if (!element) {
-      element = document.createElement("div");
-      element.id = "lola-notification";
-      element.className = "notification";
-      element.setAttribute("role", "status");
-      document.body.appendChild(element);
-    }
-    element.textContent = message;
-    element.hidden = false;
-    clearTimeout(notificationTimer);
-    notificationTimer = setTimeout(() => {
-      element.hidden = true;
-    }, 3000);
-  }
-  function bind(id, event, callback) {
-    const element = $(id);
-    if (element) {
-      element.addEventListener(event, callback);
-    }
-  }
-  function ensureContainer(id, parentId) {
-    if ($(id)) return $(id);
-    const parent = $(parentId);
-    if (!parent) return null;
-    const element = document.createElement("div");
-    element.id = id;
-    parent.appendChild(element);
-    return element;
-  }
-  /* =====================================================
-   03 — DICTIONNAIRE DES HYPOTHÈSES
-   ===================================================== */
-  function field(key, label, unit = "", help = "", options = {}) {
-    return {
-      key,
-      label,
-      unit,
-      help,
-      type: "number",
-      min: 0,
-      step: 1,
-      ...options,
-    };
-  }
-  function group(title) {
-    return { group: title };
-  }
-  const FIELDS = {
-    acquisition: [
-      group("Identification du bien"),
-      field("city", "Ville ou localisation", "", "", {
-        type: "text",
-      }),
-      group("Acquisition"),
-      field("price", "Prix d'achat", "€"),
-      field("surface", "Surface habitable", "m²", "", {
-        step: 0.1,
-      }),
-      field("notary", "Frais d'acquisition", "%", "Pourcentage appliqué au prix d'achat.", { step: 0.1 }),
-      field(
-        "acquisition_fee",
-        "Frais d'acquisition fixes",
-        "€",
-        "Facultatif. Remplace le pourcentage précédent.",
-        { optional: true },
-      ),
-      field(
-        "agency",
-        "Frais d'agence à votre charge",
-        "€",
-        "Ne pas les ajouter s'ils sont déjà inclus dans le prix.",
-      ),
-      group("Travaux et valorisation"),
-      field("works", "Travaux initiaux", "€"),
-      field("furniture", "Mobilier et équipements", "€"),
-      field(
-        "market_before_works",
-        "Valeur de marché avant travaux",
-        "€",
-        "Facultatif. À défaut, le prix d'achat est retenu.",
-        { optional: true },
-      ),
-      field(
-        "market_value",
-        "Valeur de marché après travaux",
-        "€",
-        "Facultatif. Les travaux ne sont pas automatiquement assimilés à une hausse de valeur.",
-        { optional: true },
-      ),
-    ],
-    financing: [
-      group("Structure du financement"),
-      field("equity", "Apport personnel", "€"),
-      field("bank", "Frais bancaires et garantie", "€"),
-      group("Conditions du crédit"),
-      field("years", "Durée du crédit", "ans", "", {
-        min: 1,
-        max: 50,
-      }),
-      field("rate", "Taux nominal annuel", "%", "", {
-        step: 0.01,
-      }),
-      field("insurance", "Taux annuel d'assurance", "%", "", {
-        step: 0.01,
-      }),
-      field(
-        "insurance_on_balance",
-        "Assurance sur capital restant dû",
-        "",
-        "Sinon, l'assurance est calculée sur le capital initial.",
-        { type: "checkbox" },
-      ),
-      field(
-        "ira",
-        "Indemnité de remboursement anticipé",
-        "%",
-        "Le moteur applique également le plafond français retenu.",
-        { step: 0.1 },
-      ),
-    ],
-    rental: [
-      group("Revenus locatifs"),
-      field("rent", "Loyer mensuel hors charges", "€"),
-      field("rent_growth", "Indexation annuelle des loyers", "%", "", {
-        min: -99,
-        step: 0.1,
-      }),
-      group("Occupation"),
-      field("vacancy", "Vacance locative annuelle", "mois", "", { max: 12, step: 0.5 }),
-      field("letting_delay", "Délai initial de mise en location", "mois"),
-      field(
-        "vacancy_actual",
-        "Modéliser une vacance calendaire",
-        "",
-        "Sinon, la vacance est répartie sur l'année.",
-        { type: "checkbox" },
-      ),
-      field("vacancy_start", "Dernier mois de la période de vacance", "", "", { min: 1, max: 12 }),
-    ],
-    expenses: [
-      group("Charges de détention"),
-      field("charges", "Copropriété non récupérable", "€/mois"),
-      field("tax", "Taxe foncière nette des récupérations", "€/an"),
-      field("upkeep", "Entretien et réparations", "€/an"),
-      field("pno", "Assurance propriétaire non occupant", "€/an"),
-      field("extra_annual", "Autres charges récurrentes", "€/an"),
-      group("Exploitation locative"),
-      field("management", "Gestion locative", "% loyers", "", {
-        step: 0.1,
-        max: 100,
-      }),
-      field("gli", "Garantie loyers impayés", "% loyers", "", {
-        step: 0.1,
-        max: 100,
-      }),
-      field(
-        "vacancy_charges",
-        "Charges supplémentaires pendant la vacance",
-        "€/mois",
-        "Charges récupérables ou dépenses supportées uniquement lorsque le logement est vide.",
-      ),
-      field("cost_growth", "Indexation annuelle des charges", "%", "", {
-        min: -99,
-        step: 0.1,
-      }),
-      group("Dépenses exceptionnelles"),
-      field("exceptional", "Travaux exceptionnels", "€"),
-      field("exceptional_year", "Année de réalisation", "an", "", {
-        min: 1,
-        max: 100,
-      }),
-    ],
-    resale: [
-      group("Horizon patrimonial"),
-      field("horizon", "Durée de détention", "ans", "", {
-        min: 1,
-        max: 50,
-      }),
-      field("growth", "Évolution annuelle du prix immobilier", "%", "", {
-        min: -99,
-        step: 0.1,
-      }),
-      group("Conditions de sortie"),
-      field(
-        "sell",
-        "Simuler une revente à l'horizon choisi",
-        "",
-        "Sinon, le patrimoine est valorisé sans frais de cession.",
-        { type: "checkbox" },
-      ),
-      field("sale_fee", "Frais de revente", "%", "", {
-        step: 0.1,
-        max: 100,
-      }),
-    ],
-    personal: [
-      group("Revenus et dépenses personnels"),
-      field(
-        "salary",
-        "Net à payer avant impôt du foyer",
-        "€/mois",
-        "Montant disponible pour le budget. Renseigne le net imposable séparément dans Revenus et fiscalité.",
-        { step: 0.01 },
-      ),
-      field(
-        "tax_income",
-        "IR du foyer hors projet",
-        "€/mois",
-        "IR du foyer hors projet. Pour le calculer, ouvre Revenus et fiscalité.",
-      ),
-      field("living", "Dépenses courantes hors logement et crédits", "€/mois"),
-      field(
-        "other_loans",
-        "Autres mensualités de crédit",
-        "€/mois",
-        "Indiquer les échéances assurance comprise.",
-      ),
-      group("Logement personnel"),
-      field("housing_rent", "Loyer personnel", "€/mois"),
-      field("housing_charges", "Charges du logement", "€/mois"),
-      field("housing_energy", "Énergie et eau", "€/mois"),
-      field("housing_insurance", "Assurance habitation", "€/mois"),
-      field("housing_growth", "Indexation annuelle du logement", "%", "", {
-        min: -99,
-        step: 0.1,
-      }),
-    ],
-    savings: [
-      group("Liquidités et épargne"),
-      field("initial_liquidity", "Liquidités disponibles avant projet", "€"),
-      field("minimum_reserve", "Réserve minimale à conserver", "€"),
-      field(
-        "savings_rate",
-        "Rendement annuel du placement alternatif",
-        "%",
-        "Taux net de frais, et net d’impôt pour la vue après fiscalité.",
-        { min: -99, step: 0.1 },
-      ),
-      field("inflation", "Inflation annuelle", "%", "", {
-        min: -99,
-        step: 0.1,
-      }),
-      group("Hypothèses bancaires"),
-      field(
-        "bank_rent_share",
-        "Part des loyers retenue par la banque",
-        "%",
-        "Appliquée au loyer brut contractuel, indépendamment de la vacance modélisée.",
-        {
-          max: 100,
-        },
-      ),
-      field("max_debt_ratio", "Taux d'endettement maximal", "%", "", {
-        max: 100,
-        step: 0.1,
-      }),
-    ],
-    objectives: [
-      group("Objectifs d'investissement"),
-      field(
-        "required_return",
-        "Rendement annuel exigé",
-        "%",
-        "Taux utilisé pour actualiser les flux et calculer la VAN.",
-        { min: -99, step: 0.1 },
-      ),
-      field("effort_target", "Effort mensuel maximal, travaux inclus", "€"),
-      field("equity_target", "Apport personnel maximal", "€", "", {
-        optional: true,
-      }),
-      field("gross_yield_target", "Rendement brut minimal", "%", "", {
-        step: 0.1,
-      }),
-      field(
-        "require_self_financing",
-        "Exiger un autofinancement cumulé",
-        "",
-        "Sur l'ensemble de la durée de détention.",
-        { type: "checkbox" },
-      ),
-    ],
-  };
-  /* =====================================================
-   04 — CONSTRUCTION DES FORMULAIRES
-   ===================================================== */
-  function fieldHtml(definition, values, prefix = "project") {
-    if (definition.group) {
-      return `
-        <h4 class="form-group-title">
-          ${escape(definition.group)}
-        </h4>
-      `;
-    }
-    const f = definition;
-    const id = `${prefix}-${f.key}`;
-    const value = values[f.key];
-    let control = "";
-    if (f.type === "checkbox") {
-      control = `
-        <label class="checkbox-label" for="${id}">
-          <input
-            id="${id}"
-            type="checkbox"
-            data-field="${f.key}"
-            ${value ? "checked" : ""}
-          >
-          ${escape(f.label)}
-        </label>
-      `;
-    } else if (f.type === "select") {
-      control = `
-        <label for="${id}">${escape(f.label)}</label>
-        <select id="${id}" data-field="${f.key}">
-          ${f.choices
-            .map(
-              ([v, label]) => `
-            <option
-              value="${escape(v)}"
-              ${v === value ? "selected" : ""}
-            >
-              ${escape(label)}
-            </option>
-          `,
-            )
-            .join("")}
-        </select>
-      `;
-    } else {
-      const numeric = f.type === "number";
-      control = `
-        <label for="${id}">
-          ${escape(f.label)}
-        </label>
-        <div class="input-wrapper ${f.unit ? "has-unit" : ""}">
-          <input
-            id="${id}"
-            data-field="${f.key}"
-            data-optional="${!!f.optional}"
-            type="${numeric ? "number" : "text"}"
-            ${numeric ? `inputmode="decimal"` : ""}
-            ${numeric ? `min="${f.min}"` : ""}
-            ${f.max !== undefined ? `max="${f.max}"` : ""}
-            ${numeric ? `step="${f.step}"` : ""}
-            value="${escape(value ?? "")}"
-            placeholder="${f.optional ? "Facultatif" : ""}"
-            autocomplete="off"
-          >
-          ${
-            f.unit
-              ? `
-            <span class="input-unit">
-              ${escape(f.unit)}
-            </span>
-          `
-              : ""
-          }
-        </div>
-      `;
-    }
-    return `
-      <div class="form-field ${f.type === "checkbox" ? "full-width" : ""}">
-        ${control}
-        ${
-          f.help
-            ? `
-          <span class="field-help">
-            ${escape(f.help)}
-          </span>
-        `
-            : ""
-        }
-      </div>
-    `;
-  }
-  function readField(element) {
-    if (element.type === "checkbox") {
-      return element.checked;
-    }
-    if (element.dataset.grouped === "true") {
-      const raw = element.value.replace(/[\s\u202f\u00a0]/g, "").replace(",", ".");
-      if (!raw && element.dataset.optional === "true") return null;
-      if (!raw && Number(element.getAttribute("min")) <= 0) {
-        element.removeAttribute("aria-invalid");
-        return 0;
-      }
-      const n = Number(raw);
-      const probe = document.createElement("input");
-      probe.type = "number";
-      for (const k of ["min", "max", "step"])
-        if (element.hasAttribute(k)) probe.setAttribute(k, element.getAttribute(k));
-      probe.value = raw;
-      if (
-        !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) ||
-        !Number.isFinite(n) ||
-        !probe.value ||
-        !probe.checkValidity()
-      ) {
-        element.setAttribute("aria-invalid", "true");
-        throw new Error("Vérifiez la valeur de " + (element.id || "ce champ"));
-      }
-      element.removeAttribute("aria-invalid");
-      return n;
-    }
-    if (element.type === "number") {
-      if (element.value === "" && !element.validity.badInput) {
-        if (element.dataset.optional === "true") return null;
-        if (Number(element.getAttribute("min")) <= 0) return 0;
-        element.setAttribute("aria-invalid", "true");
-        throw new Error(
-          "Renseignez " + (element.labels?.[0]?.textContent.trim() || element.id || "ce champ"),
-        );
-      }
-      if (!element.checkValidity()) {
-        element.setAttribute("aria-invalid", "true");
-        throw new Error("Vérifiez la valeur de " + element.id.replaceAll("-", " "));
-      }
-      element.removeAttribute("aria-invalid");
-      return Number(element.value);
-    }
-    return element.value;
-  }
-  function renderSettings() {
-    for (const [section, fields] of Object.entries(FIELDS)) {
-      const target = $(`inputs-${section}`);
-      if (!target) continue;
-      target.innerHTML = `
-        <div class="form-grid">
-          ${fields.map((f) => fieldHtml(f, draft)).join("")}
-        </div>
-      `;
-    }
-    const quickKeys = ["price", "rent", "equity", "works", "years", "rate"];
-    const definitions = Object.values(FIELDS).flat();
-    html("inputs-quick", '<div class="form-grid">' + quickKeys.map(key => fieldHtml(definitions.find(f => f.key === key), draft, "quick").replace('data-field=', 'data-quick-field=')).join("") + '</div>');
-    $("inputs-personal").insertAdjacentHTML(
-      "afterbegin",
-      '<button id="ir-personal" type="button">Calculer mon impôt sur le revenu</button><small class="field-help">Applique les hypothèses en cours avant le calcul.</small>',
-    );
-    bind("ir-personal", "click", () => {
-      if ($("settings-panel").classList.contains("dirty")) {
-        applySettings();
-        if ($("settings-panel").classList.contains("dirty")) return;
-      }
-      window.LolaInterface?.collapseSettings();
-      configureTax();
-    });
-    syncBudget();
-    renderCapexEvents();
-    showSettingsSection(state.settings);
-  }
-  function updateQuickPreview() {
-    try {
-      collectSettings();
-      const p = Finance.normalize(draft);
-      if (!p.price) { text("quick-preview", "Renseignez le prix pour obtenir une estimation."); return; }
-      const a = Finance.analyze(p).result;
-      html("quick-preview", '<small>ESTIMATION NON ENREGISTRÉE · ' + (p.afterTax ? 'APRÈS' : 'AVANT') + ' FISCALITÉ</small><div><span>Cash-flow mensuel</span><strong>' + signed(a.cf_month) + '</strong></div><div><span>Rentabilité brute</span><strong>' + percent(a.gross_yield) + '</strong></div><div><span>Coût total</span><strong>' + money(a.total) + '</strong></div>');
-    } catch (e) { text("quick-preview", "Vérifiez les hypothèses : " + e.message); }
-  }
-  let quickTimer;
-  $("settings-panel").addEventListener("input", e => {
-    const key = e.target.dataset.quickField || e.target.dataset.field;
-    if (!key) return;
-    const other = $(e.target.dataset.quickField ? "project-" + key : "quick-" + key);
-    if (other) other.value = e.target.value;
-    clearTimeout(quickTimer);
-    if (state.settings === "quick") quickTimer = setTimeout(updateQuickPreview, 300);
-  });
-  function renderCapexEvents() {
-    const parent = $("inputs-expenses");
-    if (!parent) return;
-    const old = $("capex-editor");
-    if (old) old.remove();
-    const container = document.createElement("div");
-    container.id = "capex-editor";
-    container.className = "financial-section";
-    container.innerHTML = `
-      <h3>Autres travaux futurs</h3>
-      <p class="section-description">
-        Ajoutez plusieurs dépenses à des échéances
-        différentes. Montants nominaux à la date des travaux.
-      </p>
-      <div id="capex-rows"></div>
-      <button type="button"
-        class="button-secondary"
-        id="add-capex">
-        + Ajouter une échéance
-      </button>
-    `;
-    parent.appendChild(container);
-    html(
-      "capex-rows",
-      draft.capex_events
-        .map(
-          ([year, amount], index) => `
-        <div class="form-grid" style="margin:20px 0">
-          <div class="form-field">
-            <label>Année</label>
-            <input
-              type="number"
-              min="1"
-              max="100"
-              step="1"
-              value="${year}"
-              data-capex-year="${index}"
-            >
-          </div>
-          <div class="form-field">
-            <label>Montant (€)</label>
-            <input
-              type="number"
-              min="0"
-              value="${amount}"
-              data-capex-amount="${index}"
-            >
-          </div>
-          <button
-            type="button"
-            class="text-button"
-            data-remove-capex="${index}"
-          >
-            Supprimer cette échéance
-          </button>
-        </div>
-      `,
-        )
-        .join(""),
-    );
-    bind("add-capex", "click", () => {
-      try {
-        collectSettings();
-        draft.capex_events.push([5, 0]);
-        renderCapexEvents();
-      } catch (error) {
-        notify(error.message);
-      }
-    });
-    $$("[data-remove-capex]").forEach((button) => {
-      button.addEventListener("click", () => {
-        try {
-          collectSettings();
-          draft.capex_events.splice(Number(button.dataset.removeCapex), 1);
-          renderCapexEvents();
-        } catch (error) {
-          notify(error.message);
-        }
-      });
-    });
-  }
-  function collectSettings() {
-    const panel = $("settings-panel");
-    if (!panel || !draft) return;
-    panel.querySelectorAll("[data-field]").forEach((element) => {
-      if (!element.disabled) draft[element.dataset.field] = readField(element);
-    });
-    panel.querySelectorAll("[data-capex-year]").forEach((element) => {
-      draft.capex_events[Number(element.dataset.capexYear)][0] = readField(element);
-    });
-    panel.querySelectorAll("[data-capex-amount]").forEach((element) => {
-      draft.capex_events[Number(element.dataset.capexAmount)][1] = readField(element);
-    });
-  }
-  /* =====================================================
-   05 — PANNEAU DES HYPOTHÈSES
-   ===================================================== */
-  function showSettingsSection(section) {
-    state.settings = section;
-    $$("[data-settings]").forEach((button) => {
-      const active = button.dataset.settings === section;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
-    ["quick", ...Object.keys(FIELDS)].forEach((key) => {
-      const element = $(`settings-${key}`);
-      if (element) {
-        element.hidden = key !== section;
-      }
-    });
-    const body = document.querySelector(".settings-body");
-    if (body) body.scrollTop = 0;
-    const keys = ["quick", ...Object.keys(FIELDS)];
-    const index = keys.indexOf(section);
-    text("settings-step", `${index + 1} / ${keys.length}`);
-    if ($("settings-progress-bar"))
-      $("settings-progress-bar").style.width = `${((index + 1) / keys.length) * 100}%`;
-    if ($("previous-settings")) $("previous-settings").disabled = index <= 0;
-    if ($("next-settings")) $("next-settings").disabled = index >= keys.length - 1;
-    if (section === "quick") updateQuickPreview();
-  }
-  const mobileSettings = window.matchMedia("(max-width: 950px)");
-  function openSettings() {
-    lastFocus = document.activeElement;
-    if (!draft) {
-      draft = JSON.parse(JSON.stringify(state.inputs));
-      renderSettings();
-    }
-    $("settings-panel").hidden = false;
-    if (mobileSettings.matches) {
-      $("settings-overlay").hidden = false;
-      document.body.classList.add("settings-open");
-      $("main-content").inert = true;
-      $("settings-panel").setAttribute("aria-modal", "true");
-      $("close-settings")?.focus();
-    }
-  }
-  function closeSettings() {
-    $("settings-panel").hidden = mobileSettings.matches;
-    $("settings-overlay").hidden = true;
-    document.body.classList.remove("settings-open");
-    $("main-content").inert = false;
-    $("settings-panel").removeAttribute("aria-modal");
-    if (mobileSettings.matches) lastFocus?.focus();
-  }
-  function refreshDraft() {
-    draft = JSON.parse(JSON.stringify(state.inputs));
-    renderSettings();
-  }
-  mobileSettings.addEventListener("change", closeSettings);
-  function applySettings() {
-    try {
-      collectSettings();
-      const next = Finance.normalize(draft);
-      // Vérification avant de remplacer
-      // les hypothèses actuellement validées.
-      const nextResult = Finance.analyze(next);
-      state.inputs = next;
-      state.result = nextResult;
-      if (state.buyLater && state.delay >= next.horizon) state.buyLater = false;
-      refreshDraft();
-      closeSettings();
-      renderCurrentPage();
-      persist();
-      markSettingsSaved();
-      notify("Hypothèses actualisées");
-      return true;
-    } catch (error) {
-      notify(error.message);
-      return false;
-    }
-  }
-  function markSettingsSaved() {
-    $("settings-panel")?.classList.remove("dirty");
-    text("settings-save-status", "Hypothèses appliquées");
-  }
-  function resetProject() {
-    if (!window.confirm("Réinitialiser toutes les hypothèses du projet ?")) return;
-    state.inputs = Finance.defaults();
-    state.residence = Finance.defaults();
-    state.buyLater = false;
-    state.delay = 5;
-    state.occupancyCosts = 0;
-    state.homeInsurance = 0;
-    state.futureRate = null;
-    state.futureEquity = null;
-    state.futureYears = null;
-    refreshDraft();
-    closeSettings();
-    recalculate();
-    markSettingsSaved();
-    notify("Projet réinitialisé");
-  }
-  /* =====================================================
-   06 — NAVIGATION
-   ===================================================== */
-  function showPage(page, scroll = true) {
-    if (!["summary", "analysis", "strategy"].includes(page)) return;
-    state.page = page;
-    $$("[data-page]").forEach((button) => {
-      const active = button.dataset.page === page;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", String(active));
-    });
-    ["summary", "analysis", "strategy"].forEach((key) => {
-      const element = $(`page-${key}`);
-      if (element) {
-        element.hidden = key !== page;
-      }
-    });
-    renderCurrentPage();
-    const activePage = $(`page-${page}`);
-    if (activePage && scroll) {
-      activePage.classList.remove("lola-enter");
-      void activePage.offsetWidth;
-      activePage.classList.add("lola-enter");
-    }
-    if (scroll) {
-      window.scrollTo({
-        top: 0,
-        behavior: "instant",
-      });
-    }
-  }
-  function showAnalysis(section) {
-    if (!["performance", "risk", "optimization"].includes(section)) return;
-    state.analysis = section;
-    $$("[data-analysis]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.analysis === section);
-    });
-    ["performance", "risk", "optimization"].forEach((key) => {
-      const element = $(`analysis-${key}`) || $(`analysis-section-${key}`);
-      if (element) {
-        element.hidden = key !== section;
-      }
-    });
-    renderAnalysis();
-  }
-  /* =====================================================
-   07 — COMPOSANTS FINANCIERS
-   ===================================================== */
-  function row(label, value, type = "", metric = "") {
-    return `
-      <tr class="statement-row ${escape(type)}">
-        <th scope="row" class="statement-label">
-          ${escape(label)}
-          ${
-            metric
-              ? `
-            <button
-              type="button"
-              class="metric-help"
-              data-metric="${escape(metric)}"
-              aria-label="Comprendre ${escape(label)}"
-            >?</button>
-          `
-              : ""
-          }
-        </th>
-        <td class="statement-value">
-          ${escape(value)}
-        </td>
-      </tr>
-    `;
-  }
-  function statement(title, rows, note = "") {
-    return `
-      <div class="statement">
-        ${
-          title
-            ? `
-          <h3 class="statement-title">
-            ${escape(title)}
-          </h3>
-        `
-            : ""
-        }
-        <table class="statement-table" aria-label="${escape(title || "Détail financier")}">
-        <thead><tr><th scope="col">Poste financier</th><th scope="col">Valeur</th></tr></thead>
-        <tbody>${rows
-          .map((r) => {
-            if (r.group) {
-              return `
-              <tr class="statement-group"><th colspan="2" scope="rowgroup">
-                ${escape(r.group)}
-              </th></tr>
-            `;
-            }
-            return row(...r);
-          })
-          .join("")}</tbody></table>
-        ${
-          note
-            ? `
-          <p class="statement-note">
-            ${escape(note)}
-          </p>
-        `
-            : ""
-        }
-      </div>
-    `;
-  }
-  function interpretation(items, title = "Ce que cela signifie") {
-    return `
-      <div class="interpretation">
-        <h3>${escape(title)}</h3>
-        <ul>
-          ${items
-            .map(
-              (item) => `
-            <li>${escape(item)}</li>
-          `,
-            )
-            .join("")}
-        </ul>
-      </div>
-    `;
-  }
-  function table(headers, rows) {
-    return `
-      <div class="table-container">
-        <table class="financial-table">
-          <thead>
-            <tr>
-              ${headers
-                .map(
-                  (header) => `
-                <th scope="col">
-                  ${escape(header)}
-                </th>
-              `,
-                )
-                .join("")}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows
-              .map((r) => {
-                const cells = Array.isArray(r) ? r : r.cells;
-                const type = Array.isArray(r) ? "" : r.type || "";
-                return `
-                <tr class="${escape(type)}">
-                  ${cells
-                    .map(
-                      (cell) => `
-                    <td>${escape(cell)}</td>
-                  `,
-                    )
-                    .join("")}
-                </tr>
-              `;
-              })
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-  function chapter(number, title, description, content) {
-    return `
-      <section class="financial-section">
-        <div class="section-heading">
-          <span class="section-number">
-            ${escape(number)}
-          </span>
-          <div>
-            <h2>${escape(title)}</h2>
-            <p>${escape(description)}</p>
-          </div>
-        </div>
-        ${content}
-      </section>
-    `;
-  }
-  /* =====================================================
-   08 — DÉFINITIONS DES INDICATEURS
-   ===================================================== */
-  const METRICS = {
-    equity: {
-      title: "Apport personnel",
-      paragraphs: [
-        "Capital mobilisé à l’achat, plafonné au coût total. Conservez une réserve pour les mois déficitaires. Un apport nul peut rendre le TRI inexploitable.",
-      ],
-      formula: "Coût immobilier + frais de financement − emprunt",
-      calculation: (a) => [
-        ["Total à financer", money(a.total)],
-        ["Dette", money(a.debt)],
-        ["Apport", money(a.equity)],
-      ],
-    },
-    irr: {
-      title: "Taux de rendement interne",
-      paragraphs: [
-        "Le TRI mesure le rendement annualisé des capitaux personnels engagés dans le projet.",
-        "Il tient compte de l’apport, des flux mensuels et de la valeur terminale selon le mode fiscal. Il diffère du rendement locatif. Par exemple, 10 000 € investis puis 11 000 € récupérés après un an sans autre flux donnent 10 %.",
-        "Lorsque le moteur ne peut pas établir un TRI unique, la valeur est indisponible : privilégier la VAN.",
-      ],
-      formula:
-        "0 = − apport + Σ [cash-flow du mois / (1 + TRI)^(mois/12)] + valeur nette terminale / (1 + TRI)^durée",
-      calculation: (a, p) => [
-        ["Apport initial", money(a.equity)],
-        ["Flux immobiliers cumulés (non actualisés)", signed(a.distributions - a.effort)],
-        ["Valeur nette terminale", money(a.exit)],
-        ["Durée de détention", p.horizon + " ans"],
-        ["TRI annualisé", percent(a.irr)],
-      ],
-    },
-    van: {
-      title: "Valeur actuelle nette",
-      paragraphs: [
-        "La VAN actualise tous les flux futurs au rendement annuel exigé.",
-        "Une VAN positive indique que le projet dépasse ce rendement cible selon les hypothèses retenues.",
-        "Une VAN négative ne signifie pas nécessairement une perte nominale.",
-      ],
-    },
-    noi: {
-      title: "Net Operating Income",
-      paragraphs: [
-        "Le NOI correspond aux loyers encaissés diminués des charges d'exploitation.",
-        "Il exclut les intérêts, le remboursement du capital, l'assurance emprunteur et les travaux exceptionnels.",
-      ],
-    },
-    dscr: {
-      title: "Debt Service Coverage Ratio",
-      paragraphs: [
-        "DSCR = NOI / service de la dette.",
-        "Un ratio inférieur à 1 signifie que les revenus nets d'exploitation ne couvrent pas entièrement les échéances bancaires.",
-        "Les travaux exceptionnels ne sont pas inclus dans cet indicateur.",
-      ],
-    },
-    ltv: {
-      title: "Loan to Value",
-      paragraphs: [
-        "La LTV rapporte la dette initiale à la valeur de marché du bien.",
-        "Elle mesure le niveau d'endettement par rapport à la valeur de la garantie.",
-      ],
-    },
-    gain: {
-      title: "Enrichissement net",
-      paragraphs: [
-        "Valeur nette terminale + cash-flows cumulés − apport initial.",
-        "Le remboursement du capital n'est pas déduit une seconde fois : il réduit déjà la dette restante.",
-        "Le résultat nominal intègre l’impôt uniquement en mode après fiscalité.",
-      ],
-      formula: "Valeur nette terminale + excédents encaissés − apport − efforts cumulés",
-      calculation: (a) => [
-        ["Valeur nette terminale", money(a.exit)],
-        ["Excédents encaissés", signed(a.distributions)],
-        ["Apport", signed(-a.equity)],
-        ["Efforts cumulés", signed(-a.effort)],
-        ["Enrichissement net", signed(a.gain)],
-      ],
-    },
-    breakeven: {
-      title: "Seuil de rentabilité nominale",
-      paragraphs: [
-        "C’est le premier mois où la valeur nette du projet, ajoutée aux flux de trésorerie déjà encaissés, couvre tout le capital personnel engagé.",
-        "Le calcul est réalisé mensuellement, selon les paramètres de valorisation, de financement et de sortie du projet. Le seuil suppose toujours une cession, même si le bilan conserve le bien. En mode fiscal, la projection s’arrête à la dernière année éligible.",
-        "Il ne s’agit ni de la durée de remboursement du prêt ni du point où le cash-flow mensuel devient positif. Le seuil tient compte du mode fiscal, hors coût d’opportunité. Le seuil peut être franchi puis perdu, par exemple après des travaux.",
-      ],
-      formula: "Premier mois m avec : valeur nette terminale(m) + cash-flows cumulés(m) − apport ≥ 0",
-      calculation: (a, p) => {
-        const rows = [
-          ["Premier seuil", duration(a.be)],
-          ["Seuil durable sur la projection", duration(a.stable)],
-          ["Projection calculée", a.limit + " ans"],
-        ];
-        if (a.be !== null) {
-          const gainAt = a.saleGains[a.be];
-          rows.splice(1, 0, ["Gain au seuil", signed(gainAt)]);
-        }
-        return rows;
-      },
-    },
-    netyield: {
-      title: "Rentabilité nette de charges",
-      paragraphs: [
-        "Revenu net de la première année après vacance et charges courantes, rapporté au coût de mise en location. Hors travaux exceptionnels, dette et impôt sur les revenus. Un délai de location peut dégrader cette première année.",
-      ],
-      formula: "(Loyers encaissés − charges courantes) / coût immobilier × 100",
-      calculation: (a) => [
-        ["Revenu net d’exploitation", money(a.noi)],
-        ["Coût immobilier", money(a.acquisition_cost)],
-        ["Rendement net de charges", percent(a.net_yield)],
-      ],
-    },
-    grossyield: {
-      title: "Rentabilité locative brute",
-      paragraphs: [
-        "Elle rapporte douze mois de loyer contractuel au coût immobilier initial, hors frais de financement. Cette convention est cohérente avec le rendement brut utilisé dans les objectifs et l’analyse financière de LOLA.",
-        "Elle exclut la vacance, les charges récurrentes, les intérêts, la fiscalité et les gains de revente. Le TRI mesure à la place le rendement des capitaux personnels sur l’ensemble de la détention.",
-      ],
-      formula: "(Loyer mensuel × 12) / coût immobilier × 100",
-      calculation: (a, p) => [
-        ["Loyer annuel théorique", money(p.rent * 12)],
-        ["Coût immobilier", money(a.acquisition_cost)],
-        ["Sur prix seul", percent(a.gross_price)],
-        ["Rentabilité brute", percent(a.gross_yield)],
-      ],
-    },
-    debtratio: {
-      title: "Taux d’endettement après projet",
-      paragraphs: [
-        "Cet indicateur estime le taux d’effort bancaire : toutes les mensualités de crédit, assurance comprise, sont rapportées aux revenus nets avant impôt augmentés des loyers retenus par la banque.",
-        "HCSF : 35 % et 25 ans en principe, différé supplémentaire de deux ans sous conditions. Flexibilité de 20 % de la production trimestrielle, sans droit individuel ni refus automatique. La part bancaire modifiable est appliquée au loyer brut contractuel (70 % par défaut). La vacance locative affecte le cash-flow, mais n’est pas déduite une seconde fois du loyer bancaire.",
-        "Les dépenses courantes, dont le loyer personnel, restent dans le budget et peuvent affecter l’analyse du reste à vivre. Le seuil bancaire sélectionné est indicatif ; la banque peut appliquer d’autres critères.",
-      ],
-      formula:
-        "(Autres crédits + charge annuelle maximale du prêt / 12) / (revenus nets avant impôt + loyer brut × part retenue) × 100",
-      calculation: (a, p, d) => {
-        const b = d.borrowing;
-        return [
-          ["Revenus nets avant impôt", money(p.salary)],
-          ["Loyer brut retenu à " + percent(p.bank_rent_share), money(b.recognized_rent)],
-          ["Revenus pris en compte", money(b.income)],
-          ["Autres crédits (assurance comprise)", money(p.other_loans)],
-          ["Crédit locatif (assurance comprise)", money(b.existing_payments - p.other_loans)],
-          ["Total mensualités", money(b.existing_payments)],
-          ["Taux d’endettement", percent(b.debt_ratio)],
-          ["Seuil bancaire paramétré", percent(p.max_debt_ratio)],
-        ];
-      },
-    },
-    propertynet: {
-      title: "Valeur nette immobilière",
-      paragraphs: [
-        "Part du bien détenue après déduction du prêt. Le produit de cession déduit aussi les frais, les indemnités et, en mode fiscal, l’impôt de sortie.",
-      ],
-      formula: "Valeur estimée − capital restant dû",
-      calculation: (a) => [
-        ["Valeur", money(a.value)],
-        ["Dette", money(a.remaining)],
-        ["Valeur nette", money(a.property_equity)],
-        ["Produit si vente", money(a.finalSale.net)],
-      ],
-    },
-    alternative: {
-      title: "Avantage immobilier / placement",
-      paragraphs: [
-        "Le simulateur compare deux stratégies mobilisant exactement les mêmes capitaux personnels aux mêmes dates.",
-        "Dans la stratégie financière, l'apport initial et chaque effort de trésorerie immobilier sont investis au taux de placement choisi.",
-        "Dans la stratégie immobilière, les excédents de trésorerie sont également capitalisés à ce même taux.",
-        "L'écart final est positif lorsque l'immobilier crée davantage de patrimoine que le placement alternatif.",
-        "La comparaison ne signifie pas que les deux stratégies présentent le même risque ou la même liquidité.",
-      ],
-    },
-    leverage: {
-      title: "Effet de levier bancaire",
-      paragraphs: [
-        "Écart entre le TRI des capitaux personnels et le TRI économique du bien sans financement bancaire.",
-        "Un écart positif traduit une amélioration du rendement annualisé grâce à la structure de financement.",
-        "Le levier peut améliorer le rendement tout en dégradant la trésorerie.",
-      ],
-    },
-    caprate: {
-      title: "Taux de capitalisation",
-      paragraphs: [
-        "Cap Rate = NOI de première année / valeur de marché du bien.",
-        "Il permet de comparer le rendement opérationnel du bien à celui d'actifs immobiliers comparables.",
-      ],
-    },
-    reserve: {
-      title: "Réserve de trésorerie nécessaire",
-      paragraphs: [
-        "Montant nécessaire pour absorber le déficit cumulé maximal des flux mensuels.",
-        "Le calcul suppose que l'épargne personnelle disponible est conservée et mobilisable.",
-        "Il ne constitue pas une garantie contre tous les risques futurs.",
-      ],
-    },
-    cashflow: {
-      title: "Cash-flow immobilier",
-      paragraphs: [
-        "Loyers encaissés − charges − travaux exceptionnels − échéances bancaires.",
-        "Il mesure les liquidités réellement générées ou consommées par le projet.",
-        "Un cash-flow négatif peut coexister avec un enrichissement patrimonial positif.",
-      ],
-      formula:
-        "(Loyers encaissés − charges − travaux exceptionnels − service de la dette − impôt éventuel) / 12 sur l’année 1",
-      calculation: (a) => [
-        ["Loyers encaissés / mois", money(Finance.mean(a.rent_series.slice(0, 12)))],
-        ["Charges d’exploitation / mois", signed(-Finance.mean(a.opex_series.slice(0, 12)))],
-        ["Travaux exceptionnels / mois", signed(-Finance.mean(a.capex_series.slice(0, 12)))],
-        ["Crédit et assurance / mois", signed(-Finance.mean(a.service_series.slice(0, 12)))],
-        ["IR et PS estimés / mois", signed(-Finance.mean(a.taxes.slice(0, 12)))],
-        ["Cash-flow mensuel moyen", monthly(a.cf_month)],
-      ],
-    },
-  };
-  function openMetric(key) {
-    const metric = METRICS[key];
-    if (!metric) return;
-    let dialog = $("metric-dialog");
-    if (!dialog) {
-      dialog = document.createElement("dialog");
-      dialog.id = "metric-dialog";
-      dialog.className = "metric-dialog";
-      document.body.appendChild(dialog);
-    }
-    const a = state.result?.result;
-    const p = state.inputs;
-    const calculation = metric.calculation && a && p.price > 0 ? metric.calculation(a, p, state.result) : [];
-    dialog.setAttribute("aria-labelledby", "metric-title");
-    dialog.innerHTML = `
-      <div class="dialog-header">
-        <h2 id="metric-title">${escape(metric.title)}</h2>
-        <button
-          type="button"
-          class="icon-button"
-          aria-label="Fermer"
-          id="close-metric-dialog"
-        >×</button>
-      </div>
-      <div id="metric-dialog-content">
-        ${metric.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}
-        ${metric.formula ? `<div class="metric-formula"><h3>Formule</h3><p>${escape(metric.formula)}</p></div>` : ""}
-        ${calculation.length ? `<div class="metric-calculation"><h3>Calcul avec vos hypothèses</h3><dl>${calculation.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></div>` : ""}
-      </div>
-    `;
-    bind("close-metric-dialog", "click", () => {
-      dialog.close();
-    });
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    }
-  }
-  /* =====================================================
-   09 — SYNTHÈSE DU PROJET
-   ===================================================== */
-  // Les hypothèses non encore appliquées dans le panneau restent dans draft.
-  const form = $("tax-form"),
-    control = (name) => form.elements.namedItem(name);
-  const irSteps = ["ir-home", "ir-property", "ir-review"];
-  let irStep = 0;
-  const byRegime = [
-    [
-      "real",
-      "eligibleWorks",
-      "Travaux déductibles à l’achat (€)",
-      "Seulement la part justifiée des travaux initiaux de réparation, entretien ou amélioration. Hors reconstruction et agrandissement. Laisse 0 en cas de doute.",
-    ],
-    [
-      "real",
-      "globalIncome",
-      "Revenu imposable annuel hors projet (€)",
-      "Base disponible pour absorber le déficit foncier. Avec la méthode par revenus, LOLA la calcule.",
-    ],
-    [
-      "bic lmnp",
-      "professionalIncome",
-      "Revenus professionnels annuels du foyer (€)",
-      "Après frais professionnels. Au-delà de 23 000 € de recettes et si celles-ci excèdent les revenus professionnels retenus, le statut professionnel doit être vérifié.",
-    ],
-    [
-      "bic lmnp",
-      "provisions",
-      "Charges récupérées par mois (€)",
-      "Provisions facturées au locataire en plus du loyer hors charges. Elles comptent dans les recettes et sont supposées reversées.",
-    ],
-    [
-      "bic lmnp",
-      "cfe",
-      "CFE annuelle dès l’an 2 (€)",
-      "La cotisation foncière des entreprises dépend de la commune et des exonérations. Indique le montant estimé si tu y es soumis.",
-    ],
-    [
-      "bic lmnp",
-      "accounting",
-      "Comptabilité annuelle (€)",
-      "Honoraires payés à ton comptable. Ne les saisis pas une seconde fois dans les charges.",
-    ],
-    [
-      "lmnp",
-      "land",
-      "Part du terrain (%)",
-      "Le terrain ne s’amortit pas. Estime sa part dans le prix à partir de références locales.",
-    ],
-    ["lmnp", "buildingYears", "Bâtiment (ans)", "Durée moyenne d’utilisation estimée hors terrain."],
-    ["lmnp", "worksYears", "Travaux (ans)", "Durée des travaux initiaux supposés immobilisés."],
-    ["lmnp", "furnitureYears", "Mobilier (ans)", "Durée d’utilisation des meubles et équipements."],
-  ];
-  function amount(key, empty = 0) {
-    const el = control(key),
-      raw = el.value.replace(/\s/g, "").replace(",", ".");
-    if (!raw) return empty;
-    if (!/^\d+(?:\.\d{1,2})?$/.test(raw) || !Number.isFinite(Number(raw))) {
-      throw Error("Vérifie le montant « " + el.closest("label").firstChild.textContent.trim() + " ».");
-    }
-    return Number(raw);
-  }
-  function readHome() {
-    const family = control("family").value,
-      couple = family === "couple";
-    if (amount("wage", null) === null || (couple && amount("partner", null) === null))
-      throw Error("Renseigne le salaire net imposable de chaque déclarant, ou 0 en l’absence de salaire.");
-    return Fiscality.household({
-      family,
-      children: amount("children"),
-      period: control("period").value,
-      wage: amount("wage"),
-      partner: couple ? amount("partner") : 0,
-      actual: amount("actual", null),
-      partnerActual: couple ? amount("partnerActual", null) : null,
-      other: amount("other"),
-      deductions: amount("deductions"),
-      reductions: amount("reductions"),
-      credits: amount("credits"),
-    });
-  }
-  function lines(entries) {
-    return (
-      '<dl class="ir-lines">' +
-      entries.map(([k, v]) => "<div><dt>" + escape(k) + "</dt><dd>" + escape(v) + "</dd></div>").join("") +
-      "</dl>"
-    );
-  }
-  function homeDetail(home, r) {
-    const first = home.first,
-      second = home.second;
-    return (
-      '<details class="ir-detail"><summary>Comprendre mon calcul, tranche par tranche</summary>' +
-      lines([
-        ["Salaires nets imposables annuels", money(first.gross + second.gross)],
-        ["Frais professionnels", signed(-first.costs - second.costs)],
-        ["Autres revenus nets", money(home.input.other)],
-        ["Charges déductibles", signed(-home.input.deductions)],
-        ["Revenu soumis au barème", money(r.income)],
-        ["Parts fiscales", number(home.parts)],
-        ["Revenu par part", money(r.quotient)],
-      ]) +
-      "<p>LOLA divise le revenu par le nombre de parts, applique chaque taux uniquement à la fraction concernée, puis multiplie par les parts. Les montants ci-dessous sont ceux du foyer entier, avant plafonnement.</p>" +
-      lines(
-        r.bands
-          .filter((b) => b.amount > 0)
-          .map((b) => [money(b.amount) + " × " + percent(b.rate), money(b.tax)]),
-      ) +
-      lines([
-        ["IR avant plafonnement", money(r.uncapped)],
-        ["Correction du quotient familial", signed(r.gross - r.uncapped)],
-        ["Décote", signed(-r.discount)],
-        ["Réductions", signed(-r.reduction)],
-        ["Seuil de recouvrement", signed(-r.waived)],
-        ["Crédits", signed(-r.credits)],
-        ["IR annuel net", money(r.tax)],
-      ]) +
-      "<p>Chaque adulte compte pour une part, les deux premiers enfants pour une demi-part chacun, puis une part par enfant. La case T ajoute une demi-part ici. Le gain est limité à 1 807 € par demi-part ordinaire, ou 4 262 € pour le premier enfant d’un parent isolé.</p>" +
-      "<p>Le forfait de 10 % va de 509 € à 14 555 € par salarié, sans dépasser son salaire. La décote réduit les petits impôts. Un impôt inférieur à 61 € avant crédits n’est généralement pas recouvré. Les arrondis peuvent entraîner un écart de quelques euros.</p></details>"
-    );
-  }
-  function liveHome() {
-    const auto = control("method").value === "auto";
-    $("ir-auto").hidden = !auto;
-    $("ir-manual").hidden = auto;
-    form
-      .querySelectorAll("[data-couple]")
-      .forEach((el) => (el.hidden = control("family").value !== "couple"));
-    if (!auto) return;
-    try {
-      const home = readHome(),
-        r = Fiscality.incomeTax(home);
-      const old = $("ir-live").querySelector("details")?.open;
-      html(
-        "ir-live",
-        '<div class="ir-hero"><span>IR estimé du foyer hors projet</span><strong>' +
-          money(r.tax) +
-          " / an</strong><span>" +
-          money(r.tax / 12) +
-          " par mois · " +
-          number(r.parts) +
-          (r.parts > 1 ? " parts" : " part") +
-          "</span></div>" +
-          lines([
-            ["Taux moyen sur le revenu imposable", percent(r.average)],
-            ["Tranche marginale (TMI)", percent(r.rate)],
-          ]) +
-          "<p>La TMI est le taux de la dernière tranche atteinte" +
-          (r.capped ? " après plafonnement du quotient familial" : "") +
-          ". Les premiers euros restent imposés aux taux inférieurs. Ton prélèvement à la source est une avance sur cet impôt.</p><p>Par exemple, pour 30 000 € imposables après frais avec une part, seuls les 421 € au-dessus de 29 579 € passent à 30 %.</p>" +
-          homeDetail(home, r),
-      );
-      if (old) $("ir-live").querySelector("details").open = true;
-    } catch (e) {
-      text("ir-live", e.message);
-    }
-  }
-  function rentalFields() {
-    const lease = control("lease").value,
-      furnished = lease === "furnished",
-      regime = control("regime").value;
-    const auto = control("method").value === "auto";
-    form.querySelectorAll("[data-regimes]").forEach((el) => {
-      const input = el.querySelector("input");
-      el.hidden =
-        !el.dataset.regimes.split(" ").includes(regime) ||
-        (auto && ["professionalIncome", "globalIncome"].includes(input.name));
-      input.disabled = el.hidden;
-    });
-    $("ir-amort").hidden = regime !== "lmnp";
-    $("ir-rent-costs").hidden = !furnished;
-    $("ir-lesson").hidden = !lease;
-    if (!lease) return;
-    const micro = ["micro", "bic"].includes(regime);
-    const label = furnished
-      ? "Location meublée non professionnelle (LMNP) · bénéfices industriels et commerciaux (BIC)"
-      : "Location nue · revenus fonciers";
-    const rule = furnished
-      ? "Le micro-BIC retient 50 % des recettes, charges comprises, après un abattement d’au moins 305 € limité aux recettes. En 2026, le plafond de 83 600 € s’apprécie sur les deux années précédentes. Deux dépassements successifs excluent le micro l’année suivante."
-      : "Le micro-foncier est en principe accessible jusqu’à 15 000 € de loyers hors charges par an pour tout le foyer. Le fisc enlève 30 % et impose les 70 % restants. Certains dispositifs spéciaux l’excluent.";
-    const real = furnished
-      ? "Le réel déduit les charges justifiées et l’usure comptable du bâtiment et du mobilier. Cet amortissement est plafonné et reportable. À la vente, les amortissements immobiliers déduits augmentent en principe la plus-value depuis le 15 février 2025."
-      : "Au réel, les charges admises et les intérêts sont déduits. L’option engage en principe trois ans. Un déficit hors intérêts peut réduire le revenu global dans la limite ordinaire de 10 700 € par an si le bien reste loué jusqu’à fin N+3. Le solde foncier se reporte jusqu’à dix ans.";
-    html(
-      "ir-lesson",
-      "<h4>" +
-        label +
-        '</h4><p class="ir-tip">' +
-        (micro ? rule : real) +
-        "</p><details><summary>" +
-        (micro ? "Quand envisager le réel ?" : "Comment fonctionne le micro ?") +
-        "</summary><p>" +
-        (micro ? real : rule) +
-        "</p><p>Au micro, aucune charge réelle ne s’ajoute à l’abattement. Compare le résultat sur toute la détention, vente comprise si activée.</p></details><p>Prélèvements sociaux sur la base positive · " +
-        (furnished ? "18,6 %" : "17,2 %") +
-        ". Le remboursement du capital ne réduit pas cette base.</p>",
-    );
-  }
-  function rentalOptions(selected) {
-    const lease = control("lease").value;
-    const keys = lease === "bare" ? ["micro", "real"] : lease === "furnished" ? ["bic", "lmnp"] : [];
-    control("regime").innerHTML = keys
-      .map((k) => '<option value="' + k + '">' + Fiscality.regimes[k] + "</option>")
-      .join("");
-    if (keys.includes(selected)) control("regime").value = selected;
-    control("regime").disabled = !lease;
-    rentalFields();
-  }
-  function fiscalInputs() {
-    const regime = control("regime").value;
-    if (!regime) throw Error("Choisis une location nue ou meublée.");
-    const q = { regime, tmi: control("tmi").value };
-    // Conserver les hypothèses du réel pour le comparatif avec le micro.
-    if (regime === "micro") q.eligibleWorks = amount("eligibleWorks");
-    if (regime === "bic")
-      for (const key of ["land", "buildingYears", "worksYears", "furnitureYears"]) q[key] = amount(key);
-    if (control("method").value === "auto") q.household = readHome().input;
-    for (const [, key] of byRegime) if (!control(key).disabled) q[key] = amount(key);
-    return Fiscality.config(q);
-  }
-  function rentalPreview() {
-    if (!control("lease").value) {
-      text("ir-check", "");
-      return;
-    }
-    try {
-      const q = fiscalInputs(),
-        p = state.inputs;
-      const x = Finance.projection({ ...p, afterTax: true, fiscal: q }, { limit: p.horizon });
-      const y = x.ledger.rows[0];
-      html(
-        "ir-check",
-        "<h4>Ton bien · première année</h4>" +
-          lines([
-            ["Recettes fiscales", money(y.rent)],
-            ["Base imposable après déductions", money(y.base)],
-            ["IR supplémentaire et prélèvements sociaux", signed(y.total)],
-          ]) +
-          (["bic", "lmnp"].includes(q.regime)
-            ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
-              money(q.professionalIncome) +
-              "). LOLA bloque alors la simulation LMNP.</p>"
-            : "") +
-          (x.limit < p.horizon
-            ? ""
-            : x.ledger.rows[x.limit]?.warning
-              ? "<p>" + escape(x.ledger.rows[x.limit].warning) + " Au-delà de l’an " + x.limit + ".</p>"
-              : ""),
-      );
-    } catch (e) {
-      text("ir-check", e.message);
-      if (e instanceof RangeError && /Micro-foncier|micro-BIC/.test(e.message)) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = "Essayer le régime réel";
-        btn.onclick = () => {
-          control("regime").value = control("lease").value === "bare" ? "real" : "lmnp";
-          rentalFields();
-          rentalPreview();
-          text("tax-error", "");
-          control("regime").focus();
-        };
-        $("ir-check").append(btn);
-      }
-    }
-  }
-  function baseExplanation(q, y) {
-    if (q.regime === "micro" || q.regime === "bic")
-      return (
-        "Sur " +
-        money(y.rent) +
-        " de recettes, le forfait enlève " +
-        money(y.rent - y.base) +
-        ". Il reste " +
-        money(y.base) +
-        " imposables. Les charges réelles restent payées dans ta trésorerie."
-      );
-    return (
-      "Le réel déduit les frais admis et les intérêts." +
-      (q.regime === "lmnp"
-        ? " L’amortissement déduit atteint " +
-          money(y.amort) +
-          ", avec " +
-          money(y.pending) +
-          " en attente. Il réduit la base sans nouvelle sortie de trésorerie."
-        : "") +
-      (y.stock > 0 ? " Déficit restant à reporter sur les loyers futurs · " + money(y.stock) + "." : "")
-    );
-  }
-  function reviewTax() {
-    const q = fiscalInputs(),
-      p = state.inputs;
-    const a = Finance.projection({ ...p, afterTax: true, fiscal: q }),
-      y = a.ledger.rows[0];
-    const b = y.baseline,
-      w = y.withProject;
-    const message =
-      b && b.rate !== w.rate
-        ? "La tranche marginale passe de " +
-          percent(b.rate) +
-          " à " +
-          percent(w.rate) +
-          ". Seule la fraction dans chaque tranche est taxée à son taux."
-        : b
-          ? "La tranche marginale reste à " + percent(b.rate) + "."
-          : "Estimation à tranche constante de " + percent(q.tmi) + ".";
-    const net = y.total;
-    html(
-      "ir-result",
-      '<div class="ir-hero"><span>' +
-        (net < 0 ? "Économie fiscale" : "Impôt et prélèvements liés au bien") +
-        " · an 1</span><strong>" +
-        money(Math.abs(net) / 12) +
-        " / mois</strong><span>" +
-        money(Math.abs(net)) +
-        " sur douze mois · " +
-        Fiscality.regimes[q.regime] +
-        "</span></div>" +
-        lines([
-          ["Recettes fiscales", money(y.rent)],
-          ["Base locative imposable", money(y.base)],
-          ["Déficit imputé au revenu global", money(y.global)],
-          ...(b
-            ? [
-                ["IR du foyer sans location", money(b.tax)],
-                ["IR du foyer avec location", money(w.tax)],
-              ]
-            : []),
-          ["Variation d’IR", signed(y.ir)],
-          ["Prélèvements sociaux", money(y.ps)],
-          ["Total associé au projet", signed(net)],
-        ]) +
-        '<p class="ir-tip">' +
-        escape(baseExplanation(q, y)) +
-        "</p>" +
-        "<p>" +
-        message +
-        (b && b.discount !== w.discount
-          ? " La décote passe de " +
-            money(b.discount) +
-            " à " +
-            money(w.discount) +
-            ", ce qui modifie aussi l’écart d’impôt."
-          : "") +
-        "</p>" +
-        (p.price
-          ? lines([
-              ["Cash-flow avant IR et PS par mois", signed(a.cf_month + net / 12)],
-              ["Cash-flow après IR et PS par mois", signed(a.cf_month)],
-              ["Fiscalité de cession à " + p.horizon + " ans", p.sell ? money(a.saleTax) : "Sans revente"],
-              ["Enrichissement après impôt", signed(a.gain)],
-            ])
-          : "<p>Renseigne ton acquisition pour obtenir la projection du bien.</p>") +
-        "<p>La projection répartit les impôts annuels sur 12 mois. Le calendrier réel des prélèvements peut différer. Le budget déduit l’impôt personnel une seule fois.</p>",
-    );
-  }
-  function irGo(step) {
-    text("tax-error", "");
-    irStep = step;
-    irSteps.forEach((id, i) => ($(id).hidden = i !== step));
-    form
-      .querySelectorAll(".ir-steps li")
-      .forEach((el, i) =>
-        i === step ? el.setAttribute("aria-current", "step") : el.removeAttribute("aria-current"),
-      );
-    $("ir-back").hidden = !step;
-    text("ir-next", ["Passer au bien", "Voir mon bilan", "Appliquer au projet"][step]);
-    if (!step) liveHome();
-    if (step === 1) {
-      rentalFields();
-      rentalPreview();
-    }
-    $(irSteps[step]).querySelector("h3").focus({ preventScroll: true });
-    $("tax-dialog").scrollTop = 0;
-  }
-  function configureTax(error = "") {
-    if ($("settings-panel").classList.contains("dirty")) {
-      notify("Applique tes hypothèses en cours avant de modifier la fiscalité.");
-      return;
-    }
-    const q = state.inputs.fiscal || Fiscality.defaults;
-    const h = q.household || { family: "single", period: "annual", children: 0 };
-    form.reset();
-    $("tax-dialog")
-      .querySelectorAll("details")
-      .forEach((x) => (x.open = false));
-    control("method").value = !q.regime || q.household ? "auto" : "manual";
-    control("tmi").value = q.household ? "" : q.tmi;
-    text(
-      "ir-save",
-      q.regime
-        ? "Actualiser mes revenus et garder ce régime"
-        : "Enregistrer mes revenus sans choisir de bien",
-    );
-    for (const key of [
-      "family",
-      "children",
-      "period",
-      "wage",
-      "partner",
-      "actual",
-      "partnerActual",
-      "other",
-      "deductions",
-      "reductions",
-      "credits",
-    ])
-      control(key).value = h[key] ?? "";
-    control("cash").value = state.inputs.salary || "";
-    control("lease").value = !q.regime ? "" : ["micro", "real"].includes(q.regime) ? "bare" : "furnished";
-    const label = ([types, key, name, hint]) =>
-      '<label data-regimes="' +
-      types +
-      '">' +
-      name +
-      '<input type="text" inputmode="decimal" name="' +
-      key +
-      '" value="' +
-      escape(q[key] ?? 0) +
-      '"><small>' +
-      hint +
-      "</small></label>";
-    html(
-      "tax-fields",
-      '<div class="tax-grid">' +
-        byRegime.slice(0, 6).map(label).join("") +
-        '</div><p id="ir-rent-costs">La CFE et la comptabilité réduisent la trésorerie avant et après impôt. Mets 0 si ces coûts ne s’appliquent pas.</p><details id="ir-amort"><summary>Amortissement · ajuster les hypothèses</summary><p>Les valeurs proposées sont indicatives. Fais valider les durées et la ventilation du prix par un comptable.</p><div class="tax-grid">' +
-        byRegime.slice(6).map(label).join("") +
-        "</div></details>",
-    );
-    rentalOptions(q.regime);
-    $("tax-dialog").showModal();
-    irGo(q.regime ? 1 : 0);
-    text("tax-error", error);
-  }
-  function syncBudget() {
-    const el = $("project-tax_income");
-    if (!el) return;
-    const auto = !!state.inputs.fiscal?.household;
-    el.disabled = auto;
-    el.value = auto ? number(state.result.personal.tax_income) : draft.tax_income;
-    const hint = el.closest(".form-field").querySelector(".field-help");
-    if (hint)
-      hint.textContent = auto
-        ? "Calculé dans Revenus et fiscalité. Le montant manuel est conservé."
-        : "IR du foyer hors projet. Pour le calculer, ouvre Revenus et fiscalité.";
-  }
-  function setTax(afterTax, fiscal = state.inputs.fiscal, salary = state.inputs.salary) {
-    if (afterTax && !fiscal?.regime) return configureTax();
-    try {
-      const next = Finance.normalize({ ...state.inputs, fiscal, afterTax, salary });
-      const analysis = Finance.analyze(next);
-      const changed = salary !== state.inputs.salary;
-      state.inputs = next;
-      state.result = analysis;
-      Object.assign(draft, { afterTax, fiscal: next.fiscal });
-      if (changed) {
-        draft.salary = salary;
-        $("project-salary").value = number(salary);
-      }
-      syncBudget();
-      $("tax-dialog").close();
-      renderCurrentPage();
-      persist();
-    } catch (e) {
-      if (!$("tax-dialog").open) configureTax(e.message);
-      else text("tax-error", e.message);
-    }
-  }
-  bind("before", "click", () => setTax(false));
-  bind("after", "click", () => setTax(true));
-  bind("configure-tax", "click", () => configureTax());
-  bind("close-tax", "click", () => $("tax-dialog").close());
-  bind("ir-save", "click", () => {
-    try {
-      const home = readHome();
-      const fiscal = Fiscality.config({ ...state.inputs.fiscal, household: home.input });
-      setTax(state.inputs.afterTax, fiscal, amount("cash"));
-    } catch (err) {
-      text("tax-error", err.message);
-      $("tax-error").focus();
-    }
-  });
-  bind("ir-back", "click", () => irGo(Math.max(0, irStep - 1)));
-  form.querySelectorAll("[data-ir-step]").forEach(button => button.addEventListener("click", () => {
-    const step = Number(button.dataset.irStep);
-    if (step <= irStep) { irGo(step); return; }
-    try {
-      if (control("method").value === "auto") { readHome(); amount("cash"); }
-      else if (!control("tmi").value) throw Error("Choisis ta tranche ou utilise le calcul par revenus.");
-      if (step === 2) reviewTax();
-      irGo(step);
-    } catch (err) { text("tax-error", err.message); $("tax-error").focus(); }
-  }));
-  form.addEventListener("input", (e) => {
-    text("tax-error", "");
-    if (irStep === 0) liveHome();
-    if (irStep === 1) {
-      if (e.target.name === "lease") rentalOptions();
-      else if (e.target.name === "regime") rentalFields();
-      rentalPreview();
-    }
-  });
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    try {
-      const auto = control("method").value === "auto";
-      if (!irStep) {
-        if (auto) {
-          readHome();
-          amount("cash");
-        } else if (!control("tmi").value) throw Error("Choisis ta tranche ou utilise le calcul par revenus.");
-        irGo(1);
-      } else if (irStep === 1) {
-        reviewTax();
-        irGo(2);
-      } else setTax(true, fiscalInputs(), auto ? amount("cash") : state.inputs.salary);
-    } catch (err) {
-      text("tax-error", err.message);
-      $("tax-error").focus();
-    }
-  });
-  function taxSummary() {
-    const { afterTax, fiscal, price, horizon } = state.inputs,
-      a = state.result.result;
-    $("before").setAttribute("aria-pressed", String(!afterTax));
-    $("after").setAttribute("aria-pressed", String(afterTax));
-    const name =
-      fiscal?.household && !fiscal.regime
-        ? "IR du foyer " +
-          money(state.result.personal.tax_income * 12) +
-          "/an · TMI " +
-          percent(fiscal.tmi) +
-          " · Bien à configurer"
-        : fiscal
-          ? Fiscality.regimes[fiscal.regime] +
-            (fiscal.household
-              ? " · IR hors projet " + money(state.result.personal.tax_income * 12) + "/an · TMI calculée "
-              : " · TMI manuelle ") +
-            percent(fiscal.tmi)
-          : "Fiscalité à configurer";
-    text(
-      "tax-summary",
-      name +
-        (afterTax
-          ? !price
-            ? " · En attente du projet"
-            : ` · IR et PS du bien en an 1 ${signed(a.ledger.rows[0].total)} · impact sur ${horizon} ans ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
-          : " · Hors fiscalité du projet"),
-    );
-  }
-  function expert(a, p) {
-    if (!p.price) return html("expert", "");
-    const years = a.annual.slice(0, p.horizon),
-      n = p.horizon * 12;
-    const detail = (title, content) =>
-      `<details class="expert-block"><summary>${title}</summary>${content}</details>`;
-    const rows = a.ledger?.rows.slice(0, p.horizon);
-    const pv = a.finalSale.pv;
-    let tax = "";
-    if (rows) {
-      const alternatives = Object.keys(Fiscality.regimes)
-        .filter((k) => ["bic", "lmnp"].includes(k) === ["bic", "lmnp"].includes(p.fiscal.regime))
-        .map((regime) => {
-          const label = Fiscality.regimes[regime];
-          try {
-            const v = Finance.projection({ ...p, fiscal: { ...p.fiscal, regime } });
-            return [label, money(v.taxTotal - v.saleTax), money(v.saleTax), signed(v.gain), percent(v.irr)];
-          } catch (e) {
-            return [label, e.message, "—", "—", "—"];
-          }
-        });
-      tax = detail(
-        "Fiscalité annuelle et comparaison des régimes",
-        `
-        ${
-          rows[0].baseline
-            ? lines([
-                ["IR du foyer sans le bien · an 1", money(rows[0].baseline.tax)],
-                ["IR du foyer avec le bien · an 1", money(rows[0].withProject.tax)],
-                ["Écart d’IR", signed(rows[0].ir)],
-                ["Prélèvements sociaux", money(rows[0].ps)],
-              ])
-            : ""
-        }
-        <p>Comparaison à bail, dépenses et horizon identiques. Chaque scénario conserve son régime. Les frais de comptabilité et la CFE éventuels restent identiques.</p>
-        ${table(["Régime", "IR et PS", "Sortie", "Enrichissement", "TRI"], alternatives)}
-        ${table(
-          [
-            "An",
-            "Recettes",
-            "Base",
-            "CSG déduite",
-            "IR sans bien",
-            "IR avec bien",
-            "Écart IR",
-            "PS",
-            "Total",
-            "Déficit créé hors global",
-            "Sur revenu global",
-            "Stock global",
-            "Déficit utilisé",
-            "Stock déficit",
-            "Amort. déduit",
-            "Stock amort.",
-          ],
-          rows.map((r) => [
-            r.year,
-            ...[
-              r.rent,
-              r.base,
-              r.csg,
-              r.baseline?.tax,
-              r.withProject?.tax,
-              r.ir,
-              r.ps,
-              r.total,
-              r.loss,
-              r.global,
-              r.globalStock,
-              r.used,
-              r.stock,
-              r.amort,
-              r.pending,
-            ].map(money),
-          ]),
-        )}
-        ${statement("Cession " + (p.sell ? "simulée" : "hypothétique, exclue du bilan"), [
-          ["Amortissements réintégrés", money(pv.recapture)],
-          ["Prix de revient fiscal", money(pv.basis)],
-          ["Plus-value brute positive", money(pv.gross)],
-          ["Base IR", money(pv.irBase)],
-          ["Base sociale", money(pv.psBase)],
-          ["IR", money(pv.ir)],
-          ["Prélèvements sociaux", money(pv.ps)],
-          ["Surtaxe", money(pv.extra)],
-          ["Reprise sur déficit", money(a.finalSale.reversal)],
-          ["Fiscalité à la vente", money(a.finalSale.tax), "subtotal"],
-          ["Produit net de cession", money(a.finalSale.net), "total"],
-        ])}
-        <p>Impact fiscal total du scénario retenu, sortie incluse si activée · ${signed(-a.taxTotal)}</p>`,
-      );
-    }
-    const groups = Object.entries(a.groups)
-      .map(([key, lines]) => {
-        const entries = key === "Acquisition" ? [["Prix du bien", p.price], ...lines] : lines;
-        return detail(
-          key + " · " + money(Finance.sum(entries.map((x) => x[1]))),
-          statement(
-            "",
-            entries.map(([label, x]) => [label, money(x)]),
-          ),
-        );
-      })
-      .join("");
-    const stable = years.find((y) => (y.year - 1) * 12 >= p.letting_delay && !y.exceptional);
-    const effort = statement("Trésorerie sur " + p.horizon + " ans", [
-      [
-        "Avant financement et IR, travaux inclus / mois",
-        signed(Finance.mean(a.noi_series.slice(0, n)) - Finance.mean(a.capex_series.slice(0, n))),
-      ],
-      [
-        "Après financement, avant IR et PS / mois",
-        signed((a.distributions - a.effort + Finance.sum(a.taxes.slice(0, n))) / n),
-      ],
-      ["Cash-flow moyen du scénario / mois", signed((a.distributions - a.effort) / n)],
-      [
-        "Année stabilisée hors délai et travaux " + (stable ? "· an " + stable.year : ""),
-        stable ? signed(stable.cashflow / 12) : "—",
-      ],
-      ["Effort moyen hors compensation des excédents / mois", money(a.effort / n)],
-      ["Pic mensuel hors travaux exceptionnels", money(a.recurringPeak)],
-      ["Pic mensuel, travaux compris", money(a.worst_effort)],
-      ["Cash-flow cumulé hors sortie", signed(a.distributions - a.effort), "total"],
-    ]);
-    const warnings = [];
-    if (a.ledger && a.limit < Math.max(40, p.years, p.horizon))
-      warnings.push("Projection fiscale limitée à " + a.limit + " ans · " + a.ledger.rows[a.limit].warning);
-    if (a.worst_effort > p.effort_target)
-      warnings.push(
-        "Besoin maximal de " +
-          money(a.worst_effort) +
-          " sur un mois, supérieur à la cible de " +
-          money(p.effort_target) +
-          ".",
-      );
-    if (state.result.liquidity_margin < 0)
-      warnings.push("Réserve insuffisante de " + money(-state.result.liquidity_margin) + ".");
-    if (state.result.borrowing.debt_ratio > 35 || (a.debt && p.years > 25))
-      warnings.push(
-        "Financement hors repères HCSF usuels (35 %, 25 ans). Dérogations possibles, à vérifier avec la banque.",
-      );
-    html(
-      "expert",
-      (warnings.length ? interpretation(warnings, "Points de vigilance") : "") +
-        tax +
-        detail(
-          "Effort d’épargne et flux investisseur",
-          effort +
-            table(
-              [
-                "An",
-                "Loyers",
-                "Charges",
-                "Crédit",
-                "Travaux",
-                "IR et PS",
-                "Cash-flow",
-                "Dette",
-                "Valeur",
-                "Enrichissement",
-              ],
-              years.map((y) => [
-                y.year,
-                ...[
-                  y.rent,
-                  y.operating_costs,
-                  y.debt_service,
-                  y.exceptional,
-                  y.incomeTax,
-                  y.cashflow,
-                  y.remaining,
-                  y.value,
-                  y.gain,
-                ].map(money),
-              ]),
-            ) +
-            detail(
-              "Flux mensuels du TRI",
-              `<p>Apport au mois 0, valeur nette terminale intégrée au dernier mois. ${escape(a.irr_status)}</p>` +
-                table(
-                  ["Mois", "Flux"],
-                  a.flows.map((x, i) => [i, signed(x)]),
-                ),
-            ),
-        ) +
-        detail(
-          "Coût consolidé sur " + p.horizon + " ans · " + money(p.price + a.cost_total),
-          groups +
-            `<p>Prix et coûts cumulés, hors remboursement du capital déjà compris dans le prix. Capital amorti ${money(a.principal_paid)} · dette résiduelle ${money(a.remaining)}. Enrichissement = valeur finale + loyers − coût consolidé.</p>`,
-        ),
-    );
-  }
-  function renderSummary() {
-    const p = state.inputs;
-    const analysis = state.result;
-    const a = analysis.result;
-    const personal = analysis.personal;
-    if ($("empty-project")) $("empty-project").hidden = p.price > 0;
-    const bank = analysis.borrowing;
-    const configured = p.price > 0;
-    const kpi = (id, value) => setKpi(id, configured ? value : "—");
-    kpi("kpi-net-wealth", signed(a.gain));
-    kpi("kpi-break-even", duration(a.be));
-    kpi("kpi-cashflow", signed(a.cf_month));
-    kpi("kpi-gross-yield", percent(a.gross_yield));
-    kpi("kpi-irr", percent(a.irr));
-    kpi("kpi-equity", money(a.equity));
-    kpi("kpi-property-net", money(a.property_equity));
-    kpi("kpi-debt-ratio", percent(bank.debt_ratio));
-    text(
-      "kpi-gain-note",
-      configured
-        ? `À ${p.horizon} ans · ${p.sell ? "après revente simulée" : "sans revente"}`
-        : "Sur la durée de détention",
-    );
-    text(
-      "kpi-break-even-note",
-      !configured
-        ? "Premier mois sans perte nominale"
-        : a.be === null
-          ? `Non atteint sur ${a.limit} ans de projection`
-          : a.be > p.horizon * 12
-            ? `Au-delà de la détention choisie (${p.horizon} ans)`
-            : a.stable !== a.be
-              ? `Premier seuil · ${a.stable === null ? "non durable" : "durable après " + duration(a.stable)}`
-              : "Premier mois sans perte nominale",
-    );
-    text(
-      "kpi-debt-note",
-      !configured
-        ? "Après projet · indicatif"
-        : bank.debt_ratio === null
-          ? "Revenus bancaires non renseignés"
-          : `${bank.debt_ratio > p.max_debt_ratio + 1e-7 ? "Au-dessus" : "Dans la limite"} du seuil de ${percent(p.max_debt_ratio)}${p.salary === 0 ? " · hors salaire" : ""}`,
-    );
-    const debtKpi = $("kpi-debt-ratio");
-    if (debtKpi)
-      debtKpi.classList.toggle(
-        "kpi-loss",
-        configured && valid(bank.debt_ratio) && bank.debt_ratio > p.max_debt_ratio + 1e-7,
-      );
-    text(
-      "kpi-property-note",
-      configured ? `À ${p.horizon} ans · hors frais et impôts de sortie` : "À l’horizon de détention",
-    );
-    html(
-      "project-identity",
-      p.city || p.surface
-        ? `
-      <p class="caption">
-        ${escape(p.city)}
-        ${p.surface ? ` · ${number(p.surface)} m²` : ""}
-        · Détention ${p.horizon} ans
-      </p>
-    `
-        : "",
-    );
-    const lead = (id, label, value, note, secondary) =>
-      html(
-        "lead-" + id,
-        `
-      <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
-      <div class="reading-secondary">${secondary.map(([l, v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`,
-      );
-    lead("acquisition", "Investissement total", money(a.total), "Tous frais initiaux compris", [
-      ["Apport personnel", money(a.equity)],
-      ["Dette bancaire", money(a.debt)],
-    ]);
-    lead(
-      "operating",
-      a.cf_month < 0 ? "Effort mensuel" : "Excédent mensuel",
-      money(Math.abs(a.cf_month)),
-      "Moyenne mensuelle de la première année",
-      [
-        ["Cash-flow net", signed(a.cf_month)],
-        ["Couverture des dépenses", percent(a.self_financing)],
-      ],
-    );
-    lead(
-      "wealth",
-      "Enrichissement net",
-      signed(a.gain),
-      `À ${p.horizon} ans · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
-      [
-        ["Valeur nette terminale", money(a.exit)],
-        ["Capitaux personnels engagés", money(a.equity + a.effort)],
-      ],
-    );
-    lead(
-      "personal",
-      "Épargne mensuelle après projet",
-      signed(personal.savings_after),
-      "Après dépenses personnelles et cash-flow immobilier",
-      [
-        ["Épargne avant projet", signed(personal.savings_before)],
-        ["Liquidités hors réserve", signed(personal.available_liquidity)],
-      ],
-    );
-    expert(a, p);
-    renderAcquisition();
-    renderOperating();
-    renderWealth();
-    renderPersonal();
-    renderFunding();
-    requestCharts();
-  }
-  function renderAcquisition() {
-    const a = state.result.result;
-    const content = `
-      <div class="two-columns acquisition-ledgers">
-        ${statement("Emplois", [
-          ["Prix d'acquisition", money(a.price)],
-          ["Frais d'acquisition", money(a.notary)],
-          ["Frais d'agence", money(a.agency)],
-          ["Travaux initiaux", money(a.works)],
-          ["Mobilier et équipements", money(a.furniture)],
-          ["Coût immobilier", money(a.acquisition_cost), "subtotal"],
-          ["Frais bancaires et garantie", money(a.bank)],
-          ["Coût total du projet", money(a.total), "total"],
-        ])}
-        ${statement("Ressources", [
-          ["Apport personnel", money(a.equity)],
-          ["Emprunt bancaire", money(a.debt)],
-          ["Financement total", money(a.total), "total"],
-          { group: "Valorisation" },
-          ["Prix d'achat au m²", money(a.price_per_sqm)],
-          ["Coût total au m²", money(a.total_per_sqm)],
-          ["Valeur de marché après travaux", money(a.market)],
-          ["LTV initiale", percent(a.ltv), "", "ltv"],
-        ])}
-      </div>
-    `;
-    html("acquisition-statement", content);
-    html(
-      "financing-statement",
-      statement("Conditions du financement", [
-        ["Capital emprunté", money(a.debt)],
-        ["Durée du crédit", number(state.inputs.years) + " ans"],
-        ["Taux nominal annuel", percent(state.inputs.rate)],
-        ["Mensualité hors assurance", money(a.payment)],
-        ["Assurance emprunteur — premier mois", money(a.ins)],
-        ["Mensualité initiale totale", money(a.payment + a.ins), "subtotal"],
-        ["Intérêts sur la durée du crédit", money(a.interest_contract)],
-        ["Assurance sur la durée du crédit", money(a.insurance_contract)],
-        [
-          "Coût total du crédit, frais inclus",
-          money(a.interest_contract + a.insurance_contract + a.bank),
-          "total",
-        ],
-      ]),
-    );
-  }
-  function renderOperating() {
-    const p = state.inputs;
-    const a = state.result.result;
-    const s = Finance.periodStatement(p, a, state.period);
-    const periodLabels = {
-      monthly: "Moyenne mensuelle — année 1",
-      annual: "Année 1",
-      cumulative: `Cumul sur ${p.horizon} ans`,
-    };
-    const rows = [
-      { group: "Revenus locatifs" },
-      ["Loyers potentiels", money(s.potential)],
-      ["Vacance et délai de mise en location", signed(-s.vacancy)],
-      ["Loyers encaissés", money(s.rent), "subtotal"],
-      { group: "Charges d'exploitation" },
-    ];
-    if (state.showDetails) {
-      s.expenses.forEach(([label, amount]) => {
-        rows.push([label, signed(-amount), "indented"]);
-      });
-    }
-    rows.push(
-      ["Total des charges", signed(-s.opex)],
-      ["Revenu net d'exploitation (NOI)", signed(s.noi), "subtotal", "noi"],
-      { group: "Financement" },
-      ["Capital remboursé", signed(-s.principal)],
-      ["Intérêts bancaires", signed(-s.interest)],
-      ["Assurance emprunteur", signed(-s.insurance)],
-      ["Service de la dette", signed(-s.service), "subtotal"],
-      ["Travaux exceptionnels", signed(-s.capex)],
-      ["Cash-flow avant IR et PS", signed(s.cash + s.incomeTax)],
-      ["IR et PS estimés", signed(-s.incomeTax)],
-      ["Cash-flow net", signed(s.cash), "total", "cashflow"],
-    );
-    html(
-      "operating-statement",
-      `
-      <div class="section-toolbar">
-        <div class="segmented-control">
-          ${[
-            ["monthly", "Mensuel"],
-            ["annual", "Annuel"],
-            ["cumulative", "Cumulé"],
-          ]
-            .map(
-              ([key, label]) => `
-            <button
-              type="button"
-              data-period="${key}"
-              class="${state.period === key ? "active" : ""}"
-            >
-              ${label}
-            </button>
-          `,
-            )
-            .join("")}
-        </div>
-        <label class="checkbox-label">
-          <input
-            type="checkbox"
-            id="show-expense-details"
-            ${state.showDetails ? "checked" : ""}
-          >
-          Détailler les charges
-        </label>
-      </div>
-      ${statement(periodLabels[state.period], rows)}
-      ${interpretation([
-        a.cf_month < 0
-          ? `Le projet nécessite en moyenne ${money(-a.cf_month)} par mois la première année.`
-          : `Le projet génère en moyenne ${money(a.cf_month)} par mois la première année.`,
-        a.post_cf !== null
-          ? `Après extinction du crédit, le cash-flow mensuel projeté est de ${signed(a.post_cf)}.`
-          : "Le cash-flow après remboursement du crédit n'est pas disponible sur la projection.",
-        "Le capital remboursé constitue une sortie de trésorerie mais pas une charge économique.",
-      ])}
-    `,
-    );
-    bind("show-expense-details", "change", (event) => {
-      state.showDetails = event.target.checked;
-      renderOperating();
-    });
-  }
-  function renderWealth() {
-    const p = state.inputs;
-    const a = state.result.result;
-    const bridge = state.result.economic_bridge;
-    const maximum = Math.max(1, ...bridge.rows.map((r) => Math.abs(r[1])));
-    html(
-      "wealth-statement",
-      `
-      ${statement(`Bilan patrimonial à ${p.horizon} ans`, [
-        ["Valeur du bien", money(a.value)],
-        ["Capital restant dû", signed(-a.remaining)],
-        ["Frais de revente", signed(-a.sale_fee)],
-        ["Indemnité de remboursement anticipé", signed(-a.ira)],
-        ["Fiscalité de sortie", signed(-a.saleTax)],
-        [p.sell ? "Produit net de cession" : "Valeur nette immobilière", signed(a.exit), "subtotal"],
-        { group: "Capitaux personnels" },
-        ["Apport initial", signed(-a.equity)],
-        ["Efforts de trésorerie cumulés", signed(-a.effort)],
-        ["Capitaux personnels engagés hors sortie", signed(-a.equity - a.effort), "subtotal"],
-        ["Excédents de trésorerie encaissés", signed(a.distributions)],
-        ["Enrichissement net", signed(a.gain), "total", "gain"],
-      ])}
-      <details class="detail-panel">
-        <summary>Origine économique du gain</summary>
-        <div>
-          ${bridge.rows
-            .map(
-              ([label, value]) => `
-            <div class="chart-row">
-              <span>${escape(label)}</span>
-              <div class="chart-track">
-                <div
-                  class="chart-fill ${value < 0 ? "negative-fill" : ""}"
-                  style="width:${(Math.abs(value) / maximum) * 100}%"
-                ></div>
-              </div>
-              <span class="chart-amount ${color(value)}">
-                ${signed(value)}
-              </span>
-            </div>
-          `,
-            )
-            .join("")}
-          ${statement("", [
-            ["Contributions positives", signed(bridge.positive)],
-            ["Contributions négatives", signed(bridge.negative)],
-            ["Enrichissement net", signed(bridge.total), "total"],
-          ])}
-        </div>
-      </details>
-      ${interpretation([
-        `Le capital remboursé pendant la détention atteint ${money(a.principal_paid)}.`,
-        `Le résultat économique final est de ${signed(a.gain)}, ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}.`,
-        a.be === null
-          ? "Aucun seuil de gain nominal positif n'est identifié dans la projection."
-          : `Le premier seuil de gain nominal non négatif intervient après ${number(a.be / 12)} an(s).`,
-      ])}
-    `,
-    );
-  }
-  function renderFunding() {
-    const a = state.result.result;
-    // Contributions effectivement mobilisées pendant la détention.
-    const tenant = Math.max(0, a.tenant_spent);
-    const owner = a.equity + a.effort;
-    const total = tenant + owner;
-    const share = total > 0 ? (tenant / total) * 100 : 0;
-    html(
-      "funding-statement",
-      total > 0
-        ? `
-      <section class="visual-block">
-        <h3>Qui finance votre investissement ?</h3>
-        <p class="visual-note">Apport et dépenses couvertes pendant ${state.inputs.horizon} ans, hors sortie.</p>
-        <div class="visual-total">${money(total)}</div>
-        <div class="contribution-bar" role="img" aria-label="Locataire ${percent(share)}, propriétaire ${percent(100 - share)}">
-          <div class="contribution-tenant" style="width:${share}%">${share >= 15 ? percent(share) : ""}</div>
-          <div class="contribution-owner" style="width:${100 - share}%">${100 - share >= 15 ? percent(100 - share) : ""}</div>
-        </div>
-        <div class="contribution-labels">
-          <div><span>Locataire · ${percent(share)}</span><strong>${money(tenant)}</strong><small>Loyers mobilisés</small></div>
-          <div><span>Vous · ${percent(100 - share)}</span><strong>${money(owner)}</strong><small>Apport et efforts cumulés</small></div>
-        </div>
-        <p class="visual-note">${owner > 0 ? `Pour 1 € engagé personnellement, ${(tenant / owner).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"} environ proviennent du locataire.` : "Aucun apport ni effort personnel sur cette période."} Les loyers couvrent dans l’ordre les charges, travaux et impôts, les intérêts et assurances, puis le capital (${money(a.tenant_principal)} sur ${money(a.principal_paid)}). Avantage fiscal mobilisé séparément : ${money(a.reliefUsed)}. Les excédents distribués sont exclus. Le crédit restant dû et les flux de sortie ne sont pas inclus.</p>
-      </section>`
-        : "",
-    );
-  }
-  function renderPersonal() {
-    const b = state.result.personal;
-    const bank = state.result.borrowing;
-    html(
-      "personal-statement",
-      `
-      ${statement("Budget personnel mensuel", [
-        ["Revenus nets avant impôt", money(b.salary)],
-        [
-          state.inputs.fiscal?.household ? "IR hors projet calculé" : "IR hors projet saisi",
-          signed(-b.tax_income),
-        ],
-        ["Dépenses courantes", signed(-b.living)],
-        ["Logement personnel", signed(-b.housing)],
-        ["Autres crédits", signed(-b.other_loans)],
-        ["Épargne avant projet", signed(b.savings_before), "subtotal"],
-        ["Cash-flow immobilier", signed(b.project_cashflow)],
-        ["Épargne après projet", signed(b.savings_after), "total"],
-      ])}
-      <div class="two-columns">
-        ${statement("Liquidités", [
-          ["Liquidités initiales", money(b.initial_liquidity)],
-          ["Apport immobilier", signed(-b.equity)],
-          ["Liquidités restantes", signed(b.remaining_liquidity), "subtotal"],
-          ["Réserve minimale", signed(-b.minimum_reserve)],
-          ["Liquidités disponibles hors réserve", signed(b.available_liquidity), "total"],
-        ])}
-        ${statement(
-          "Capacité bancaire indicative",
-          [
-            ["Endettement avant projet", b.salary ? percent((100 * b.other_loans) / b.salary) : "—"],
-            [
-              "Reste après impôt personnel et crédits, loyers bancaires inclus",
-              money(bank.income - b.tax_income - bank.existing_payments),
-            ],
-            ["Revenus locatifs retenus", money(bank.recognized_rent)],
-            ["Revenus totaux retenus", money(bank.income)],
-            ["Échéances de crédit totales", money(bank.existing_payments)],
-            ["Taux d'endettement après projet", percent(bank.debt_ratio), "", "debtratio"],
-            ["Mensualité supplémentaire possible", money(bank.remaining_payment)],
-            ["Capacité d'emprunt résiduelle", money(bank.capital), "total"],
-          ],
-          "Calcul indicatif, sous réserve des critères propres à la banque.",
-        )}
-      </div>
-      ${interpretation([
-        b.savings_after < 0
-          ? `Le budget personnel présente un déficit mensuel de ${money(-b.savings_after)} après investissement.`
-          : `La capacité d'épargne mensuelle après investissement est de ${money(b.savings_after)}.`,
-        b.available_liquidity < 0
-          ? "Les liquidités déclarées ne permettent pas de financer l'apport tout en conservant la réserve souhaitée."
-          : `Il reste ${money(b.available_liquidity)} de liquidités au-delà de la réserve minimale.`,
-      ])}
-    `,
-    );
-  }
-  /* =====================================================
-   10 — ANALYSE FINANCIÈRE
-   ===================================================== */
-  function renderAnalysis() {
-    renderDiagnostic();
-    if (state.analysis === "performance") {
-      renderPerformance();
-    }
-    if (state.analysis === "risk") {
-      renderRisk();
-    }
-    if (state.analysis === "optimization") {
-      renderOptimization();
-    }
-    requestCharts();
-  }
-  function renderDiagnostic() {
-    const p = state.inputs;
-    const d = state.result;
-    const a = d.result;
-    const items = [
-      a.van >= 0
-        ? `Le projet atteint le rendement exigé de ${percent(p.required_return)}.`
-        : `Le projet n'atteint pas le rendement exigé de ${percent(p.required_return)}.`,
-      a.cf_month < 0
-        ? `Un effort mensuel moyen de ${money(-a.cf_month)} est nécessaire la première année.`
-        : `Le projet dégage un excédent mensuel moyen de ${money(a.cf_month)}.`,
-      d.flat.van < 0
-        ? "Sans appréciation du bien, le rendement cible n'est pas atteint."
-        : "Le rendement cible reste atteint sans appréciation du bien.",
-      d.alternative.difference >= 0
-        ? `L'immobilier devance le placement alternatif de ${money(d.alternative.difference)} à l'horizon choisi.`
-        : `Le placement alternatif devance l'immobilier de ${money(-d.alternative.difference)} à l'horizon choisi.`,
-    ];
-    if (a.worst_effort > p.effort_target)
-      items.push(
-        "Pic de trésorerie de " + money(a.worst_effort) + " supérieur à votre limite, travaux inclus.",
-      );
-    if (d.liquidity_margin < 0)
-      items.push("Il manque " + money(-d.liquidity_margin) + " pour préserver la réserve de sécurité.");
-    if (d.borrowing.debt_ratio > 35 || (a.debt > 0 && p.years > 25))
-      items.push("Hors repères HCSF usuels. Étudiez la durée et l’apport avec la banque.");
-    if (p.vacancy >= 2)
-      items.push("Au moins deux mois de vacance annuelle réduisent les loyers disponibles.");
-    if (p.growth > 4 || p.rent_growth > 4)
-      items.push("La hausse annuelle dépasse 4 %. Testez une hypothèse sans croissance.");
-    if (a.net_yield <= p.rate && a.debt)
-      items.push("Le rendement net de charges ne dépasse pas le taux nominal du crédit.");
-    if (p.initial_liquidity && a.equity >= 0.8 * p.initial_liquidity)
-      items.push("Au moins 80 % des liquidités initiales sont mobilisées à l’achat.");
-    html(
-      "analysis-diagnostic",
-      `
-      <div class="analysis-lead">
-        <div class="analysis-lead-main"><span class="caption">Rendement annualisé des capitaux personnels</span><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr - p.required_return)} pts` : ""}</span></div>
-        <div class="analysis-lead-secondary"><span class="caption">Valeur actuelle nette</span><strong>${signed(a.van)}</strong><span class="caption">Au taux d’actualisation choisi</span></div>
-      </div>
-      <div class="diagnostic-grid">
-        ${[
-          ["Cash-flow mensuel", signed(a.cf_month)],
-          ["VAN sans appréciation", signed(d.flat.van)],
-        ]
-          .map(
-            ([label, value]) => `
-          <div class="diagnostic-item">
-            <span class="caption">${label}</span>
-            <strong>${value}</strong>
-          </div>
-        `,
-          )
-          .join("")}
-      </div>
-      ${interpretation(items, "Lecture du projet")}
-    `,
-    );
-  }
-  function renderPerformance() {
-    const p = state.inputs;
-    const a = state.result.result;
-    const alt = state.result.alternative;
-    const metrics = [
-      ["Rendement brut", a.gross_yield],
-      ["Net de charges", a.net_yield],
-      ["TRI immobilier hors dette", a.asset_irr],
-      ["TRI investisseur", a.irr],
-    ];
-    const values = metrics.map((x) => x[1]).filter(valid);
-    const lo = Math.min(0, ...values),
-      hi = Math.max(0, ...values),
-      span = hi - lo || 1;
-    html(
-      "performance-visual",
-      `<section class="performance-visual"><h3>Lecture des rendements</h3><p class="caption">Rendements locatifs annuels et TRI sur la durée de détention : mesures distinctes, même échelle en %.</p>${metrics.map(([label, v]) => `<div class="return-row"><div><span>${label}</span><strong>${percent(v)}</strong></div><div class="return-track"><i style="left:${(-lo / span) * 100}%"></i>${valid(v) ? `<b class="${v < 0 ? "loss" : ""}" style="left:${((Math.min(v, 0) - lo) / span) * 100}%;width:${(Math.abs(v) / span) * 100}%"></b>` : ""}</div></div>`).join("")}<div class="return-conclusion"><span>Écart de TRI avec / sans dette</span><strong>${valid(a.leverage_spread) ? number(a.leverage_spread) + " pts" : "—"}</strong></div></section>`,
-    );
-    html(
-      "leverage-statement",
-      `
-      ${statement("Performance économique du bien", [
-        ["Rentabilité brute sur coût immobilier", percent(a.gross_yield), "", "grossyield"],
-        ["Rentabilité brute sur prix seul", percent(a.gross_price)],
-        ["Rentabilité nette de charges", percent(a.net_yield), "", "netyield"],
-        ["Taux de capitalisation", percent(a.cap_rate), "", "caprate"],
-        ["NOI annuel", money(a.noi), "", "noi"],
-        ["Couverture du service de la dette", multiple(a.dscr), "", "dscr"],
-        ["LTV initiale", percent(a.ltv), "", "ltv"],
-      ])}
-      ${statement("Effet du financement bancaire", [
-        ["TRI économique sans dette", percent(a.asset_irr)],
-        ["TRI des capitaux personnels", percent(a.irr), "", "irr"],
-        [
-          "Effet de levier",
-          valid(a.leverage_spread) ? number(a.leverage_spread) + " pts" : "—",
-          "subtotal",
-          "leverage",
-        ],
-        ["TRI réel après inflation", percent(a.real_irr)],
-        ["Money Multiple", multiple(a.multiple)],
-        ["VAN au rendement exigé", signed(a.van), "total", "van"],
-      ])}
-      ${interpretation([
-        a.leverage_spread === null
-          ? "Le TRI ne permet pas d'établir un effet de levier fiable dans cette configuration."
-          : a.leverage_spread > 0
-            ? `Le financement améliore le TRI de ${number(a.leverage_spread)} points.`
-            : `Le financement n'améliore pas le TRI : écart de ${number(a.leverage_spread)} points.`,
-        a.dscr === null
-          ? "Le DSCR n'est pas applicable en l'absence de service de la dette."
-          : a.dscr < 1
-            ? "Les revenus nets d'exploitation ne couvrent pas intégralement les échéances bancaires."
-            : "Les revenus nets d'exploitation couvrent les échéances bancaires.",
-        "La performance économique et la capacité à supporter les sorties de trésorerie doivent être analysées séparément.",
-      ])}
-    `,
-    );
-    html(
-      "alternative-statement",
-      `
-      ${statement("Immobilier ou placement financier ?", [
-        ["Rendement du placement alternatif", percent(alt.rate)],
-        ["Capitaux personnels mobilisés", money(alt.contributed), "subtotal"],
-        { group: "Stratégie immobilière" },
-        ["Valeur immobilière nette", signed(alt.property_net)],
-        ["Excédents locatifs capitalisés", money(alt.invested_surplus)],
-        ["Patrimoine final immobilier", signed(alt.property_wealth), "subtotal"],
-        { group: "Stratégie financière" },
-        ["Patrimoine final du placement", signed(alt.alternative), "subtotal"],
-        ["Avantage immobilier / placement", signed(alt.difference), "total", "alternative"],
-      ])}
-      ${interpretation([
-        alt.difference >= 0
-          ? `À capitaux personnels identiques, l'immobilier crée ${money(alt.difference)} de patrimoine supplémentaire.`
-          : `À capitaux personnels identiques, le placement financier crée ${money(-alt.difference)} de patrimoine supplémentaire.`,
-        `Le placement alternatif capitalise l'apport et les efforts mensuels au taux de ${percent(alt.rate)}.`,
-        "Les risques, la liquidité et la fiscalité des deux stratégies ne sont pas nécessairement comparables.",
-      ])}
-    `,
-    );
-  }
-  /* =====================================================
-   11 — RISQUES ET ROBUSTESSE
-   ===================================================== */
-  function renderRisk() {
-    const p = state.inputs;
-    const parent = $("risk-controls") || ensureContainer("risk-controls", "analysis-risk");
-    if (parent) {
-      parent.innerHTML = `
-        <details class="detail-panel">
-          <summary>Hypothèses des stress tests</summary>
-          <div class="form-grid">
-            ${[
-              ["start", "Début du stress (mois après achat)", 0, p.horizon * 12 - 1],
-              ["months", "Vacance totale (mois)", 0, p.horizon * 12],
-              ["rent_cut", "Baisse des loyers (%)", 0, 100],
-              ["cost_up", "Hausse des charges fixes (%)", 0, 1000],
-              ["works", "Travaux imprévus (€)", 0, 10000000],
-              ["exit_cut", "Décote immobilière (%)", 0, 99],
-            ]
-              .map(
-                ([key, label, min, max]) => `
-              <div class="form-field">
-                <label for="risk-${key}">
-                  ${label}
-                </label>
-                <input
-                  type="number"
-                  id="risk-${key}"
-                  min="${min}"
-                  max="${max}"
-                  value="${state.risk[key]}"
-                  step="1"
-                >
-              </div>
-            `,
-              )
-              .join("")}
-            <button
-              type="button"
-              class="button-primary"
-              id="apply-risk"
-            >
-              Actualiser les scénarios
-            </button>
-          </div>
-        </details>
-      `;
-      bind("apply-risk", "click", () => {
-        try {
-          const next = { ...state.risk };
-          Object.keys(next).forEach((key) => {
-            const element = $(`risk-${key}`);
-            if (element) {
-              next[key] = readField(element);
-            }
-          });
-          Finance.riskAnalysis(p, next);
-          state.risk = next;
-          persist();
-          renderRisk();
-          requestCharts();
-        } catch (error) {
-          notify(error.message);
-        }
-      });
-    }
-    const shock = {
-      ...state.risk,
-      start: Math.min(state.risk.start, p.horizon * 12 - 1),
-    };
-    shock.months = Math.min(shock.months, p.horizon * 12 - shock.start);
-    const risk = Finance.riskAnalysis(p, shock);
-    state.riskResult = risk;
-    const maximum = Math.max(1, ...risk.sensitivity.map((r) => Math.abs(r.delta_van)));
-    const sensitivity = `
-      <h3>Impact des risques sur la VAN</h3>
-      ${risk.sensitivity
-        .map(
-          (r) => `
-        <div class="chart-row">
-          <span>${escape(r.label)}</span>
-          <div class="chart-track">
-            <div
-              class="chart-fill ${r.delta_van < 0 ? "negative-fill" : ""}"
-              style="width:${(Math.abs(r.delta_van) / maximum) * 100}%"
-            ></div>
-          </div>
-          <span class="chart-amount">
-            ${signed(r.delta_van)}
-          </span>
-        </div>
-      `,
-        )
-        .join("")}
-      ${interpretation([
-        `Le choc le plus défavorable parmi ceux testés est : ${risk.sensitivity[0].label}.`,
-        `Son impact sur la VAN est de ${signed(risk.sensitivity[0].delta_van)}.`,
-        "Chaque risque est testé indépendamment dans ce graphique.",
-      ])}
-    `;
-    const sensitivityTarget = $("risk-sensitivity") || ensureContainer("risk-sensitivity", "analysis-risk");
-    if (sensitivityTarget) {
-      sensitivityTarget.innerHTML = sensitivity;
-    }
-    const scenarios = risk.scenarios;
-    const scenarioContent = `
-      <h3>Résistance aux scénarios combinés</h3>
-      ${table(
-        ["Indicateur", ...scenarios.map((s) => s.label)],
-        [
-          ["Cash-flow mensuel — an 1", ...scenarios.map((s) => signed(s.cashflow))],
-          ["Mois le plus défavorable", ...scenarios.map((s) => signed(s.worst_month))],
-          ["TRI investisseur", ...scenarios.map((s) => percent(s.irr))],
-          {
-            cells: ["VAN", ...scenarios.map((s) => signed(s.van))],
-            type: "subtotal",
-          },
-          {
-            cells: ["Enrichissement net", ...scenarios.map((s) => signed(s.gain))],
-            type: "subtotal",
-          },
-          ["Réserve personnelle nécessaire", ...scenarios.map((s) => money(s.reserve))],
-        ],
-      )}
-      ${interpretation([
-        scenarios[1].van >= 0
-          ? "Le scénario prudent conserve une VAN positive au rendement exigé."
-          : "Le scénario prudent ne permet plus d'atteindre le rendement exigé.",
-        scenarios[2].gain >= 0
-          ? "Le scénario dégradé conserve un gain nominal positif."
-          : `Le scénario dégradé entraîne une perte nominale de ${money(-scenarios[2].gain)}.`,
-        "Les scénarios combinés sont des simulations déterministes, pas des probabilités de perte.",
-      ])}
-    `;
-    const scenarioTarget = $("risk-scenarios") || ensureContainer("risk-scenarios", "analysis-risk");
-    if (scenarioTarget) {
-      scenarioTarget.innerHTML = scenarioContent;
-    }
-    const d = state.result;
-    const available = d.personal.available_liquidity;
-    const needed = scenarios[2].reserve;
-    const reserveContent = `
-      ${statement("Capacité à absorber le scénario dégradé", [
-        ["Liquidités après apport", signed(d.personal.remaining_liquidity)],
-        ["Réserve minimale souhaitée", signed(-p.minimum_reserve)],
-        ["Liquidités mobilisables", signed(available), "subtotal"],
-        ["Réserve nécessaire sous stress", signed(-needed), "", "reserve"],
-        ["Marge de liquidité", signed(available - needed), "total"],
-      ])}
-      ${interpretation([
-        available >= needed
-          ? `La réserve disponible couvre le déficit cumulé simulé, avec une marge de ${money(available - needed)}.`
-          : `Il manque ${money(needed - available)} de liquidités pour absorber ce scénario tout en préservant la réserve minimale.`,
-        "Le calcul suppose que l'épargne personnelle disponible est conservée et mobilisable pendant la détention.",
-      ])}
-    `;
-    const reserveTarget = $("risk-reserve") || ensureContainer("risk-reserve", "analysis-risk");
-    if (reserveTarget) {
-      reserveTarget.innerHTML = reserveContent;
-    }
-    renderResale();
-  }
-  function renderResale() {
-    const s = state.result.resale;
-    if (!s) return;
-    const content = `
-      ${statement("Marge de sécurité à la sortie", [
-        ["Valeur terminale projetée", money(s.current_value)],
-        ["Prix minimal pour éviter une perte nominale", money(s.nominal_price)],
-        ["Marge avant perte nominale", signed(s.nominal_margin), "subtotal"],
-        ["Prix nécessaire pour atteindre le rendement cible", money(s.target_price)],
-        ["Marge au rendement exigé", signed(s.target_margin), "total"],
-      ])}
-      ${interpretation([
-        s.nominal_margin >= 0
-          ? `La valeur de sortie pourrait diminuer de ${money(s.nominal_margin)} avant d'atteindre le seuil de perte nominale.`
-          : `La valeur projetée est inférieure de ${money(-s.nominal_margin)} au seuil de rentabilité nominale.`,
-        "Ces seuils supposent que les autres flux du projet restent inchangés.",
-      ])}
-    `;
-    const target = $("resale-statement") || ensureContainer("resale-statement", "analysis-risk");
-    if (target) target.innerHTML = content;
-  }
-  /* =====================================================
-   12 — OPTIMISATION ET NÉGOCIATION
-   ===================================================== */
-  function renderOptimization() {
-    const p = state.inputs;
-    const a = state.result.result;
-    const target =
-      $("optimization-statement") || ensureContainer("optimization-statement", "analysis-optimization");
-    if (!target) return;
-    const checks = state.result.objectives.checks;
-    const variants = Finance.optimization(p, state.optimization);
-    state.optimizationResult = variants;
-    target.innerHTML = `
-      <h3>Vos objectifs d'investissement</h3><p>Effort maximal tous mois confondus, travaux inclus. Les variantes hors périmètre fiscal sont écartées. Vérifiez l’apport et la réserve avant de retenir une variante.</p>
-      ${table(
-        ["Objectif", "Situation actuelle", "Cible", "Résultat"],
-        checks.map((check) => {
-          const isPercentage = check.label.includes("brut") || check.label.includes("Autofinancement");
-          const format = isPercentage ? percent : money;
-          return [
-            check.label,
-            format(check.value),
-            format(check.target),
-            check.passed ? "Atteint" : "Non atteint",
-          ];
-        }),
-      )}
-      <details class="detail-panel">
-        <summary>Paramétrer les leviers de négociation</summary>
-        <div class="form-grid">
-          ${[
-            ["price_reduction", "Réduction du prix (€)", 1],
-            ["rent_increase", "Hausse du loyer mensuel (€)", 1],
-            ["rate_reduction", "Baisse du taux (points)", 0.1],
-            ["duration_increase", "Allongement du crédit (ans)", 1],
-            ["equity_increase", "Apport supplémentaire (€)", 1],
-          ]
-            .map(
-              ([key, label, step]) => `
-            <div class="form-field">
-              <label for="optimization-${key}">
-                ${label}
-              </label>
-              <input
-                id="optimization-${key}"
-                type="number"
-                min="0"
-                step="${step}"
-                value="${state.optimization[key]}"
-              >
-            </div>
-          `,
-            )
-            .join("")}
-          <button
-            type="button"
-            class="button-primary"
-            id="apply-optimization"
-          >
-            Comparer les leviers
-          </button>
-        </div>
-      </details>
-      <h3>Impact des leviers de négociation</h3>
-      ${table(
-        ["Levier", "Δ Cash-flow / mois", "Δ VAN", "Δ Apport"],
-        variants.map((v) => [v.label, signed(v.delta_cashflow), signed(v.delta_van), signed(v.delta_equity)]),
-      )}
-      ${interpretation([
-        "La variation de cash-flow mesure l'amélioration de la trésorerie mensuelle.",
-        "La variation de VAN mesure la création de valeur au rendement exigé.",
-        "Une hausse d'apport peut améliorer la trésorerie sans être le meilleur usage du capital disponible.",
-        "La négociation du prix suppose une valeur de marché inchangée.",
-      ])}
-      <details class="detail-panel">
-        <summary>Prix et apport compatibles</summary>
-        <p>Deux recherches indépendantes à l’euro près. Prix entre 50 et 150 % du prix saisi, à valeur de marché constante. Apport plafonné par les liquidités hors réserve. Objectifs, budget et endettement (35 % au plus) contrôlés. Grille de 33 points affinée localement, pouvant manquer une plage étroite. Durée et accord de crédit à confirmer.</p>
-        <button id="find-terms">Explorer les possibilités</button><div id="terms-result" role="status"></div>
-      </details>
-      <details class="detail-panel">
-        <summary>Calculer le loyer minimal nécessaire</summary>
-        <div>
-          <p class="section-description">
-            Recherche du loyer permettant de satisfaire
-            simultanément les objectifs renseignés. Estimation par dichotomie sous hypothèse de monotonie, hors contrôle bancaire. Les seuils fiscaux peuvent limiter la recherche.
-          </p>
-          <button
-            type="button"
-            class="button-primary"
-            id="calculate-required-rent"
-          >
-            Calculer le seuil
-          </button>
-          <div id="required-rent-result"></div>
-        </div>
-      </details>
-    `;
-    bind("apply-optimization", "click", () => {
-      try {
-        const next = { ...state.optimization };
-        Object.keys(next).forEach((key) => {
-          next[key] = readField($(`optimization-${key}`));
-        });
-        Finance.optimization(p, next);
-        state.optimization = next;
-        persist();
-        renderOptimization();
-        requestCharts();
-      } catch (error) {
-        notify(error.message);
-      }
-    });
-    bind("find-terms", "click", () => {
-      try {
-        const v = Finance.feasibleTerms(p);
-        const display = (x) => (x === null ? "Aucune solution repérée" : money(x));
-        html(
-          "terms-result",
-          statement("Solutions testées", [
-            ["Prix le plus élevé repéré", display(v.price)],
-            ["Apport le plus faible repéré", display(v.equity)],
-          ]),
-        );
-      } catch (e) {
-        text("terms-result", e.message);
-      }
-    });
-    bind("calculate-required-rent", "click", () => {
-      try {
-        const required = Finance.requiredRent(p);
-        html(
-          "required-rent-result",
-          statement("", [
-            ["Loyer actuel", money(p.rent)],
-            [
-              "Loyer minimal requis",
-              required === null ? "Non trouvé dans le périmètre" : money(required),
-              "total",
-            ],
-            ["Écart avec le loyer actuel", required === null ? "—" : signed(required - p.rent)],
-          ]),
-        );
-      } catch (error) {
-        notify(error.message);
-      }
-    });
-  }
-  /* =====================================================
-   13 — HYPOTHÈSES DE RÉSIDENCE PRINCIPALE
-   ===================================================== */
-  function renderResidenceSettings() {
-    const p = state.residence;
-    const sections = [
-      [
-        "Acquisition de la résidence principale",
-        [
-          "price",
-          "surface",
-          "notary",
-          "acquisition_fee",
-          "agency",
-          "works",
-          "furniture",
-          "market_before_works",
-          "market_value",
-        ],
-      ],
-      ["Financement", ["equity", "bank", "years", "rate", "insurance", "insurance_on_balance", "ira"]],
-      [
-        "Détention et valorisation",
-        [
-          "charges",
-          "tax",
-          "upkeep",
-          "extra_annual",
-          "cost_growth",
-          "exceptional",
-          "exceptional_year",
-          "growth",
-          "sale_fee",
-        ],
-      ],
-    ];
-    const definitions = Object.values(FIELDS)
-      .flat()
-      .filter((f) => f.key);
-    html(
-      "residence-settings",
-      `
-      <div class="section-toolbar">
-        <button
-          type="button"
-          class="button-secondary"
-          id="copy-rental-property"
-        >
-          Reprendre les hypothèses du bien locatif
-        </button>
-      </div>
-      ${sections
-        .map(
-          ([title, keys]) => `
-        <details class="detail-panel">
-          <summary>${escape(title)}</summary>
-          <div class="form-grid">
-            ${keys
-              .map((key) => {
-                const f = definitions.find((item) => item.key === key);
-                return f ? fieldHtml(f, p, "residence") : "";
-              })
-              .join("")}
-          </div>
-        </details>
-      `,
-        )
-        .join("")}
-      <details class="detail-panel">
-        <summary>Charges d'occupation personnelles</summary>
-        <div class="form-grid">
-          ${fieldHtml(
-            field("occupancy_costs", "Énergie, eau et charges d'occupation", "€/mois"),
-            { occupancy_costs: state.occupancyCosts },
-            "residence",
-          )}
-          ${fieldHtml(
-            field("home_insurance", "Assurance habitation", "€/an"),
-            { home_insurance: state.homeInsurance },
-            "residence",
-          )}
-        </div>
-      </details>
-      <button
-        type="button"
-        class="button-primary"
-        id="apply-residence"
-      >
-        Actualiser la comparaison
-      </button>
-    `,
-    );
-    bind("copy-rental-property", "click", () => {
-      state.residence = JSON.parse(JSON.stringify({ ...state.inputs, afterTax: false, fiscal: null }));
-      renderStrategy();
-      persist();
-    });
-    bind("apply-residence", "click", () => {
-      try {
-        collectResidence();
-        renderStrategy();
-        persist();
-      } catch (error) {
-        notify(error.message);
-      }
-    });
-  }
-  function collectResidence() {
-    const next = { ...state.residence };
-    $("residence-settings")
-      ?.querySelectorAll("[data-field]")
-      .forEach((element) => {
-        const key = element.dataset.field;
-        const value = readField(element);
-        if (key === "occupancy_costs") {
-          state.occupancyCosts = value;
-        } else if (key === "home_insurance") {
-          state.homeInsurance = value;
-        } else {
-          next[key] = value;
-        }
-      });
-    state.residence = Finance.normalize(next);
-  }
-  /* =====================================================
-   14 — STRATÉGIE PATRIMONIALE
-   ===================================================== */
-  function renderStrategy() {
-    renderResidenceSettings();
-    html(
-      "strategy-options",
-      `
-      <details class="detail-panel">
-        <summary>Acquisition différée de la résidence principale</summary>
-        <div class="form-grid">
-          <label class="checkbox-label form-field full-width">
-            <input
-              type="checkbox"
-              id="buy-later"
-              ${state.buyLater ? "checked" : ""}
-            >
-            Acheter une résidence principale
-            ultérieurement en conservant le locatif
-          </label>
-          ${[
-            ["delay", "Acquisition dans (années)", state.delay, false],
-            ["future-rate", "Taux du futur crédit (%)", state.futureRate, true],
-            ["future-years", "Durée du futur crédit (ans)", state.futureYears, true],
-            ["future-equity", "Apport futur (€)", state.futureEquity, true],
-          ]
-            .map(
-              ([key, label, value, optional]) => `
-            <div class="form-field">
-              <label for="${key}">
-                ${label}
-              </label>
-              <input
-                id="${key}"
-                type="number"
-                min="${key === "future-years" ? 1 : 0}"
-                step="${key === "future-rate" ? 0.01 : 1}"
-                data-optional="${optional}"
-                value="${value ?? ""}"
-                placeholder="Conditions actuelles"
-              >
-            </div>
-          `,
-            )
-            .join("")}
-          <button
-            type="button"
-            class="button-primary"
-            id="apply-strategy-options"
-          >
-            Actualiser la stratégie
-          </button>
-        </div>
-      </details>
-    `,
-    );
-    bind("apply-strategy-options", "click", () => {
-      try {
-        collectResidence();
-        const options = {
-          buyLater: $("buy-later").checked,
-          delay: readField($("delay")),
-          futureRate: readField($("future-rate")),
-          futureYears: readField($("future-years")),
-          futureEquity: readField($("future-equity")),
-        };
-        if (options.buyLater && options.delay >= state.inputs.horizon) {
-          throw new Error("L'achat différé doit intervenir avant la fin de la détention.");
-        }
-        Object.assign(state, options);
-        renderStrategy();
-        persist();
-      } catch (error) {
-        notify(error.message);
-      }
-    });
-    const comparison = Finance.residenceStrategies(state.inputs, state.residence, {
-      buy_later: state.buyLater,
-      delay: state.delay,
-      occupancy_costs: state.occupancyCosts,
-      home_insurance: state.homeInsurance,
-      future_rate: state.futureRate ?? undefined,
-      future_years: state.futureYears ?? undefined,
-      future_equity: state.futureEquity ?? undefined,
-    });
-    state.strategyResult = comparison;
-    const A = comparison.strategies.A;
-    const B = comparison.strategies[comparison.alternative_key];
-    const a = comparison.residence;
-    const b = comparison.rental;
-    const validComparison = state.inputs.price > 0 && state.residence.price > 0;
-    const wealth = (strategy) => (strategy.feasible ? signed(strategy.final_wealth) : "Non finançable");
-    let winnerContent = "";
-    if (!validComparison) {
-      winnerContent = interpretation(
-        [
-          "Renseignez les caractéristiques du bien locatif et de la résidence principale pour établir la comparaison.",
-        ],
-        "Hypothèses à compléter",
-      );
-    } else if (comparison.difference !== null) {
-      const difference = comparison.difference;
-      const winner = difference > 0.005 ? B.name : difference < -0.005 ? A.name : "Stratégies équivalentes";
-      winnerContent = `
-        <div class="strategy-winner">
-          <p>Patrimoine final le plus élevé</p>
-          <h3>${escape(winner)}</h3>
-          <strong>
-            +${money(Math.abs(difference))}
-          </strong>
-          <p>
-            Écart de patrimoine à
-            ${comparison.horizon} ans,
-            à ressources personnelles identiques. Classement sous réserve d’accord bancaire. Vérifiez le taux d’endettement et la durée de chaque prêt ci-dessous.
-          </p>
-        </div>
-      `;
-    } else {
-      winnerContent = interpretation(
-        [
-          "Au moins une stratégie ne respecte pas les contraintes de liquidité ou de réserve minimale.",
-          "Le classement patrimonial ne peut pas être établi sur une base comparable.",
-        ],
-        "Contrainte de financement",
-      );
-    }
-    const ratios = [
-      [a, 0, "RP immédiate"],
-      [b, state.inputs.rent, "Locatif"],
-    ];
-    if (comparison.alternative_key === "C" && comparison.future)
-      ratios.push([
-        comparison.future,
-        b.potential_series[state.delay * 12],
-        "RP différée",
-        Finance.maximumAnnualPayment(b.service_series, state.delay * 12),
-      ]);
-    const warnings = ratios.flatMap(([asset, rent, label, extra = 0]) => {
-      const income = state.inputs.salary + (rent * state.inputs.bank_rent_share) / 100;
-      const payments = state.inputs.other_loans + Finance.maximumAnnualPayment(asset.service_series) + extra;
-      const over = payments > (income * Math.min(35, state.inputs.max_debt_ratio)) / 100;
-      const long = asset.debt > 0 && asset.inputs.years > 25;
-      return over || long
-        ? [
-            label +
-              " · " +
-              (over
-                ? income
-                  ? "Endettement de " + percent((100 * payments) / income) + " au-dessus du repère. "
-                  : "Revenus insuffisamment renseignés. "
-                : "") +
-              (long ? "Durée supérieure à 25 ans." : ""),
-          ]
-        : [];
-    });
-    if (validComparison && warnings.length)
-      winnerContent = interpretation(
-        [...warnings, "Classement suspendu en attendant la validation du financement."],
-        "Financement à vérifier",
-      );
-    const content = `
-      ${winnerContent}
-      ${chapter(
-        "01",
-        "Patrimoine final",
-        "Comparaison à capital initial, budget mensuel et rendement de l'épargne identiques.",
-        table(
-          ["Patrimoine", "RP immédiate", B.name],
-          [
-            ["Capital initial commun", money(comparison.initial), money(comparison.initial)],
-            ["Valeur immobilière nette", signed(A.final_property), signed(B.final_property)],
-            [
-              "Épargne financière",
-              A.feasible ? money(A.final_portfolio) : "—",
-              B.feasible ? money(B.final_portfolio) : "—",
-            ],
-            {
-              cells: ["Patrimoine total", wealth(A), wealth(B)],
-              type: "total",
-            },
-            ["Réserve respectée", A.feasible ? "Oui" : "Non", B.feasible ? "Oui" : "Non"],
-          ],
-        ),
-      )}
-      ${chapter(
-        "02",
-        "Effort financier personnel",
-        "Montants réellement mobilisés pour le logement et les investissements.",
-        table(
-          ["Budget", "RP immédiate", B.name],
-          [
-            ["Apport initial", money(A.acquisition[0]), money(B.acquisition[0])],
-            ["Budget mensuel commun", money(comparison.budget), money(comparison.budget)],
-            ["Coût mensuel net — an 1", money(A.monthly_first_year), money(B.monthly_first_year)],
-            {
-              cells: [
-                "Épargne mensuelle — an 1",
-                signed(comparison.budget - A.monthly_first_year),
-                signed(comparison.budget - B.monthly_first_year),
-              ],
-              type: "subtotal",
-            },
-            ["Coût mensuel net — dernière année", money(A.monthly_last_year), money(B.monthly_last_year)],
-            [
-              "Apports ultérieurs",
-              money(Finance.sum(A.acquisition.slice(1))),
-              money(Finance.sum(B.acquisition.slice(1))),
-            ],
-            {
-              cells: [
-                "Effort personnel cumulé",
-                money(A.total_personal_outflow),
-                money(B.total_personal_outflow),
-              ],
-              type: "total",
-            },
-          ],
-        ) +
-          interpretation([
-            "Le loyer personnel est inclus dans la stratégie locative jusqu'à l'éventuelle acquisition de la résidence principale.",
-            "Les échéances de crédit disparaissent après remboursement complet des emprunts.",
-            "Les différences de budget sont investies au même taux de placement financier.",
-          ]),
-      )}
-      ${chapter(
-        "03",
-        "Financement du patrimoine immobilier",
-        "Distinction entre le capital financé personnellement et celui financé par les locataires.",
-        renderStrategyFunding(comparison),
-      )}
-      ${chapter(
-        "04",
-        "Capacité d'emprunt",
-        "Estimation indicative de la capacité bancaire après chaque acquisition.",
-        renderStrategyBorrowing(comparison),
-      )}
-      <div id="strategy-wealth-chart" class="chart-container"></div>
-      <div id="strategy-budget-chart" class="chart-container"></div>
-    `;
-    const target = $("strategy-results") || ensureContainer("strategy-results", "page-strategy");
-    if (target) {
-      target.innerHTML = content;
-    }
-    requestCharts();
-  }
-  function renderStrategyFunding(comparison) {
-    const A = comparison.strategies.A;
-    const B = comparison.strategies[comparison.alternative_key];
-    const rp = comparison.residence;
-    const rental = comparison.rental;
-    const future = comparison.alternative_key === "C" ? comparison.future : null;
-    const personalA = rp.equity + rp.principal_paid;
-    const personalB =
-      rental.equity + rental.owner_principal + (future ? future.equity + future.principal_paid : 0);
-    const tenantB = rental.tenant_principal;
-    const scale = Math.max(1, personalA, personalB + tenantB);
-    function bar(label, owner, tenant) {
-      const total = owner + tenant;
-      return `
-        <div style="margin:24px 0">
-          <div class="statement-row">
-            <strong>${escape(label)}</strong>
-            <strong>${money(total)}</strong>
-          </div>
-          <div class="stacked-bar"
-            style="width:${(total / scale) * 100}%">
-            <div class="bar-segment bar-owner"
-              style="width:${total ? (owner / total) * 100 : 0}%">
-            </div>
-            <div class="bar-segment bar-tenant"
-              style="width:${total ? (tenant / total) * 100 : 0}%">
-            </div>
-          </div>
-          <p class="caption">
-            Personnel : ${money(owner)}
-            · Locataires : ${money(tenant)}
-          </p>
-        </div>
-      `;
-    }
-    return `
-      ${bar(A.name, personalA, 0)}
-      ${bar(B.name, personalB, tenantB)}
-      <div class="chart-legend">
-        <span class="legend-item">
-          <span class="legend-dot"></span>
-          Capitaux personnels
-        </span>
-        <span class="legend-item">
-          <span class="legend-dot"
-            style="background:#86a596"></span>
-          Capital financé par les loyers
-        </span>
-      </div>
-      <p class="statement-note">
-        Les montants représentent les apports initiaux
-        et le capital remboursé. Les intérêts, assurances
-        et charges ne sont pas assimilés à du capital constitué.
-        Avantage fiscal affecté au capital, hors barres : ${money(rental.fiscal_principal)}.
-      </p>
-    `;
-  }
-  function renderStrategyBorrowing(comparison) {
-    const p = state.inputs;
-    const hp = state.residence;
-    const rp = comparison.residence;
-    const rental = comparison.rental;
-    const meanService = (result) => Finance.maximumAnnualPayment(result.service_series);
-    const A = Finance.borrowingCapacity(
-      p.salary,
-      p.other_loans + meanService(rp),
-      0,
-      p.bank_rent_share,
-      p.max_debt_ratio,
-      hp.years,
-      hp.rate,
-      hp.insurance,
-    );
-    const B = Finance.borrowingCapacity(
-      p.salary,
-      p.other_loans + meanService(rental),
-      p.rent,
-      p.bank_rent_share,
-      p.max_debt_ratio,
-      hp.years,
-      hp.rate,
-      hp.insurance,
-    );
-    let futureTable = "";
-    if (comparison.alternative_key === "C" && comparison.future) {
-      const month = state.delay * 12;
-      const future = comparison.future;
-      const remainingRentalPayment = Finance.maximumAnnualPayment(rental.service_series, month);
-      const futureRent = rental.potential_series[month] || 0;
-      const capacity = Finance.borrowingCapacity(
-        p.salary,
-        p.other_loans + remainingRentalPayment,
-        futureRent,
-        p.bank_rent_share,
-        p.max_debt_ratio,
-        future.inputs.years,
-        future.inputs.rate,
-        future.inputs.insurance,
-      );
-      futureTable = statement(
-        "Au moment de l'achat différé",
-        [
-          ["Capital nécessaire pour le futur crédit", money(future.debt)],
-          ["Capacité bancaire estimée", money(capacity.capital)],
-          ["Marge de financement bancaire", signed(capacity.capital - future.debt), "total"],
-        ],
-        "Estimation à revenus personnels constants. Ce contrôle bancaire est distinct de la faisabilité en trésorerie.",
-      );
-    }
-    return (
-      table(
-        ["Indicateur", "RP immédiate", "Locatif initial"],
-        [
-          ["Taux d'endettement", percent(A.debt_ratio), percent(B.debt_ratio)],
-          ["Mensualité supplémentaire disponible", money(A.remaining_payment), money(B.remaining_payment)],
-          {
-            cells: ["Capacité d'emprunt résiduelle", money(A.capital), money(B.capital)],
-            type: "total",
-          },
-        ],
-      ) +
-      futureTable +
-      `<p class="statement-note">
-      Les estimations ne constituent pas un accord de crédit.
-      Elles ne tiennent pas compte de l'ensemble des critères
-      qualitatifs ou réglementaires propres à chaque banque.
-    </p>`
-    );
-  }
-  /* =====================================================
-   15 — GRAPHIQUES
-   ===================================================== */
-  function requestCharts() {
-    if (window.LolaCharts && typeof window.LolaCharts.render === "function") {
-      try {
-        window.LolaCharts.render(state);
-      } catch (error) {
-        console.warn("Graphique indisponible", error);
-      }
-    }
-  }
-  /* =====================================================
-   16 — SAUVEGARDE
-   ===================================================== */
-  function persist() {
-    if (window.LolaStorage && typeof window.LolaStorage.save === "function") {
-      try {
-        window.LolaStorage.save({
-          inputs: state.inputs,
-          residence: state.residence,
-          buyLater: state.buyLater,
-          delay: state.delay,
-          occupancyCosts: state.occupancyCosts,
-          homeInsurance: state.homeInsurance,
-          futureRate: state.futureRate,
-          futureEquity: state.futureEquity,
-          futureYears: state.futureYears,
-          risk: state.risk,
-          optimization: state.optimization,
-        });
-      } catch (error) {
-        console.warn("Sauvegarde indisponible", error);
-      }
-    }
-  }
-  function restore() {
-    if (!window.LolaStorage || typeof window.LolaStorage.load !== "function") return;
-    try {
-      const saved = window.LolaStorage.load();
-      if (!saved) return;
-      state.inputs = Finance.normalize(saved.inputs);
-      state.residence = Finance.normalize({ ...saved.residence, afterTax: false, fiscal: null });
-      for (const key of [
-        "buyLater",
-        "delay",
-        "occupancyCosts",
-        "homeInsurance",
-        "futureRate",
-        "futureEquity",
-        "futureYears",
-      ]) {
-        if (saved[key] !== undefined) {
-          state[key] = saved[key];
-        }
-      }
-      state.risk = {
-        ...state.risk,
-        ...saved.risk,
-      };
-      state.optimization = {
-        ...state.optimization,
-        ...saved.optimization,
-      };
-      if (!Number.isInteger(state.delay) || state.delay < 0) state.delay = 5;
-      if (state.delay >= state.inputs.horizon) state.buyLater = false;
-    } catch (error) {
-      console.warn("Impossible de restaurer la simulation", error);
-    }
-  }
-  /* =====================================================
-   17 — RECALCUL CENTRALISÉ
-   ===================================================== */
-  function renderCurrentPage() {
-    if (!state.result) return;
-    try {
-      taxSummary();
-      if (state.page === "summary") renderSummary();
-      if (state.page === "analysis") renderAnalysis();
-      if (state.page === "strategy") renderStrategy();
-    } catch (error) {
-      console.error("Erreur d'affichage", error);
-      notify("Erreur d'affichage : " + error.message);
-    }
-  }
-  function recalculate() {
-    try {
-      state.result = Finance.analyze(state.inputs);
-      document.body.dataset.theme = "paris";
-      renderCurrentPage();
-      persist();
-    } catch (error) {
-      console.error(error);
-      notify("Erreur de calcul : " + error.message);
-    }
-  }
-  /* =====================================================
-   18 — ÉVÉNEMENTS
-   ===================================================== */
-  bind("open-settings", "click", openSettings);
-  bind("start-project", "click", openSettings);
-  bind("previous-settings", "click", () => {
-    const keys = ["quick", ...Object.keys(FIELDS)];
-    showSettingsSection(keys[Math.max(0, keys.indexOf(state.settings) - 1)]);
-  });
-  bind("next-settings", "click", () => {
-    const keys = ["quick", ...Object.keys(FIELDS)];
-    showSettingsSection(keys[Math.min(keys.length - 1, keys.indexOf(state.settings) + 1)]);
-  });
-  bind("close-settings", "click", closeSettings);
-  bind("apply-settings", "click", applySettings);
-  bind("quick-apply", "click", () => { if (applySettings()) showPage("summary"); });
-  bind("edit-project", "click", () => { showSettingsSection("quick"); window.LolaInterface?.expandSettings(); });
-  bind("settings-overlay", "click", closeSettings);
-  bind("reset-project", "click", resetProject);
-  $$("[data-page]").forEach((button) => {
-    button.addEventListener("click", () => {
-      showPage(button.dataset.page);
-    });
-  });
-  $$("[data-settings]").forEach((button) => {
-    button.addEventListener("click", () => {
-      showSettingsSection(button.dataset.settings);
-    });
-  });
-  $$("[data-analysis]").forEach((button) => {
-    button.addEventListener("click", () => {
-      showAnalysis(button.dataset.analysis);
-    });
-  });
-  document.addEventListener("click", (event) => {
-    const periodButton = event.target.closest("[data-period]");
-    if (periodButton) {
-      state.period = periodButton.dataset.period;
-      renderOperating();
-    }
-    const metricButton = event.target.closest("[data-metric]");
-    if (metricButton) {
-      openMetric(metricButton.dataset.metric);
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    const panel = $("settings-panel");
-    if ($("tax-dialog").open || !panel || panel.hidden || !document.body.classList.contains("settings-open"))
-      return;
-    if (event.key === "Escape") {
-      closeSettings();
-      return;
-    }
-    // Maintient la navigation clavier
-    // dans le panneau ouvert.
-    if (event.key === "Tab") {
-      const focusable = Array.from(
-        panel.querySelectorAll('button, input, select, textarea, [tabindex="0"]'),
-      ).filter((element) => !element.disabled && element.getClientRects().length > 0);
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-  });
-  bind("print-project", "click", () => {
-    window.print();
-  });
-  /* =====================================================
-   19 — INITIALISATION
-   ===================================================== */
-  window.LolaApp = {
-    state,
-    recalculate,
-    showPage,
-    openSettings,
-    closeSettings,
-    showSettingsSection,
-    refreshDraft,
-    persist,
-    restore,
-    format: {
-      money,
-      signed,
-      percent,
-      number,
-      multiple,
-    },
-  };
-  restore();
-  try {
-    state.result = Finance.analyze(state.inputs);
-  } catch (error) {
-    console.warn("Simulation enregistrée invalide", error);
-    state.inputs = Finance.defaults();
-    state.residence = Finance.defaults();
-    state.buyLater = false;
-    state.result = Finance.analyze(state.inputs);
-    notify("Les hypothèses enregistrées étaient invalides. Projet réinitialisé.");
-  }
-  refreshDraft();
-  if ($("settings-panel")) {
-    $("settings-panel").hidden = mobileSettings.matches;
-  }
-  if ($("settings-overlay")) {
-    $("settings-overlay").hidden = true;
-  }
-  text("app-version", "V6.3");
-  document.body.dataset.theme = "paris";
-  showPage("summary", false);
-  window.LolaApp.ready = true;
-});
+}
+@media print {
+  .section-tools,
+  #field-return,
+  .review button span {
+    display: none;
+  }
+}
+
+/* V6.7.1 · Décision et comparaison de simulations en lecture seule */
+#decision {
+  margin: 20px 0 24px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #f2f4ee;
+  border-left: 3px solid #9a8059;
+  border-radius: 0 12px 12px 0;
+}
+#decision h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #24483c;
+}
+#decision-note {
+  max-width: 83ch;
+  font-size: 14px;
+  color: #394c47;
+  margin: 6px 0 0;
+}
+#compare-assumptions {
+  flex: none;
+  margin-left: auto;
+  color: var(--sage);
+  border-color: #c2cdc1;
+}
+#page-analysis {
+  scroll-margin-top: 112px;
+}
+.scenario-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+#scenario-context {
+  margin: 12px 0 22px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#scenario-return,
+#reset-variants {
+  padding: 6px 10px;
+  min-height: 42px;
+  font-size: 13px;
+  color: var(--sage);
+}
+.scenario-layout {
+  display: grid;
+  grid-template-columns: minmax(265px, 34%) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 55px);
+  align-items: start;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.scenario-layout h3 {
+  margin: 0 0 9px;
+}
+#scenario-fields {
+  padding: 10px 0;
+}
+#scenario-fields label {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  align-items: center;
+  gap: 0 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+#scenario-fields input {
+  grid-row: 1/3;
+  grid-column: 2;
+  text-align: right;
+  margin: 0;
+  padding: 9px 11px;
+  background: #fff;
+}
+#scenario-fields input:disabled {
+  background: var(--surface-soft);
+}
+#scenario-fields input[aria-invalid="true"] {
+  border: 2px solid var(--negative);
+}
+#scenario-fields small {
+  font-size: 12px;
+  font-weight: 500;
+}
+#scenario-error:not(:empty) {
+  color: var(--negative);
+  margin: 12px 0;
+  font-weight: 600;
+}
+#scenario-choices {
+  margin-top: 28px;
+}
+#scenario-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  width: 100%;
+  gap: 10px;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  padding: 14px 13px;
+  background: transparent;
+  font-size: 13px;
+}
+#scenario-list button + button {
+  margin-top: 5px;
+}
+#scenario-list button:hover {
+  background: var(--surface-soft);
+}
+#scenario-list button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--sage);
+  background: #edf2ed;
+}
+#scenario-list strong {
+  font-size: 14px;
+}
+.impact-axis {
+  position: relative;
+  height: 8px;
+  grid-column: 1/-1;
+  background: #e3e5df;
+  border-radius: 3px;
+}
+.impact-axis::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1px solid var(--ink);
+}
+.impact-axis i {
+  position: absolute;
+  background: var(--sage);
+  height: 100%;
+  border-radius: 2px;
+}
+.impact-axis i.down {
+  background: #a65948;
+}
+#scenario-report {
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+#scenario-report:focus-visible,
+#scenarios-title:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 5px;
+}
+#variant-conclusion {
+  font-size: 14px;
+  color: #384b45;
+  margin-bottom: 18px;
+}
+.variant-table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+#variant-edit {
+  display: none;
+}
+.variant-table th:first-child {
+  width: 42%;
+}
+.variant-table th,
+.variant-table td {
+  padding: 10px;
+  white-space: normal;
+}
+.variant-table thead th {
+  background: var(--ink);
+  color: white;
+}
+.variant-table tr.key-result > * {
+  background: #e9f0ea;
+  color: #1d4437;
+  font-weight: 700;
+}
+.variant-table .variant-group th {
+  color: var(--sage);
+  font-size: 13px;
+  font-weight: 700;
+  padding-top: 24px;
+}
+.variant-budget p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.scenario-method {
+  margin-top: 26px;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  #decision {
+    display: block;
+    padding: 16px;
+  }
+  #compare-assumptions {
+    margin: 14px 0 0;
+  }
+  .scenario-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  #scenario-fields label {
+    grid-template-columns: 1fr min(32%, 150px);
+  }
+  #variant-edit {
+    display: block;
+    margin: 18px 0 0;
+    color: var(--sage);
+  }
+  #scenario-report {
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+  }
+  #page-analysis {
+    scroll-margin-top: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .scenario-head {
+    gap: 10px;
+  }
+  #scenarios-title {
+    font-size: 25px;
+  }
+  #scenario-context {
+    font-size: 13px;
+  }
+  .scenario-layout h3 {
+    font-size: 17px;
+  }
+  .variant-table th,
+  .variant-table td {
+    font-size: 13px;
+    padding: 10px 4px;
+  }
+  .variant-table th:first-child {
+    width: 37%;
+  }
+  .variant-table thead th {
+    font-size: 12px;
+    padding: 10px 6px;
+  }
+  #scenario-list button {
+    font-size: 13px;
+    padding: 14px 9px;
+    gap: 6px 4px;
+  }
+  #scenario-list strong {
+    font-size: 13px;
+  }
+  #scenario-fields input {
+    padding: 8px;
+  }
+}
+@media print {
+  #compare-assumptions,
+  #scenario-return,
+  #reset-variants {
+    display: none;
+  }
+  .scenario-layout {
+    display: block;
+  }
+  .variant-table tr {
+    break-inside: avoid;
+  }
+}
+
+/* V6.7.1 · bibliothèque locale et aperçu du document imprimé */
+.intro {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.intro h1 {
+  margin-right: auto;
+}
+#settings-save-status {
+  order: 1;
+  max-width: none;
+  text-align: left;
+}
+#open-library {
+  order: 2;
+}
+.project-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sage);
+  background: var(--paper);
+  font-size: 14px;
+}
+#files > div {
+  max-height: 65dvh;
+  overflow-y: auto;
+}
+#library {
+  width: min(94vw, 800px);
+}
+#library input,
+#library select {
+  scroll-margin-top: 98px;
+}
+.library-input,
+.library-select,
+#saved-actions,
+.sheet-tools,
+.sheet-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.library-input {
+  margin: 7px 0 12px;
+}
+.library-input input:not([type="checkbox"]) {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.library-input .button-primary,
+.sheet-tools button {
+  padding: 9px 18px;
+  min-height: 47px;
+  flex: none;
+}
+.library-select {
+  gap: 18px;
+  margin: 22px 0 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+.library-select label {
+  flex: 1;
+}
+#saved-actions {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#saved-actions button {
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+#load-saved {
+  color: var(--sage);
+  background: var(--surface-soft);
+}
+#delete-saved {
+  color: var(--negative);
+  margin-left: auto;
+}
+#library-alert:not(:empty),
+#library-status:not(:empty) {
+  font-weight: 600;
+  margin: 12px 0;
+  scroll-margin: 100px 0;
+  color: var(--sage);
+}
+#library-alert:not(:empty) {
+  color: var(--negative);
+}
+#saved-report {
+  scroll-margin-top: 95px;
+  margin-top: 24px;
+}
+.pair-names p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 7px 10px;
+  background: var(--surface-soft);
+  align-items: baseline;
+}
+.pair-names strong {
+  color: var(--sage);
+  flex: none;
+  max-width: 52%;
+  text-align: right;
+}
+.pair-names {
+  margin: 8px 0 14px;
+  color: var(--muted);
+}
+#saved-report td {
+  vertical-align: top;
+}
+#saved-report .caption {
+  margin-top: 12px;
+}
+.library-warning {
+  border-left: 3px solid var(--gold);
+  background: #faf6ec;
+  color: #664718;
+  margin: 8px 0 14px;
+  padding: 10px 14px;
+}
+#sheet {
+  width: min(94vw, 900px);
+  background: #f5f3ee;
+}
+#sheet .dialog-header {
+  background: #f5f3ee;
+}
+.sheet-tools {
+  justify-content: space-between;
+  margin: 15px 0 24px;
+}
+.sheet-tools p {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 55ch;
+}
+#sheet-content {
+  background: white;
+  padding: 5%;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #192a31;
+}
+#sheet-content p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.sheet-brand {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--gold);
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+  font-size: 0.92em;
+}
+.sheet-brand strong {
+  font: normal 1.9em var(--serif);
+  letter-spacing: 0.16em;
+}
+#sheet-content h2 {
+  font: normal 2.25em/1.15 var(--serif);
+  letter-spacing: -0.025em;
+  margin: 0 0 6px;
+}
+#sheet-content h3 {
+  line-height: 1.3;
+  font-family: inherit;
+  font-size: 1.1em;
+  color: #285344;
+  margin: 0 0 9px;
+}
+.sheet-totals,
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.9em;
+}
+.sheet-totals {
+  grid-template-columns: 1.1fr 1.1fr 0.9fr 1.15fr;
+  padding: 1.3em;
+  margin: 1.6em 0 2em;
+  gap: 0.65em;
+  background: #192a31;
+  color: white;
+  border-radius: 8px;
+}
+.sheet-totals dt {
+  font-size: 0.91em;
+  color: #ede7da;
+}
+.sheet-totals dd {
+  text-align: left;
+  font-size: 1.28em;
+  font-weight: 650;
+  margin-top: 5px;
+}
+.sheet-grid dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding: 0.43em 0;
+  font-size: 0.94em;
+}
+.sheet-grid dd {
+  text-align: right;
+  font-weight: 600;
+  flex: none;
+  max-width: 57%;
+}
+.sheet-grid dl div:last-child {
+  font-weight: bold;
+  border-color: #799486;
+  color: #254d41;
+}
+.sheet-equation {
+  margin: 1.8em 0 1.35em;
+  padding: 1.15em 1.4em;
+  border-left: 3px solid var(--gold);
+  background: #f5f4ee;
+}
+.sheet-equation strong {
+  display: block;
+  margin-top: 0.28em;
+  font-size: 1.15em;
+}
+.sheet-terms {
+  font-size: 0.89em;
+  color: var(--muted);
+}
+#sheet-content .sheet-terms p + p {
+  margin-top: 0.5em;
+}
+@media screen and (max-width: 760px) {
+  #settings-save-status {
+    order: 3;
+    flex-basis: 100%;
+  }
+  #sheet,
+  #library {
+    padding-inline: 16px;
+  }
+  .sheet-grid {
+    grid-template-columns: 1fr;
+  }
+  .sheet-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .sheet-tools {
+    display: block;
+  }
+  .sheet-tools button {
+    margin-top: 12px;
+  }
+  #sheet-content {
+    padding: 14px;
+  }
+  #sheet-content h2 {
+    font-size: 1.85em;
+  }
+}
+@media screen and (max-width: 560px) {
+  .intro {
+    gap: 6px;
+  }
+  .project-action {
+    padding: 8px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .library-input {
+    flex-wrap: wrap;
+  }
+  .library-input input:not([type="checkbox"]) {
+    flex-basis: 100%;
+  }
+  .library-select {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #delete-saved {
+    margin-left: 0;
+  }
+  #library .dialog-header h2,
+  #sheet .dialog-header h2 {
+    font-size: 23px;
+  }
+  #saved-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #saved-actions button {
+    padding: 5px;
+  }
+  #saved-actions button:first-child {
+    font-size: 12px;
+  }
+}
+@media screen and (max-width: 370px) {
+  .project-action svg {
+    display: none;
+  }
+  .project-action {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .sheet-totals {
+    grid-template-columns: 1fr;
+  }
+}
+@page lola {
+  size: A4 portrait;
+  margin: 13mm 14mm;
+}
+@media print {
+  .project-action,
+  #library {
+    display: none !important;
+  }
+  html:has(#sheet[open]),
+  body:has(#sheet[open]) {
+    background: white;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    page: lola;
+  }
+  body:has(#sheet[open]) > :not(#sheet),
+  #sheet .dialog-header,
+  #sheet .sheet-tools {
+    display: none !important;
+  }
+  #sheet::backdrop {
+    display: none;
+    background: transparent;
+    backdrop-filter: none;
+  }
+  #sheet[open] {
+    position: static;
+    display: block;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    max-width: none;
+    overflow: visible;
+    box-shadow: none;
+    background: white;
+    page: lola;
+  }
+  #sheet-content {
+    padding: 0;
+    font-size: 9.1pt;
+  }
+}
+
+/* Les intitulés restent lisibles quand les montants allongent le tableau. */
+.financial-table tbody td:first-child {
+  min-width: 9em;
+  overflow-wrap: normal;
+  hyphens: auto;
+}
+@media (max-width: 560px) {
+  .analysis-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+  }
+  .analysis-navigation button {
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    min-height: 44px;
+  }
+  .analysis-navigation button.active {
+    border-bottom: 2px solid var(--sage);
+  }
+  #optimization-statement > .table-container:first-of-type .financial-table :is(td, th) {
+    font-size: 12px;
+    padding: 10px 4px;
+  }
+  #optimization-statement > .table-container:first-of-type .financial-table td:first-child {
+    min-width: 8em;
+  }
+  #optimization-statement > .table-container:first-of-type .financial-table td:last-child {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+}
