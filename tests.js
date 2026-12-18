@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V6.8.0
+   Web V7.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "6.8.0";
+  const VERSION = "7.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1595,8 +1595,45 @@
     });
   }
 
+  function testSimplification() {
+    const check = (title, fn) => test("V7 · Décision", title, fn);
+    const data = Finance.analyze({
+      price: 180000, rent: 850, equity: 35000, years: 20, horizon: 10, rate: 3.2,
+      salary: 3200, growth: 1, fiscal: {regime:"micro", household:{wage:37000}}, afterTax:true,
+    });
+    check("Une seule vue de flux détaillés", () => {
+      assert(document.querySelectorAll("#expert").length === 1 && document.querySelector("#ledger-host #expert"), "Comptes absents ou répétés");
+    });
+    check("Les zéros acceptés restent propres au projet", () => {
+      const p = data.inputs;
+      assert(LolaApp.reviewFields(p, data.result).some(([k]) => k === "tax"), "Taxe omise");
+      assert(!LolaApp.reviewFields({...p, confirmedZeros:["tax"]}, data.result).some(([k]) => k === "tax"), "Confirmation ignorée");
+    });
+    check("Offre à valeur constante sans modifier le projet", () => {
+      const v = LolaTools.offer(data, 170000, 850);
+      close(v.result.market, 180000);
+      close(data.inputs.price, 180000);
+      close(v.inputs.price, 170000);
+      close(v.result.gain, v.result.exit + v.result.distributions - v.result.effort - v.result.equity);
+    });
+    check("Offre avec révision de la valeur de marché", () => {
+      const v = LolaTools.offer(data, 170000, 850, false);
+      close(v.result.market, 170000);
+      close(v.inputs.horizon, data.inputs.horizon);
+    });
+    check("Écart de gain dû à l’impôt, revente comprise", () => {
+      const before = Finance.analyze({...data.inputs, afterTax:false});
+      close(data.result.gain + data.result.taxTotal, before.result.gain);
+    });
+    check("Courbe de cession uniquement quand la vente est prévue", () => {
+      assert(LolaProjects.sheetHTML(data).includes("mini-sale"), "Courbe de vente absente");
+      const keep = Finance.analyze({...data.inputs, sell:false});
+      assert(!LolaProjects.sheetHTML(keep).includes("mini-sale"), "Courbe de vente inattendue");
+    });
+  }
+
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V6.8.0", title, fn);
+    const check = (title, fn) => test("Intégration V7.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Formats historiques · données brutes, state et data", () => {
       for (const record of [sample, { state: sample }, { data: sample }]) {
@@ -1908,6 +1945,7 @@
     testScenarios();
     testLibrary();
     testIntegratedProjects();
+    testSimplification();
 
     const p = state?.inputs;
 
