@@ -1,4 +1,4 @@
-/* LOLA 6.8.0 · base commune */
+/* LOLA 6.8.1 · base commune */
 :root {
   --ink: #192a31;
   --muted: #53636a;
@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.8.0 · Décision et comparaison de simulations en lecture seule */
+/* V6.8.1 · Décision et comparaison de simulations en lecture seule */
 #decision {
   margin: 20px 0 24px;
   padding: 20px 24px;
@@ -2090,7 +2090,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.8.0 · bibliothèque locale et aperçu du document imprimé */
+/* V6.8.1 · bibliothèque locale et aperçu du document imprimé */
 .intro {
   gap: 12px;
   flex-wrap: wrap;
@@ -2236,14 +2236,14 @@ body:has(dialog[open]) {
   color: var(--muted);
   max-width: 55ch;
 }
-#sheet-content {
+:is(#sheet-content, #print-copy) {
   background: white;
   padding: 5%;
   font-size: 13px;
   line-height: 1.4;
   color: #192a31;
 }
-#sheet-content p {
+:is(#sheet-content, #print-copy) p {
   margin: 0;
   font-size: inherit;
   line-height: inherit;
@@ -2260,12 +2260,12 @@ body:has(dialog[open]) {
   font: normal 1.9em var(--serif);
   letter-spacing: 0.16em;
 }
-#sheet-content h2 {
+:is(#sheet-content, #print-copy) h2 {
   font: normal 2.25em/1.15 var(--serif);
   letter-spacing: -0.025em;
   margin: 0 0 6px;
 }
-#sheet-content h3 {
+:is(#sheet-content, #print-copy) h3 {
   line-height: 1.3;
   font-family: inherit;
   font-size: 1.1em;
@@ -2331,7 +2331,7 @@ body:has(dialog[open]) {
   font-size: 0.89em;
   color: var(--muted);
 }
-#sheet-content .sheet-terms p + p {
+:is(#sheet-content, #print-copy) .sheet-terms p + p {
   margin-top: 0.5em;
 }
 @media screen and (max-width: 760px) {
@@ -2356,10 +2356,10 @@ body:has(dialog[open]) {
   .sheet-tools button {
     margin-top: 12px;
   }
-  #sheet-content {
+  :is(#sheet-content, #print-copy) {
     padding: 14px;
   }
-  #sheet-content h2 {
+  :is(#sheet-content, #print-copy) h2 {
     font-size: 1.85em;
   }
 }
@@ -2413,51 +2413,50 @@ body:has(dialog[open]) {
     grid-template-columns: 1fr;
   }
 }
+#show-expenses {
+  margin-bottom: 18px;
+  color: var(--sage);
+  background: white;
+  text-align: left;
+}
+#print-copy {
+  display: none;
+}
 @page lola {
   size: A4 portrait;
   margin: 13mm 14mm;
 }
 @media print {
   .project-action,
-  #library {
-    display: none !important;
-  }
-  html:has(#sheet[open]),
-  body:has(#sheet[open]) {
-    background: white;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-    page: lola;
-  }
-  body:has(#sheet[open]) > :not(#sheet),
-  #sheet .dialog-header,
-  #sheet .sheet-tools {
-    display: none !important;
-  }
+  #library,
+  #sheet,
   #sheet::backdrop {
-    display: none;
-    background: transparent;
-    backdrop-filter: none;
+    display: none !important;
   }
-  #sheet[open] {
-    position: static;
-    display: block;
-    margin: 0;
-    border: 0;
-    padding: 0;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    max-width: none;
-    overflow: visible;
-    box-shadow: none;
+  html.print-sheet-only,
+  html.print-sheet-only body {
     background: white;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
     page: lola;
   }
-  #sheet-content {
+  html.print-sheet-only body > :not(#print-copy) {
+    display: none !important;
+  }
+  html.print-sheet-only #print-copy,
+  html.print-summary-extra #print-copy {
+    display: block;
+    page: lola;
     padding: 0;
-    font-size: 9.1pt;
+    overflow: visible;
+    width: 100%;
+    max-height: none;
+    height: auto;
+  }
+  html.print-summary-extra #print-copy {
+    page-break-before: always;
+    break-before: page;
   }
 }
 
@@ -2546,7 +2545,7 @@ body:has(dialog[open]) {
 #inputs-quick .input-wrapper input {
   padding-right: 43px;
 }
-input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #sheet-content {
+input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, :is(#sheet-content, #print-copy) {
   font-variant-numeric: tabular-nums;
 }
 #settings-panel .form-grid,
@@ -2700,7 +2699,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
 .sheet-ref:empty {
   display: none;
 }
-#sheet-content {
+:is(#sheet-content, #print-copy) {
   font-size: 14px;
   line-height: 1.36;
 }
@@ -2709,7 +2708,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
   padding-top: 30px;
   margin-top: 34px;
 }
-#sheet-content .sheet-caution {
+:is(#sheet-content, #print-copy) .sheet-caution {
   background: #f9f1e7;
   color: #733b22;
   padding: .55em .9em;
@@ -2723,7 +2722,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
 .sheet-totals dd {
   font-size: 1.32em;
 }
-#sheet-content .sheet-verdict {
+:is(#sheet-content, #print-copy) .sheet-verdict {
   color: #25493d;
   margin: 0 0 1.3em;
 }
@@ -2758,7 +2757,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
   }
 }
 @media screen and (max-width: 760px) {
-  #sheet-content {
+  :is(#sheet-content, #print-copy) {
     padding: 12px;
     font-size: 13px;
   }
@@ -2795,16 +2794,14 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
   }
 }
 @media print {
-  #sheet .sheet-preferences {
-    display: none;
-  }
-  #sheet-content {
+  :is(#sheet-content, #print-copy) {
     font-size: 9.75pt;
     line-height: 1.28;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
   .sheet-page + .sheet-page {
+    page-break-before: always;
     break-before: page;
     border: 0;
     padding: 0;
@@ -2814,7 +2811,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
     padding-bottom: 6pt;
     margin-bottom: 10pt;
   }
-  #sheet-content h2 {
+  :is(#sheet-content, #print-copy) h2 {
     font-size: 19pt;
   }
   .sheet-totals {
@@ -2838,7 +2835,7 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #s
   .sheet-terms {
     font-size: 9pt;
   }
-  #sheet-content h3 {
+  :is(#sheet-content, #print-copy) h3 {
     margin-bottom: 5pt;
   }
   .expense-scroll {
