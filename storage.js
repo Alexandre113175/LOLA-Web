@@ -392,9 +392,12 @@
         } catch (error) {
 
             reportError(error);
+            if (key === KEYS.projects) {
+                throw new Error("Lecture des simulations impossible. Aucune modification effectuée.");
+            }
         }
 
-        if (memory.has(key)) {
+        if (key !== KEYS.projects && memory.has(key)) {
 
             return clone(memory.get(key));
         }
@@ -406,7 +409,9 @@
 
         const safe = sanitize(value);
 
-        memory.set(key, clone(safe));
+        // Une simulation nommée doit avoir été écrite sur disque avant
+        // d’être annoncée dans la liste, même lors du premier enregistrement.
+        if (key !== KEYS.projects) memory.set(key, clone(safe));
 
         try {
 
@@ -647,19 +652,15 @@
 
         );
 
-        return Array.isArray(projects)
-
-            ? projects.filter(
-
-                project => isObject(project) &&
-
-                    typeof project.id === "string" &&
-
-                    isObject(project.data)
-
-            )
-
-            : [];
+        // Éviter de réécrire une bibliothèque corrompue en perdant les entrées illisibles.
+        if (!Array.isArray(projects) || !projects.every(project =>
+            isObject(project) &&
+            typeof project.id === "string" && project.id &&
+            isObject(project.data)
+        ) || new Set(projects.map(project => project.id)).size !== projects.length) {
+            throw new Error("Simulations locales illisibles. Aucun enregistrement modifié.");
+        }
+        return projects;
     }
 
     function listProjects() {
