@@ -1,4 +1,4 @@
-/* LOLA 6.8.1 · base commune */
+/* LOLA 7.0.0 · base commune */
 :root {
   --ink: #192a31;
   --muted: #53636a;
@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.8.1 · Décision et comparaison de simulations en lecture seule */
+/* V7.0.0 · Décision et comparaison de simulations en lecture seule */
 #decision {
   margin: 20px 0 24px;
   padding: 20px 24px;
@@ -2090,7 +2090,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.8.1 · bibliothèque locale et aperçu du document imprimé */
+/* V7.0.0 · bibliothèque locale et aperçu du document imprimé */
 .intro {
   gap: 12px;
   flex-wrap: wrap;
@@ -2655,14 +2655,16 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, :i
   .overview-detail .overview-group {
     padding-inline: var(--pad);
   }
+  /* Chaque montant et ses légendes ont leur propre hauteur intrinsèque.
+     Aucun partage des lignes ni des lignes de base au retour sur un onglet. */
   .overview-detail .overview-metric,
   .analysis-lead > div,
   .overview-primary > div {
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-row: span 3;
-    row-gap: 0;
-    align-items: baseline;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-width: 0;
   }
   .overview-primary, .analysis-lead, .overview-pair, .overview-trio {
     row-gap: 0;
@@ -2940,4 +2942,166 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, :i
   .sheet-actions, .expense-link {
     display: none;
   }
+}
+
+/* V7 · Une seule synthèse. Les détails restent dépliables à la demande. */
+.section-heading { align-items: flex-start }
+.section-number { line-height: 1.15; padding-top: .13em }
+.options .fine-tune { margin: 15px 0 0; border-top: 1px solid var(--border) }
+.options .fine-tune > summary, .preview-more > summary {
+  display: list-item;
+  color: var(--sage);
+  font-size: 14px;
+  padding: 12px 0;
+}
+.options details.fine-tune[open] { padding-bottom: 4px }
+.options .fine-tune[open] > summary { margin: 0; border: 0 }
+.quick-note, .comparison-note { color: var(--sage); font-weight: 600 }
+.check-row { display: flex; align-items: center; gap: 8px }
+.review .check-row [data-zero] {
+  flex: none;
+  width: auto;
+  padding: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#impact { margin: -4px 0 12px }
+#impact summary { color: var(--sage); padding: 10px 0; font-weight: 500 }
+#impact summary b { margin-left: .5em; white-space: nowrap }
+#impact details[open] { border-bottom: 1px solid var(--border); padding-bottom: 16px }
+.to-ledger, #missing-budget, #change-regime, #to-regime, #home-only {
+  background: transparent;
+  border: none;
+  color: var(--sage);
+  padding: 8px 0;
+}
+.unpack { margin-top: 12px }
+#tax-dialog { width: min(94vw, 760px); background: var(--paper) }
+#tax-dialog .dialog-header { background: var(--paper) }
+#tax-form { display: block }
+#tax-form > section { margin-top: 20px; border: 0; padding: 0 }
+#tax-form h3 { font: 400 clamp(24px, 3vw, 31px)/1.22 var(--serif); letter-spacing: -.025em }
+#tax-form p, #tax-form .caption { color: var(--muted); font-size: 14px }
+#tax-form #tax-error { color: var(--negative); margin-block: 10px }
+#tax-form #ir-selected, .lease-switch, #regime-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+#tax-form #ir-selected { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+#chosen-regime { font-weight: 650; color: var(--sage) }
+.lease-switch { border-radius: 14px; padding: 4px; background: #efefe9; margin: 20px 0; gap: 4px }
+.lease-switch button { background: transparent; border: none; padding: 9px; color: var(--muted) }
+.lease-switch [aria-pressed=true] { color: white; background: var(--sage) }
+#regime-options button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: start;
+  justify-content: start;
+  background: white;
+  padding: 20px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 400;
+  border-radius: 15px;
+}
+#regime-options strong { font: 400 24px/1.2 var(--serif); color: var(--ink); padding-right: 22px }
+#regime-options span { display: block; margin: 10px 0 6px; font-weight: 650; color: var(--sage) }
+#regime-options [aria-pressed=true] { background: #f0f5f0; box-shadow: inset 0 0 0 1px var(--sage); border-color: var(--sage) }
+#regime-options [aria-pressed=true]::after { content: "✓"; position: absolute; top: 18px; right: 16px; color: var(--sage); font-weight: bold }
+#tax-form #ir-property > .caption { margin: 14px 0 20px; font-size: 13px }
+#to-home, #home-only { width: 100%; margin-top: 4px }
+#tax-form .ir-actions { margin-top: 16px; position: static }
+#tax-dialog #ir-check:empty, #tax-form .ir-actions:has([hidden]) { display:none }
+#tax-form #ir-selected + section { margin-top: 10px }
+#tax-form .ir-note { display: block; margin-top: 14px }
+#tax-form .ir-hero { margin: 12px 0 }
+#tax-form .tax-grid > label { font-size: 14px }
+#tax-dialog details > summary { padding-block: 8px; line-height: 1.45 }
+#tax-form .tax-grid { margin: 10px 0 }
+#tax-dialog .ir-actions { background: var(--paper) }
+@media (max-width: 580px) {
+  #regime-options { grid-template-columns: 1fr; gap: 10px }
+  #regime-options button { padding: 14px 16px; font-size: 13px }
+  #regime-options span { margin: 6px 0 4px }
+  #regime-options strong { font-size: 21px }
+  .lease-switch button { font-size: 13px; padding: 6px }
+  #tax-dialog .dialog-header h2 { font-size: 23px }
+  #tax-dialog .dialog-header { padding-block: 12px }
+  #tax-dialog #ir-selected { gap: 4px }
+  #tax-dialog .tax-grid { grid-template-columns: 1fr }
+  #tax-dialog .tax-grid > label { display: block; grid-row: auto }
+  .check-row { gap: 4px }
+}
+.options .fine-tune > summary, .preview-more > summary { display: flex }
+.sheet-verdict {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 1.25em;
+  margin-bottom: 1.55em;
+}
+.sheet-verdict b { display: block; color: var(--sage); font-size: 1.04em; margin-bottom: .35em }
+.mini-sale { margin: 0; text-align: center; color: var(--muted); font-size: .85em }
+.mini-sale svg { width: 100%; max-height: 5.3em; display: block }
+.sheet-grid > section { border-top: 1px solid #c0cfc5; padding-top: .75em }
+.sheet-grid > section dl { margin: 0 }
+.sheet-grid dl div:last-child { background: #edf3ee; padding-inline: .4em; border-bottom: 0 }
+.sheet-grid dl div:last-child dd { font-weight: 750 }
+@media screen and (max-width: 640px) {
+  .sheet-verdict { grid-template-columns: 1fr }
+}
+@media print {
+  .decision-page .sheet-grid dl div { padding-block: 2.45pt }
+  .decision-page .sheet-grid { gap: 11pt 16pt }
+  .decision-page .sheet-verdict { margin-bottom: 9pt }
+  .decision-page .sheet-equation { margin: 11pt 0 8pt }
+  .decision-page .sheet-grid > section { padding-top: 7pt }
+  .decision-page .mini-sale svg { max-height: 39pt }
+}
+
+/* Le laboratoire ne contient que des hypothèses de travail. */
+#offer-lab:not(:empty) { margin: 0 0 32px; border-bottom: 1px solid var(--border); padding-bottom: 24px }
+.offer-pair, .bid-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px }
+#offer-lab input, #offer-lab select, #rent-city { display: block; width: 100%; margin-top: 6px; font-size: 16px }
+#bid { padding: 0; cursor: pointer; accent-color: var(--sage); border: none; box-shadow: none }
+#offer-lab .basis { display: block; max-width: 520px }
+.bid-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0; padding: 22px; background: var(--surface-soft); border-radius: 14px }
+.bid-grid dt { font-size: 13px; color: var(--muted) }
+.bid-grid dd { font-weight: 650; font-size: clamp(17px, 1.6vw, 23px); margin-top: 4px }
+#bid-result p { font-size: 14px; color: var(--sage) }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 14px }
+#bid-status { display: block; margin-top: 8px }
+#matrix-table { overflow-x: auto; margin-block: 12px }
+#matrix-table button { width: 100%; min-width: max-content; text-align: right }
+#matrix-table button.attained { background: #e5f1e8; color: #174937 }
+#matrix-table button:hover { color: white; background: var(--sage) }
+#market-data { max-width: 72ch; padding-block: 6px 12px }
+#market-data a { color: var(--sage); text-decoration: underline }
+#market-data h3 { margin-top: 20px }
+#rent-local { font-weight: 650; color: var(--sage) }
+@media (max-width: 820px) {
+  .bid-grid { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 16px; gap: 12px }
+  .offer-pair { gap: 10px }
+  .offer-actions button { width: 100% }
+  #offer-lab select { padding-inline: 5px; font-size: 14px }
+}
+.bid-grid dd { text-align: left }
+#reuse-tax { width: 100%; margin-top: 10px; color: var(--sage); border-color: #b6c8c0 }
+#tax-dialog #ir-check { font-size: 14px; color: var(--sage) }
+#tax-dialog #ir-home details, #tax-dialog #ir-review { margin-top: 0 }
+#tax-dialog #ir-home summary, #tax-dialog #ir-review summary { min-height: 40px }
+#method-tabs { margin: 12px 0 }
+#tax-form #more-home > details { margin-left: 12px }
+#tax-dialog #ir-auto > .tax-grid { margin-block: 4px }
+#tax-dialog #ir-property h3:focus, #tax-dialog #ir-home h3:focus { outline-offset: 4px }
+#tax-dialog #ir-save { width:100%; margin: 10px 0 }
+@media (min-width: 375px) and (max-width: 580px) {
+  #tax-dialog #ir-auto > .tax-grid { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: end }
+  #tax-dialog #ir-auto > .tax-grid label[data-couple] { grid-column: 1/-1 }
+  #tax-dialog #ir-auto > .tax-grid select { padding-inline: 5px }
 }
