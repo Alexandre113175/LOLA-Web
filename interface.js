@@ -1,4 +1,4 @@
-/* LOLA V6.7.1 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V6.8.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -10,6 +10,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!element.matches("button, input, summary, select, a")) element.tabIndex = -1;
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block, behavior: "instant" });
+  }
+  // Accès direct après la saisie dans une rubrique longue, sans barre flottante.
+  for (const section of document.querySelectorAll(".options > details")) {
+    const back = document.createElement("button");
+    back.className = "preview-link";
+    back.type = "button";
+    back.textContent = "Revoir mon estimation ↑";
+    back.addEventListener("click", () => {
+      if (app.applySettings()) reveal($("preview"), "start");
+    });
+    section.append(back);
   }
   function editFrom(link) {
     const key = link.dataset.edit;
@@ -124,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
       el.dataset.grouped = "true";
       el.inputMode = "decimal";
       el.value = format(el.value);
+      if (el.closest("#inputs-quick")) el.classList.toggle("wide-number", el.value.length >= 10);
     }
   }
   new MutationObserver((records) => {
@@ -149,7 +161,7 @@ document.addEventListener("DOMContentLoaded", () => {
         el.setSelectionRange(i, i);
       }
     }
-  });
+  }, true); // Formater avant de synchroniser les deux vues du projet.
 
   $("export-project").addEventListener("click", () => {
     try {
@@ -187,5 +199,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { version: "6.7.1" };
+  window.LolaInterface = { version: "6.8.0" };
 });
