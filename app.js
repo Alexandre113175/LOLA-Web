@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V6.7.1
+ Web V6.8.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -475,7 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ${
             f.unit
               ? `
-            <span class="input-unit">
+            <span class="input-unit ${f.unit.length <= 3 ? "unit-short" : ""}">
               ${escape(f.unit)}
             </span>
           `
@@ -548,16 +548,20 @@ document.addEventListener("DOMContentLoaded", () => {
     return element.value;
   }
 
-  // Un champ unique par clé, même lorsque son groupe change de place.
+  // Deux vues, une seule clé. La dernière zone éditée reste celle à valider
+  // pour que le message d’erreur et le focus reviennent au bon endroit.
+  const editedViews = new Map();
   const essentials = ["price", "rent", "equity", "works", "years", "rate"];
   function renderSettings() {
     const fields = Object.values(FIELDS).flat();
-    const grid = (defs) =>
-      '<div class="form-grid">' + defs.map((f) => fieldHtml(f, draft)).join("") + "</div>";
+    editedViews.clear();
+    const grid = (defs, detailed = false) =>
+      '<div class="form-grid">' + defs.map((f) =>
+        fieldHtml(f, draft, detailed && essentials.includes(f.key) ? "detail" : "project")
+      ).join("") + "</div>";
     html("inputs-quick", grid(essentials.map((key) => fields.find((f) => f.key === key))));
     for (const [section, defs] of Object.entries(FIELDS)) {
-      const rest = defs.filter((f) => !essentials.includes(f.key));
-      html("inputs-" + section, grid(rest.filter((f, i) => !f.group || rest[i + 1]?.key)));
+      html("inputs-" + section, grid(defs, true));
     }
     $("inputs-personal").insertAdjacentHTML(
       "afterbegin",
@@ -587,11 +591,30 @@ document.addEventListener("DOMContentLoaded", () => {
       ${checks.map(([key, label]) => `<button type="button" data-edit="${key}">${label}<span aria-hidden="true">→</span></button>`).join("")}
     </details>`;
   }
+  function describeSettings(p, a) {
+    const set = (id, value) => {
+      const label = $(id).querySelector("small");
+      if (!label.dataset.original) label.dataset.original = label.textContent;
+      label.textContent = p.price ? value : label.dataset.original;
+    };
+    set("settings-acquisition", money(p.price) + " · " + money(p.works) + " de travaux");
+    set("settings-financing", a.debt
+      ? money(a.equity) + " d’apport · " + duration(p.years * 12) + " à " + percent(p.rate)
+      : "Sans emprunt · " + money(a.equity) + " d’apport");
+    set("settings-rental", money(p.rent) + "/mois HC · " + number(p.vacancy) + " mois de vacance/an");
+    set("settings-resale", (p.sell ? "Revente à " : "Conservation sur ") +
+      duration(p.horizon * 12) + " · " + percent(p.growth) + "/an");
+    set("settings-objectives", "Rendement cible de " + percent(p.required_return) + " par an");
+    set("tax-project", p.fiscal?.regime
+      ? Fiscality.regimes[p.fiscal.regime] + (p.afterTax ? " · appliqué" : " · hors calcul")
+      : "Impôt du foyer et régime locatif");
+  }
   function renderProject() {
     const p = state.inputs,
       a = state.result.result,
       ready = p.price > 0;
     const period = duration(p.horizon * 12);
+    describeSettings(p, a);
     const checks = reviewFields(p, a);
     const open = $("quick-preview").querySelector(".review[open]");
     const indicator = (key, label, value) =>
@@ -600,10 +623,10 @@ document.addEventListener("DOMContentLoaded", () => {
     html(
       "quick-preview",
       `
-      <div class="panorama"><div>${p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité"}<span> · ${period}</span></div>
+      <div class="panorama"><div>${p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité"} · <button type="button" class="edit-period" data-edit="horizon" aria-label="Modifier la durée de détention, ${period}">${period}</button></div>
       <button data-metric="gain">Enrichissement net <i aria-hidden="true">?</i></button>
       <strong>${ready ? signed(a.gain) : "—"}</strong>
-      <small>${ready ? (p.sell ? "Revente simulée incluse" : "Sans revente") : "Saisissez le prix d’achat pour démarrer."}</small></div>
+      <small>${fiscalWarning ? "Fiscalité suspendue · " : ""}${ready ? (p.sell ? "Revente simulée incluse" : "Sans revente") : "Saisissez le prix d’achat pour démarrer."}</small></div>
       <div class="estimate">
       ${indicator("cashflow", "Cash-flow mensuel¹", signed(a.cf_month))}
       ${indicator("grossyield", "Rentabilité brute", percent(a.gross_yield))}
@@ -704,7 +727,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const panel = $("settings-panel");
     if (!panel || !draft) return;
     panel.querySelectorAll("[data-field]").forEach((element) => {
-      if (!element.disabled) draft[element.dataset.field] = readField(element);
+      const key = element.dataset.field;
+      if (element.disabled || element.id.startsWith("detail-")) return;
+      const source = editedViews.get(key) || element;
+      draft[key] = readField(source);
     });
     panel.querySelectorAll("[data-capex-year]").forEach((element) => {
       draft.capex_events[Number(element.dataset.capexYear)][0] = readField(element);
@@ -741,7 +767,20 @@ document.addEventListener("DOMContentLoaded", () => {
     text("settings-save-status", "Actualisation…");
     updateTimer = setTimeout(() => applySettings(false), 220);
   }
-  panel.addEventListener("input", queueSettings);
+  panel.addEventListener("input", (event) => {
+    const field = event.target;
+    const key = field.dataset.field;
+    if (essentials.includes(key)) {
+      const other = $((field.id.startsWith("detail-") ? "project-" : "detail-") + key);
+      // Copier le texte formaté, y compris la virgule en cours de frappe.
+      // L’écriture de .value ne redéclenche pas input.
+      other.value = field.value;
+      $("project-" + key).classList.toggle("wide-number", field.value.length >= 10);
+      other.removeAttribute("aria-invalid");
+      editedViews.set(key, field);
+    }
+    queueSettings();
+  });
   window.addEventListener("pagehide", () => applySettings(false));
   function taxFallback(error) {
     return (
@@ -850,6 +889,8 @@ document.addEventListener("DOMContentLoaded", () => {
     positions.set(prior, window.scrollY);
     state.analysis = analysis;
     state.page = page;
+    // Le contexte appartient à la navigation, y compris au retour sur une vue en cache.
+    $("analysis-context").hidden = !state.inputs.price || analysis === "strategy" || analysis === "scenarios";
     const main = page === "strategy" ? "analysis" : page;
     for (const key of ["summary", "analysis", "strategy", "project"])
       $("page-" + key).hidden = key !== page && key !== main;
@@ -1721,7 +1762,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!el) return;
     const auto = !!state.inputs.fiscal?.household;
     el.disabled = auto;
-    el.value = auto ? number(state.result.personal.tax_income) : draft.tax_income;
+    // Le premier rendu précède la conversion des champs numériques en texte.
+    // Un input number rejette les séparateurs décimaux français.
+    const amount = auto ? state.result.personal.tax_income : draft.tax_income;
+    el.value = el.type === "number" ? String(Math.round(amount * 100) / 100) : number(amount);
+    $("ir-personal").textContent = auto ? "Modifier mon foyer →" : "Calculer mon impôt sur le revenu →";
     const hint = el.closest(".form-field").querySelector(".field-help");
     if (hint)
       hint.textContent = auto
@@ -1812,6 +1857,14 @@ document.addEventListener("DOMContentLoaded", () => {
       a = state.result.result;
     $("before").setAttribute("aria-pressed", String(!afterTax));
     $("after").setAttribute("aria-pressed", String(afterTax));
+    if (fiscalWarning) text("tax-calculation", "");
+    else text("tax-message", "");
+    $("tax-context").hidden = !fiscal || !!fiscalWarning;
+    $("tax-warning").hidden = !fiscalWarning;
+    text("tax-context-title", (fiscal?.regime ? Fiscality.regimes[fiscal.regime] : "Foyer fiscal") +
+      (afterTax
+        ? price ? " · Impact sur " + duration(horizon * 12) + " " + signed(-a.taxTotal) : " · En attente du projet"
+        : " · Avant fiscalité"));
     $("tax-summary").hidden = !fiscal;
     $("tax-summary").classList.toggle("tax-fallback", !!fiscalWarning);
     const name =
@@ -1829,7 +1882,7 @@ document.addEventListener("DOMContentLoaded", () => {
             percent(fiscal.tmi)
           : "Fiscalité à configurer";
     text(
-      "tax-summary",
+      fiscalWarning ? "tax-message" : "tax-calculation",
       fiscalWarning ||
         name +
           (afterTax
@@ -2118,10 +2171,15 @@ document.addEventListener("DOMContentLoaded", () => {
       money(Math.abs(a.cf_month)),
       "Moyenne mensuelle de la première année",
       [
-        ["Cash-flow net", signed(a.cf_month)],
-        ["Couverture des dépenses", percent(a.self_financing)],
+        ["Cash-flow net · an 1", signed(a.cf_month)],
+        ["Couverture sur " + duration(p.horizon * 12), percent(a.self_financing)],
       ],
     );
+    if (configured && window.LolaProjects) {
+      const report = LolaProjects.expenseReport(state.result);
+      text("expense-monthly", LolaProjects.precise(report.average) + "/mois");
+      text("expense-period", "Moyenne sur " + duration(report.months) + " · crédit inclus");
+    }
     lead(
       "wealth",
       "Enrichissement net",
@@ -2484,13 +2542,13 @@ document.addEventListener("DOMContentLoaded", () => {
       "analysis-diagnostic",
       `
       <div class="analysis-lead">
-        <div class="analysis-lead-main"><span class="caption">Rendement annualisé des capitaux personnels</span><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr - p.required_return)} pts` : ""}</span></div>
-        <div class="analysis-lead-secondary"><span class="caption">Valeur actuelle nette</span><strong>${signed(a.van)}</strong><span class="caption">Au taux d’actualisation choisi</span></div>
+        <div class="analysis-lead-main"><span class="caption">TRI investisseur</span><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr - p.required_return)} pts` : ""}</span></div>
+        <div class="analysis-lead-secondary"><span class="caption">Valeur actuelle nette</span><strong>${signed(a.van)}</strong><span class="caption">Actualisée à ${percent(p.required_return)} par an</span></div>
       </div>
       <div class="diagnostic-grid">
         ${[
-          ["Cash-flow mensuel", signed(a.cf_month)],
-          ["VAN sans appréciation", signed(d.flat.van)],
+          ["Cash-flow mensuel · an 1", signed(a.cf_month)],
+          ["VAN à prix stable", signed(d.flat.van)],
         ]
           .map(
             ([label, value]) => `
@@ -3539,6 +3597,12 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       taxSummary();
       const empty = !state.inputs.price;
+      const project = state.inputs;
+      text("analysis-context", [
+        project.city, money(project.price),
+        (project.sell ? "Revente à " : "Conservation sur ") + duration(project.horizon * 12),
+        project.afterTax ? "Après fiscalité estimée" : "Avant fiscalité",
+      ].filter(Boolean).join(" · "));
       $("empty-analysis").hidden = !empty;
       document.querySelector(".summary-stack").hidden = empty;
       $("summary-navigation").hidden = empty;
@@ -3573,6 +3637,7 @@ document.addEventListener("DOMContentLoaded", () => {
    18 — ÉVÉNEMENTS
    ===================================================== */
 
+  bind("review-tax", "click", () => configureTax());
   bind("tax-project", "click", () => configureTax());
   bind("compare-assumptions", "click", () => {
     showPage("analysis", false, "scenarios");
@@ -3629,6 +3694,7 @@ document.addEventListener("DOMContentLoaded", () => {
     recalculate,
     showPage,
     applySettings,
+    reviewFields,
     showAnalysis,
     refreshDraft,
     persist,
@@ -3657,7 +3723,7 @@ document.addEventListener("DOMContentLoaded", () => {
     notify("Les hypothèses enregistrées étaient invalides. Projet réinitialisé.");
   }
   refreshDraft();
-  text("app-version", "V6.7.1");
+  text("app-version", "V6.8.0");
   showPage("project", false);
   window.LolaApp.ready = true;
 });
