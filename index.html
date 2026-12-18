@@ -5,16 +5,16 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=6.7.1" />
-    <script defer src="fiscality.js?v=6.7.1"></script>
-    <script defer src="finance.js?v=6.7.1"></script>
-    <script defer src="storage.js?v=6.7.1"></script>
-    <script defer src="charts.js?v=6.7.1"></script>
-    <script defer src="scenarios.js?v=6.7.1"></script>
-    <script defer src="app.js?v=6.7.1"></script>
-    <script defer src="interface.js?v=6.7.1"></script>
-    <script defer src="projects.js?v=6.7.1"></script>
-    <script defer src="tests.js?v=6.7.1"></script>
+    <link rel="stylesheet" href="style.css?v=6.8.0" />
+    <script defer src="fiscality.js?v=6.8.0"></script>
+    <script defer src="finance.js?v=6.8.0"></script>
+    <script defer src="storage.js?v=6.8.0"></script>
+    <script defer src="charts.js?v=6.8.0"></script>
+    <script defer src="scenarios.js?v=6.8.0"></script>
+    <script defer src="app.js?v=6.8.0"></script>
+    <script defer src="interface.js?v=6.8.0"></script>
+    <script defer src="projects.js?v=6.8.0"></script>
+    <script defer src="tests.js?v=6.8.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -120,7 +120,16 @@
       </div>
     </header>
     <main id="main-content" tabindex="-1">
-      <small id="tax-summary" role="status"></small>
+      <div id="tax-summary">
+        <details id="tax-context" hidden>
+          <summary><span id="tax-context-title"></span></summary>
+          <small id="tax-calculation"></small>
+        </details>
+        <div id="tax-warning" hidden>
+          <span id="tax-message" role="status"></span>
+          <button type="button" id="review-tax">Revoir mon régime →</button>
+        </div>
+      </div>
       <section id="page-project" aria-labelledby="project-title">
         <div class="intro">
           <h1 id="project-title">Mon projet</h1>
@@ -851,6 +860,11 @@
               </div>
             </div>
             <div id="lead-operating" class="reading-lead"></div>
+            <button type="button" class="expense-access" id="open-expenses" aria-haspopup="dialog">
+              <span>Dépenses nettes <small id="expense-period"></small></span>
+              <strong id="expense-monthly"></strong>
+              <span class="expense-link">Détail A4 →</span>
+            </button>
             <div id="self-financing"></div>
             <div id="operating-statement"></div>
 
@@ -906,6 +920,7 @@
       </section>
       <section id="page-analysis" hidden>
         <h1>Analyse approfondie</h1>
+        <p id="analysis-context" class="caption" hidden></p>
         <p id="empty-analysis">Renseignez un prix dans Projet pour interpréter les résultats.</p>
         <nav class="analysis-navigation" aria-label="Analyses">
           <button data-analysis="performance">Performance</button
@@ -1111,7 +1126,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V6.7.1</span>
+        <span id="app-version">V6.8.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1169,7 +1184,20 @@
         </p>
         <button id="print-sheet" class="button-primary">Imprimer / PDF</button>
       </div>
+      <div class="sheet-preferences">
+        <label class="checkbox-label">
+          <input type="checkbox" id="sheet-detail" checked />
+          Inclure la page 2 · Dépenses mensuelles
+        </label>
+        <label>Référence facultative
+          <input id="sheet-reference" type="text" maxlength="28" placeholder="Ex. Variante B" autocomplete="off" />
+        </label>
+      </div>
       <article id="sheet-content"></article>
+      <div class="sheet-actions">
+        <button id="sheet-top" type="button">↑ Options et synthèse</button>
+        <button id="sheet-print-end" type="button" class="button-primary">Imprimer / PDF</button>
+      </div>
     </dialog>
     <input type="file" id="import-project" accept=".json,application/json" hidden />
   </body>
