@@ -1,4 +1,4 @@
-/* LOLA 6.7.1 · base commune */
+/* LOLA 6.8.0 · base commune */
 :root {
   --ink: #192a31;
   --muted: #53636a;
@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.7.1 · Décision et comparaison de simulations en lecture seule */
+/* V6.8.0 · Décision et comparaison de simulations en lecture seule */
 #decision {
   margin: 20px 0 24px;
   padding: 20px 24px;
@@ -2090,7 +2090,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V6.7.1 · bibliothèque locale et aperçu du document imprimé */
+/* V6.8.0 · bibliothèque locale et aperçu du document imprimé */
 .intro {
   gap: 12px;
   flex-wrap: wrap;
@@ -2491,5 +2491,456 @@ body:has(dialog[open]) {
   #optimization-statement > .table-container:first-of-type .financial-table td:last-child {
     white-space: normal;
     overflow-wrap: normal;
+  }
+}
+
+/* V6.8 · Mêmes axes de lecture du formulaire à la synthèse. */
+#tax-summary {
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+#tax-context summary {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 8px 0;
+}
+#tax-calculation {
+  padding: 0 0 12px;
+}
+#tax-warning {
+  padding: 8px 0;
+}
+#review-tax {
+  color: inherit;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+}
+.panorama .edit-period {
+  display: inline;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #ffe2afaa;
+}
+#settings-panel {
+  --inset: var(--pad);
+}
+.options {
+  padding-inline: 0;
+}
+.options details > div {
+  padding-inline: var(--inset);
+}
+.options summary small {
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+.input-wrapper:has(.input-unit) input:not([type="checkbox"]) {
+  padding-right: 72px;
+}
+.input-wrapper:has(.unit-short) input:not([type="checkbox"]),
+#inputs-quick .input-wrapper input {
+  padding-right: 43px;
+}
+input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, #sheet-content {
+  font-variant-numeric: tabular-nums;
+}
+#settings-panel .form-grid,
+#residence-settings .form-grid {
+  align-items: stretch;
+}
+@supports (grid-template-rows: subgrid) {
+  /* Une rangée partagée pour le libellé, une pour la saisie et une pour
+     les aides. Un message de validation ne déplace pas le champ voisin. */
+  .form-grid {
+    row-gap: 0;
+    align-items: stretch;
+  }
+  .form-grid > .form-field:not(.full-width) {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-items: start;
+    margin-top: 16px;
+  }
+  .form-grid > .form-field > label:not(.checkbox-label) {
+    align-self: end;
+  }
+  .form-grid > .full-width {
+    margin-top: 12px;
+  }
+  .form-grid > .form-group-title {
+    margin: 24px 0 0;
+  }
+  .basics > p {
+    margin-bottom: 4px;
+  }
+  .tax-grid {
+    align-items: stretch;
+    row-gap: 0;
+  }
+  .tax-grid > label:not(.checkbox-label) {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    margin: 6px 0;
+    align-items: end;
+  }
+  .tax-grid > label > small {
+    align-self: start;
+  }
+}
+@media (min-width: 930px) and (max-width: 1060px) {
+  #settings-panel .options .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  #inputs-quick .input-wrapper input {
+    font-size: 16px;
+    padding-inline: 9px 36px;
+  }
+  #inputs-quick .input-unit {
+    right: 9px;
+  }
+  #inputs-quick .form-field:has(.wide-number),
+  #inputs-quick .form-field:nth-child(odd):has(+ .form-field .wide-number),
+  #inputs-quick .form-field:nth-child(odd):has(.wide-number) + .form-field {
+    grid-column: 1 / -1;
+  }
+  .basics > p {
+    margin-bottom: 0;
+  }
+  .basics .form-field {
+    margin-top: 12px;
+  }
+  #page-analysis > h1 {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+  .intro {
+    margin: 16px 0;
+  }
+  #overview, .financial-section {
+    margin-block: 18px;
+  }
+  .overview-heading {
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .overview-heading p {
+    margin: 0;
+  }
+  .analysis-lead-secondary {
+    padding-top: 12px;
+    border-top: 1px solid #ffffff42;
+  }
+  .analysis-lead strong {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 370px) {
+  #settings-panel {
+    --inset: 15px;
+  }
+}
+@media (min-width: 721px) {
+  .analysis-lead-secondary {
+    padding-left: var(--pad);
+    border-left: 1px solid #ffffff40;
+  }
+  .overview-detail .overview-group {
+    padding-inline: var(--pad);
+  }
+  .overview-detail .overview-metric,
+  .analysis-lead > div,
+  .overview-primary > div {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
+    align-items: baseline;
+  }
+  .overview-primary, .analysis-lead, .overview-pair, .overview-trio {
+    row-gap: 0;
+  }
+}
+#page-analysis .section-heading {
+  margin-bottom: 18px;
+}
+.analysis-navigation button.active,
+.section-navigation button.active {
+  font-weight: 700;
+}
+.financial-table tbody tr:not(.total, .subtotal, .statement-group):focus-within,
+.financial-table tbody tr:not(.total, .subtotal, .statement-group):hover {
+  background: #edf3ee;
+}
+#sheet .sheet-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 20px;
+}
+.sheet-preferences input[type="text"] {
+  min-height: 42px;
+  padding: 8px 10px;
+}
+.sheet-ref {
+  max-width: 46%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.sheet-ref:empty {
+  display: none;
+}
+#sheet-content {
+  font-size: 14px;
+  line-height: 1.36;
+}
+.sheet-page + .sheet-page {
+  border-top: 1px dashed #bbbaad;
+  padding-top: 30px;
+  margin-top: 34px;
+}
+#sheet-content .sheet-caution {
+  background: #f9f1e7;
+  color: #733b22;
+  padding: .55em .9em;
+  margin-top: .75em;
+  font-size: .94em;
+}
+.sheet-totals {
+  margin: 1.05em 0;
+  padding: 1.15em;
+}
+.sheet-totals dd {
+  font-size: 1.32em;
+}
+#sheet-content .sheet-verdict {
+  color: #25493d;
+  margin: 0 0 1.3em;
+}
+.expense-period {
+  display: none;
+}
+.expense-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.expense-table {
+  font-size: 1em;
+  font-variant-numeric: tabular-nums;
+}
+.expense-table :is(td, th) {
+  padding: .46em .62em;
+  font-size: inherit;
+  line-height: 1.27;
+}
+.expense-table tr:not(.expense-item) > * {
+  font-weight: 650;
+}
+.expense-table tr.expense-item th {
+  padding-left: 1.5em;
+}
+.expense-table tr > :nth-child(3) {
+  font-weight: 700;
+}
+@media print, screen and (min-width: 761px) {
+  .monthly-totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 760px) {
+  #sheet-content {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .sheet-brand {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  /* Sur petit écran, conserver le libellé et le montant côte à côte.
+     Les trois périodes sont toujours présentes sur le document papier. */
+  @supports selector(:has(option:checked)) {
+    .expense-period {
+      display: block;
+      margin-block: 14px;
+    }
+    .expense-table :is(td, th) {
+      padding: 9px 5px;
+      overflow-wrap: normal;
+      hyphens: auto;
+    }
+    .expense-table tr.expense-item th {
+      padding-left: 10px;
+    }
+    .expense-page:has(option[value="first"]:checked) tr > :is(:nth-child(3), :nth-child(4)),
+    .expense-page:has(option[value="mean"]:checked) tr > :is(:nth-child(2), :nth-child(4)),
+    .expense-page:has(option[value="full"]:checked) tr > :is(:nth-child(2), :nth-child(3)) {
+      display: none;
+    }
+  }
+  .monthly-totals > div:last-child {
+    grid-column: 1/-1;
+  }
+  .sheet-grid dd {
+    max-width: 52%;
+  }
+}
+@media print {
+  #sheet .sheet-preferences {
+    display: none;
+  }
+  #sheet-content {
+    font-size: 9.75pt;
+    line-height: 1.28;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sheet-page + .sheet-page {
+    break-before: page;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .sheet-brand {
+    padding-bottom: 6pt;
+    margin-bottom: 10pt;
+  }
+  #sheet-content h2 {
+    font-size: 19pt;
+  }
+  .sheet-totals {
+    padding: 10pt;
+    margin: 9pt 0;
+  }
+  .sheet-totals dd {
+    margin-top: 4pt;
+  }
+  .sheet-grid {
+    gap: 13pt 16pt;
+  }
+  .sheet-grid dl div {
+    padding: 2.95pt 0;
+    font-size: 9.4pt;
+  }
+  .sheet-equation {
+    padding: 8pt 10pt;
+    margin: 12pt 0 10pt;
+  }
+  .sheet-terms {
+    font-size: 9pt;
+  }
+  #sheet-content h3 {
+    margin-bottom: 5pt;
+  }
+  .expense-scroll {
+    overflow: visible;
+  }
+  .expense-table :is(th,td) {
+    padding: 4.05pt 5pt;
+  }
+  /* Les dossiers provisoires ajoutent un avertissement sur chaque page. */
+  .sheet-page:has(.sheet-caution) .expense-table :is(th, td) {
+    padding-block: 3.15pt;
+  }
+  .sheet-page:has(.sheet-caution) .sheet-grid dl div {
+    padding-block: 2.2pt;
+  }
+}
+
+
+#analysis-context {
+  margin: -14px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+#analysis-diagnostic .diagnostic-grid {
+  grid-template-columns: 1.1fr 1fr;
+  padding-inline: var(--pad);
+  gap: 0 24px;
+}
+.preview-link {
+  display: none;
+}
+@media (min-width: 721px) {
+  .overview-primary .overview-break-even strong {
+    font-size: clamp(32px, 3.4vw, 50px);
+  }
+  #analysis-diagnostic .diagnostic-item:last-child {
+    padding-left: var(--pad);
+  }
+}
+@media (max-width: 929px), (max-height: 810px) {
+  .preview-link {
+    display: block;
+    margin: 20px var(--inset) 0;
+    padding: 8px 0;
+    color: var(--sage);
+    border: 0;
+    background: transparent;
+  }
+}
+@media (max-width: 720px) {
+  #analysis-context {
+    margin: 0 0 10px;
+  }
+  #analysis-diagnostic .diagnostic-grid {
+    padding-inline: 0;
+    grid-template-columns: 1fr;
+  }
+}
+
+.expense-access {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  text-align: left;
+  gap: 6px 22px;
+  padding: 14px 0;
+  background: transparent;
+  border: 0;
+  border-block: 1px solid var(--border);
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+.expense-access small {
+  margin-top: 2px;
+  font-weight: normal;
+}
+.expense-access .expense-link {
+  color: var(--sage);
+  font-size: 13px;
+}
+.expense-access:hover .expense-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+@media (max-width: 600px) {
+  .expense-access {
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+  }
+  .expense-access .expense-link {
+    grid-column: 1/-1;
+  }
+}
+@media print {
+  .sheet-actions, .expense-link {
+    display: none;
   }
 }
