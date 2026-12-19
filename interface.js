@@ -1,4 +1,4 @@
-/* LOLA V7.0.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V7.3.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function editFrom(link) {
     const key = link.dataset.edit;
-    const origin = link.closest("#preview, #provisional, #empty-project, .financial-section");
+    const origin = link.closest("#preview, #provisional, #empty-project, #project-identity, .financial-section");
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);
@@ -128,7 +128,40 @@ document.addEventListener("DOMContentLoaded", () => {
     const m = s.match(/^(-?)(\d*)(,\d*)?$/);
     return m ? m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") + (m[3] || "") : v;
   }
+  // Le focus n'est utile que si une partie du tableau est hors champ.
+  // Observer la table et son conteneur couvre aussi les onglets réaffichés.
+  const tableAreas = ".table-container, .lc-table, .statement";
+  const tableSizes = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const node = entry.target;
+      if (!node.isConnected) {
+        tableSizes.unobserve(node);
+        continue;
+      }
+      const area = node.closest(tableAreas);
+      if (!area) continue;
+      if (area.clientWidth && area.scrollWidth > area.clientWidth + 1) {
+        const title = area.querySelector("h3, caption")?.textContent.trim() ||
+          [...area.querySelectorAll("thead th")].slice(0, 3).map(th => th.textContent.trim()).join(", ");
+        area.tabIndex = 0;
+        area.setAttribute("role", "region");
+        area.setAttribute("aria-label", "Tableau à faire défiler horizontalement" + (title ? " · " + title : ""));
+      } else if (area.hasAttribute("data-scroll-table")) {
+        area.removeAttribute("tabindex");
+        area.removeAttribute("role");
+        area.removeAttribute("aria-label");
+      }
+      area.toggleAttribute("data-scroll-table", area.tabIndex === 0);
+    }
+  });
   function prepare(root) {
+    const tables = root.matches("table") ? [root] : root.querySelectorAll("table");
+    for (const table of tables) {
+      const area = table.closest(tableAreas);
+      if (!area) continue;
+      tableSizes.observe(area);
+      tableSizes.observe(table);
+    }
     const inputs = root.matches("input[type=number]") ? [root] : root.querySelectorAll("input[type=number]");
     for (const el of inputs) {
       el.type = "text";
@@ -177,10 +210,18 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 2e6) throw Error("Fichier trop volumineux");
+      if (file.size > 2 * 1024 * 1024) throw Error("Fichier trop volumineux");
       // Le lecteur partagé vérifie le format et sa version avant toute confirmation.
       // Il accepte les anciens objets bruts, ainsi que les enveloppes data et state.
-      const { data } = window.LolaStorage.parseImport(await file.text());
+      const content = await file.text();
+      let project;
+      try {
+        project = window.LolaStorage.parseImport(content);
+      } catch (error) {
+        if (error.code === "LOLA_LIBRARY") return window.LolaProjects.importCopies(content);
+        throw error;
+      }
+      const { data } = project;
       if (!data.inputs || typeof data.inputs !== "object" || Array.isArray(data.inputs))
         throw Error("Projet LOLA invalide");
       if (confirm("Remplacer le brouillon actuel par ce projet ? Les simulations nommées restent intactes."))
@@ -199,5 +240,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { version: "7.0.0" };
+  window.LolaInterface = { version: "7.3.0" };
 });
