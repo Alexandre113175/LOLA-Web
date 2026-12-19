@@ -5,17 +5,17 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=7.0.0" />
-    <script defer src="fiscality.js?v=7.0.0"></script>
-    <script defer src="finance.js?v=7.0.0"></script>
-    <script defer src="storage.js?v=7.0.0"></script>
-    <script defer src="charts.js?v=7.0.0"></script>
-    <script defer src="scenarios.js?v=7.0.0"></script>
-    <script defer src="tools.js?v=7.0.0"></script>
-    <script defer src="app.js?v=7.0.0"></script>
-    <script defer src="interface.js?v=7.0.0"></script>
-    <script defer src="projects.js?v=7.0.0"></script>
-    <script defer src="tests.js?v=7.0.0"></script>
+    <link rel="stylesheet" href="style.css?v=7.3.0" />
+    <script defer src="fiscality.js?v=7.3.0"></script>
+    <script defer src="finance.js?v=7.3.0"></script>
+    <script defer src="storage.js?v=7.3.0"></script>
+    <script defer src="charts.js?v=7.3.0"></script>
+    <script defer src="scenarios.js?v=7.3.0"></script>
+    <script defer src="tools.js?v=7.3.0"></script>
+    <script defer src="app.js?v=7.3.0"></script>
+    <script defer src="interface.js?v=7.3.0"></script>
+    <script defer src="projects.js?v=7.3.0"></script>
+    <script defer src="tests.js?v=7.3.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -153,8 +153,25 @@
         <div id="settings-panel">
           <div class="paper basics">
             <h2>Les essentiels</h2>
-            <p>Commencez par le prix et le loyer. Vous pourrez tout ajuster ensuite.</p>
+            <p>Indiquez le prix et le loyer pour obtenir une première estimation.</p>
             <div id="inputs-quick"></div>
+            <details id="rent-helper">
+              <summary id="rent-helper-label">Mon annonce indique un loyer charges comprises</summary>
+              <p class="caption">Retirez les charges payées par le locataire pour obtenir le loyer hors charges. Seul ce loyer entre dans la projection.</p>
+              <div class="rent-fields">
+                <label for="rent-all">Loyer mensuel charges comprises (€)
+                  <input id="rent-all" type="number" inputmode="decimal" min="0" step="0.01" autocomplete="off">
+                </label>
+                <label for="rent-included">Dont charges locatives par mois (€)
+                  <input id="rent-included" type="number" inputmode="decimal" min="0" step="0.01" autocomplete="off">
+                </label>
+              </div>
+              <div class="rent-apply">
+                <output id="rent-net" for="rent-all rent-included"></output>
+                <button type="button" id="use-net" disabled>Utiliser ce loyer</button>
+              </div>
+              <small>Les dépenses qui restent à votre charge se renseignent dans Exploitation.</small>
+            </details>
             <p id="project-error" role="alert"></p>
           </div>
           <aside id="preview" class="paper" aria-label="Estimation du projet">
@@ -736,18 +753,25 @@
                 <small id="kpi-break-even-note">Premier mois sans perte nominale</small>
               </div>
             </div>
-            <section id="decision" aria-labelledby="decision-title" hidden>
-              <div>
-                <h3 id="decision-title"></h3>
-                <p id="decision-note"></p>
-              </div>
-              <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
-            </section>
-            <div id="impact" hidden></div>
             <div class="overview-detail">
-              <section class="overview-group" aria-label="Rendements">
-                <h3>Rendements</h3>
+              <section class="overview-group" aria-label="Trésorerie et rendement">
+                <h3>Trésorerie et rendement</h3>
                 <div class="overview-pair">
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Cash-flow mensuel</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="cashflow"
+                        aria-label="Comprendre : Cash-flow mensuel"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-cashflow">—</strong>
+                    <small>Moyenne de l’an 1</small>
+                  </div>
                   <div class="overview-metric">
                     <div class="overview-metric-label">
                       <span>Apport personnel</span
@@ -763,6 +787,36 @@
                   </div>
                   <div class="overview-metric">
                     <div class="overview-metric-label">
+                      <span>TRI investisseur</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="irr"
+                        aria-label="Comprendre : TRI investisseur"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-irr">—</strong>
+                    <small>Annualisé sur les flux investis</small>
+                  </div>
+                </div>
+              </section>
+            </div>
+            <section id="decision" aria-labelledby="decision-title" hidden>
+              <div>
+                <h3 id="decision-title"></h3>
+                <p id="decision-note"></p>
+              </div>
+              <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
+            </section>
+            <div id="impact" hidden></div>
+            <div class="overview-detail">
+              <section class="overview-group" aria-label="Rentabilité et patrimoine">
+                <h3>Rentabilité et patrimoine</h3>
+                <div class="overview-trio">
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
                       <span>Rentabilité brute</span
                       ><button
                         type="button"
@@ -775,41 +829,6 @@
                     </div>
                     <strong id="kpi-gross-yield">—</strong>
                     <small id="kpi-gross-note">Sur coût immobilier hors banque</small>
-                  </div>
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>TRI investisseur</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="irr"
-                        aria-label="Comprendre : TRI investisseur"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-irr">—</strong>
-                    <small>Rendement annualisé des capitaux propres</small>
-                  </div>
-                </div>
-              </section>
-              <section class="overview-group" aria-label="Trésorerie et patrimoine">
-                <h3>Trésorerie et patrimoine</h3>
-                <div class="overview-trio">
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Cash-flow mensuel</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="cashflow"
-                        aria-label="Comprendre : Cash-flow mensuel"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-cashflow">—</strong>
-                    <small>Moyenne de la première année</small>
                   </div>
                   <div class="overview-metric">
                     <div class="overview-metric-label">
@@ -1169,7 +1188,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V7.0.0</span>
+        <span id="app-version">V7.3.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1180,39 +1199,60 @@
           ×
         </button>
       </div>
-      <form id="snapshot">
-        <label id="snapshot-label" for="snapshot-name">Enregistrer le projet en cours</label>
-        <div class="library-input">
-          <input
-            id="snapshot-name"
-            type="text"
-            maxlength="100"
-            placeholder="Nom de la simulation"
-            required
-            autocomplete="off"
-          />
-          <button class="button-primary" id="save-copy">Enregistrer</button>
-          <button type="button" id="cancel-copy" hidden>Annuler</button>
-        </div>
-      </form>
-      <p class="caption" id="library-hint">
-        Chaque copie conserve vos hypothèses, y compris les revenus, dans ce navigateur. Sur un appareil
-        partagé, les autres utilisateurs peuvent y accéder. Exportez les projets importants.
-      </p>
       <p id="library-alert" role="alert"></p>
       <p id="library-status" role="status"></p>
-      <section id="saved-projects" hidden>
-        <div class="library-select">
-          <label>Simulation enregistrée<select id="saved-left"></select></label>
-          <label>Comparer avec<select id="saved-right"></select></label>
+      <div id="library-main">
+        <form id="snapshot">
+          <label id="snapshot-label" for="snapshot-name">Enregistrer le projet en cours</label>
+          <div class="library-input">
+            <input
+              id="snapshot-name"
+              type="text"
+              maxlength="100"
+              placeholder="Nom de la simulation"
+              required
+              autocomplete="off"
+            />
+            <button class="button-primary" id="save-copy">Enregistrer</button>
+            <button type="button" id="cancel-copy" hidden>Annuler</button>
+          </div>
+        </form>
+        <p class="caption" id="library-hint">
+          Copies locales · Les fichiers JSON contiennent vos revenus.
+        </p>
+        <div id="transfer-actions">
+          <button type="button" id="import-copies">Ajouter un fichier</button>
+          <button type="button" id="export-copies">Exporter des copies</button>
+          <input type="file" id="transfer-file" accept=".json,application/json" hidden>
         </div>
-        <div id="saved-actions" role="group" aria-label="Actions sur la première simulation">
-          <button id="load-saved">Ouvrir une copie</button>
-          <button id="copy-saved">Dupliquer</button>
-          <button id="rename-saved">Renommer</button>
-          <button id="delete-saved">Supprimer</button>
-        </div>
-        <div id="saved-report"></div>
+        <section id="saved-projects" hidden>
+          <div class="library-select">
+            <label>A · Simulation enregistrée<select id="saved-left"></select></label>
+            <label>B · Comparer avec<select id="saved-right"></select></label>
+          </div>
+          <div id="saved-actions" role="group" aria-label="Actions sur la première simulation">
+            <button id="load-saved">Ouvrir une copie</button>
+            <button id="export-saved">Exporter A · JSON</button>
+            <button id="copy-saved">Dupliquer</button>
+            <button id="rename-saved">Renommer</button>
+            <button id="delete-saved">Supprimer</button>
+          </div>
+          <div id="saved-report"></div>
+        </section>
+      </div>
+      <section id="transfer" hidden aria-label="Transfert de simulations">
+        <button type="button" id="transfer-back">← Mes simulations</button>
+        <p id="transfer-note"></p>
+        <fieldset id="transfer-options">
+          <legend>Choisir les simulations</legend>
+          <div class="transfer-bar">
+            <label><input type="checkbox" id="transfer-all">Tout sélectionner</label>
+            <span id="transfer-count" role="status"></span>
+          </div>
+          <p id="transfer-capacity" class="caption" role="status"></p>
+          <div id="transfer-list"></div>
+        </fieldset>
+        <button type="button" class="button-primary" id="transfer-submit"></button>
       </section>
     </dialog>
     <dialog id="sheet" aria-labelledby="sheet-title">
@@ -1249,3 +1289,4 @@
     <input type="file" id="import-project" accept=".json,application/json" hidden />
   </body>
 </html>
+
