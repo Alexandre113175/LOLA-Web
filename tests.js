@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V7.0.0
+   Web V7.3.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "7.0.0";
+  const VERSION = "7.3.0";
 
   const TOLERANCE = 0.05;
 
@@ -1559,6 +1559,70 @@
         "Mélange de modes.",
       );
     });
+    check("Écart A − B à horizon commun et sans modification", () => {
+      const pair = LolaProjects.compare(sample, { ...sample, rent: 400, horizon: 10 });
+      close(pair.gap, 3600);
+      assert(pair.second.inputs.horizon === 3 && sample.rent === 500, "Horizon ou référence modifiés");
+    });
+    check("Écart masqué si les sorties ou les foyers divergent", () => {
+      const taxed = wage => ({ ...sample, afterTax: true, fiscal: { regime: "micro", household: { wage } } });
+      for (const [a, b] of [[sample, { ...sample, sell: false }], [sample, taxed(40000)], [taxed(40000), taxed(32000)]]) {
+        const pair = LolaProjects.compare(a, b);
+        assert(pair.gap === null && pair.notes.length, "Écart trompeur");
+      }
+    });
+    check("Pas de zéro négatif sous la précision affichée", () => {
+      const { percent } = LolaApp.format;
+      assert(percent(-1e-10) === "0 %" && percent(-0.005) === "-0,01 %", "Arrondi du taux");
+    });
+    check("CSV numérique sans revenu ni localisation", () => {
+      const pair = LolaProjects.compare({ ...sample, salary: 654321, city: "=SECRET()" }, { ...sample, rent: 750 });
+      const csv = LolaProjects.comparisonCSV(pair);
+      assert(csv.includes("18000,00;27000,00") && !/654321|SECRET/.test(csv), "CSV invalide");
+    });
+    const fileItem = { name: "Bordeaux", data: { inputs: sample, result: { gain: 999 } } };
+    check("Export des seuls paramètres des copies choisies", () => {
+      const record = LolaStorage.createLibrary([{ ...fileItem, id: "interne" }]);
+      const [item] = LolaStorage.parseTransfer(JSON.stringify(record));
+      assert(!record.current && !record.preferences && !record.projects[0].id && !item.data.result &&
+        item.data.inputs.price === sample.price, "Fuite de données hors sélection");
+    });
+    check("Une archive historique ne restaure ni brouillon ni préférences", () => {
+      const old = { ...LolaStorage.createLibrary([fileItem]), current: { inputs: { price: 123 } }, preferences: { secret: 1 } };
+      const items = LolaStorage.parseTransfer(JSON.stringify(old));
+      assert(items.length === 1 && items[0].data.inputs.price === sample.price && !items[0].preferences, "Mélange");
+    });
+    check("Les fichiers incompatibles ou incomplets sont refusés en entier", () => {
+      const ok = LolaStorage.createLibrary([fileItem]);
+      for (const bad of [{ version: 99 }, { application: "Autre" }, { projects: [] },
+        { projects: [fileItem, { name: "Vide", data: { inputs: {} } }] }, { projects: [null] }]) {
+        let refused = false;
+        try { LolaStorage.parseTransfer(JSON.stringify({ ...ok, ...bad })); }
+        catch { refused = true; }
+        assert(refused, "Fichier incompatible accepté");
+      }
+    });
+    check("Collision, réimport et ordre des clés dans le fichier", () => {
+      const [existing] = LolaStorage.createLibrary([fileItem]).projects;
+      const next = { name: "BORDEAUX", data: { inputs: { ...sample, rent: 600 } } };
+      const reordered = { ...next, data: { inputs: Object.fromEntries(Object.entries(next.data.inputs).reverse()) } };
+      const [a, b, c] = LolaStorage.planImport([fileItem, next, reordered], [existing]);
+      assert(a.duplicate && !b.duplicate && b.name === "BORDEAUX (2)" && c.duplicate &&
+        existing.data.inputs.rent === 500 && next.name === "BORDEAUX", "Copie écrasée ou dupliquée");
+    });
+    check("Suffixe préservé sur les noms de longueur maximale", () => {
+      const long = { ...fileItem, name: "é".repeat(100) };
+      const [copy] = LolaStorage.planImport([long], [{ ...long, data: { inputs: { price: 1 } } }]);
+      assert(copy.name.length === 100 && copy.name.endsWith(" (2)"), "Nom trop long");
+    });
+    check("Achat négocié et valeur de départ explicités", () => {
+      const cheaper = { ...sample, price: 110000, equity: 110000 };
+      const pair = LolaProjects.compare(sample, cheaper);
+      const fixed = LolaProjects.compare(sample, { ...cheaper, market_value: 120000 });
+      assert(pair.notes.some(s => s.includes("Optimisation")) &&
+        !fixed.notes.some(s => s.includes("Optimisation")), "Convention de valorisation");
+      assert(LolaProjects.comparisonCSV(fixed).includes('Valeur initiale du bien";"€";120000,00;120000,00'), "Valeur absente");
+    });
     check("La copie est limitée aux hypothèses", () => {
       const data = LolaApp.projectData();
       assert(
@@ -1633,7 +1697,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V7.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V7.3.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Formats historiques · données brutes, state et data", () => {
       for (const record of [sample, { state: sample }, { data: sample }]) {
@@ -1715,6 +1779,32 @@
       const html = LolaProjects.sheetHTML(Finance.analyze({ price: 100000, rent: 800 }));
       assert(html.includes("Estimation provisoire") && html.includes("Taxe foncière"), "Réserves absentes");
       assert(!html.includes("Revenus du foyer"), "Information privée");
+    });
+    check("Charges locatives exclues une seule fois du rendement", () => {
+      const { net, provision } = LolaTools.splitRent("1 200,29", "80,17");
+      close(net, 1120.12);
+      close(provision, 80.17);
+      const result = Finance.analyze({ price: 100000, equity: 100000, rent: net, rentProvision: provision });
+      close(result.result.cf_month, 1120.12);
+      close(result.result.gross_yield, 13.44144);
+      close(LolaTools.splitRent("975", "0").net, 975);
+    });
+    check("Provision manquante, excessive ou imprécise refusée", () => {
+      for (const value of ["", "-5", "80,999", "800", "812.50", "9e1"]) {
+        let rejected = false;
+        try { LolaTools.splitRent("800", value); } catch { rejected = true; }
+        assert(rejected, "Charges invalides acceptées");
+      }
+    });
+    check("Pas de provision négative héritée d’un ancien fichier", () => {
+      const project = LolaApp.prepareProject({ inputs: { price: 100000, rentProvision: -50 } });
+      assert(project.inputs.rentProvision === undefined, "Donnée invalide conservée.");
+    });
+    check("Le repère de loyer n’accepte pas un tableau partiel", () => {
+      let invalid = false;
+      try { LolaTools.rentIndex({ fields: ["commune", "insee", "euros_m2_cc"], rows: [] }); }
+      catch { invalid = true; }
+      assert(invalid, "Carte incomplète acceptée");
     });
     check("Six essentiels synchronisés et une seule clé par hypothèse", () => {
       const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
