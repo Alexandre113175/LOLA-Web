@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V7.0.0
+ Web V7.3.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -74,7 +74,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return value >= 0.5 ? "+" + money(value) : money(value);
   }
   function percent(value) {
-    return valid(value) ? numberFormatter.format(value) + " %" : "—";
+    // Un TRI égal à zéro peut présenter un résidu négatif du solveur.
+    return valid(value) ? numberFormatter.format(Math.abs(value) < 0.005 ? 0 : value) + " %" : "—";
   }
   function number(value) {
     return valid(value) ? numberFormatter.format(value) : "—";
@@ -188,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "acquisition_fee",
         "Frais d'acquisition fixes",
         "€",
-        "Facultatif. Remplace le pourcentage précédent.",
+        "Remplace le taux. Videz ce champ pour rétablir le pourcentage.",
         { optional: true },
       ),
       field(
@@ -598,6 +599,17 @@ document.addEventListener("DOMContentLoaded", () => {
         '<details class="fine-tune" ' + (expanded ? "open" : "") + '><summary>' +
         labels[section] + '</summary>' + grid(extra, true) + '</details>');
     }
+    const rateHelp = $("project-notary").closest(".form-field").querySelector(".field-help");
+    rateHelp.id = "fee-mode";
+    $("project-notary").setAttribute("aria-describedby", rateHelp.id);
+    rateHelp.addEventListener("click", event => {
+      if (!event.target.closest("button")) return;
+      const fixed = $("project-acquisition_fee");
+      fixed.closest("details").open = true;
+      fixed.focus({ preventScroll: true });
+      fixed.select();
+      fixed.scrollIntoView({ block: "center", behavior: "instant" });
+    });
     $("inputs-personal").insertAdjacentHTML(
       "afterbegin",
       '<button id="ir-personal" type="button">Calculer mon impôt sur le revenu →</button>',
@@ -605,7 +617,64 @@ document.addEventListener("DOMContentLoaded", () => {
     bind("ir-personal", "click", () => configureTax("", true));
     syncBudget();
     renderCapexEvents();
+    resetRentHelper();
   }
+  // Les deux montants de l’annonce sont un outil de conversion. Le moteur ne
+  // lit que le loyer HC. La provision mémorisée ne sert qu’au repère de marché.
+  const rentHelper = $("rent-helper");
+  const adRent = $("rent-all");
+  const included = $("rent-included");
+  function resetRentHelper() {
+    const provision = draft.rentProvision;
+    const known = Number.isFinite(provision) && provision >= 0;
+    const amount = (field, n) => field.type === "number" ? String(Math.round(n * 100) / 100) : number(n);
+    adRent.value = known ? amount(adRent, draft.rent + provision) : "";
+    included.value = known ? amount(included, provision) : "";
+    rentHelper.open = false;
+    text("rent-helper-label", known
+      ? "Annonce · " + number(draft.rent + provision) + " € dont " + number(provision) + " € de charges"
+      : "Mon annonce indique un loyer charges comprises");
+    suggestRent();
+  }
+  function suggestRent() {
+    $("use-net").disabled = true;
+    $("rent-net").classList.remove("invalid");
+    if (!adRent.value.trim() || !included.value.trim()) {
+      text("rent-net", "Indiquez les deux montants, y compris si les charges sont nulles.");
+      return;
+    }
+    try {
+      const rent = LolaTools.splitRent(adRent.value, included.value);
+      text("rent-net", number(rent.net) + " € hors charges par mois");
+      $("use-net").disabled = false;
+      return rent;
+    } catch (error) {
+      $("rent-net").classList.add("invalid");
+      text("rent-net", error.message);
+    }
+  }
+  rentHelper.addEventListener("input", suggestRent);
+  rentHelper.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target.matches("input") && !event.isComposing) {
+      event.preventDefault();
+      if (event.target === adRent) included.focus();
+      else $("use-net").click();
+    }
+  });
+  $("use-net").onclick = () => {
+    const rent = suggestRent();
+    if (!rent || !applySettings()) return;
+    const field = $("project-rent");
+    field.value = number(rent.net);
+    // Réutiliser la synchronisation des deux vues et le contrôle fiscal normal.
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    draft.rentProvision = rent.provision;
+    if (applySettings()) {
+      resetRentHelper();
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  };
   // Un zéro peut être intentionnel. Seul l’utilisateur arbitre ces hypothèses.
   function confirmed(p, key) {
     return Array.isArray(p.confirmedZeros) && p.confirmedZeros.includes(key) && p[key] === 0;
@@ -623,9 +692,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function reviewHtml(checks, open) {
     if (!checks.length) return "";
+    const budgetOnly = checks.every(([key]) => key === "salary");
+    const title = budgetOnly ? "Budget personnel à compléter"
+      : "Estimation provisoire · " + (checks.length === 1 ? "1 point" : checks.length + " points") + " à vérifier";
     return `<details class="review" ${open ? "open" : ""}>
-      <summary>Estimation provisoire · ${checks.length === 1 ? "1 point" : checks.length + " points"} à vérifier</summary>
-      <small>Ces montants sont comptés à zéro. Renseignez un poste ou confirmez son absence.</small>
+      <summary>${title}</summary>
+      <small>${budgetOnly ? "Vos revenus servent à évaluer le financement et le budget du foyer." : "Ces montants sont comptés à zéro. Renseignez un poste ou confirmez son absence."}</small>
       ${checks.map(([key, label]) => `<div class="check-row"><button type="button" data-edit="${key}">${label}<span aria-hidden="true">→</span></button><button type="button" data-zero="${key}" aria-label="Confirmer zéro pour ${label}">Confirmer 0</button></div>`).join("")}
     </details>`;
   }
@@ -635,6 +707,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!label.dataset.original) label.dataset.original = label.textContent;
       label.textContent = p.price ? value : label.dataset.original;
     };
+    const fixedFee = p.acquisition_fee != null;
+    const feeNote = fixedFee
+      ? `Taux ignoré. <button type="button">Montant fixe retenu · ${number(a.notary)} € →</button>`
+      : p.price ? "Soit " + number(a.notary) + " € sur le prix d’achat." : "Pourcentage appliqué au prix d’achat.";
+    if ($("fee-mode").innerHTML !== feeNote) html("fee-mode", feeNote);
     set("settings-acquisition", money(p.price) + " · " + money(p.works) + " de travaux");
     set("settings-financing", a.debt
       ? money(a.equity) + " d’apport · " + duration(p.years * 12) + " à " + percent(p.rate)
@@ -654,6 +731,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const period = duration(p.horizon * 12);
     describeSettings(p, a);
     const checks = reviewFields(p, a);
+    const incomplete = checks.some(([key]) => key !== "salary");
     const open = $("quick-preview").querySelector(".review[open]");
     const indicator = (key, label, value) =>
       `<button data-metric="${key}" class="estimate-row"><span>${label} <i aria-hidden="true">?</i></span><b>${ready ? value : "—"}</b></button>`;
@@ -669,16 +747,19 @@ document.addEventListener("DOMContentLoaded", () => {
       ${indicator("cashflow", "Cash-flow / mois · an 1", signed(a.cf_month))}
       ${indicator("irr", "TRI investisseur", percent(a.irr))}
       ${indicator("breakeven", "Seuil de rentabilité", duration(a.be) + horizonNote)}
-      ${ready ? '<small class="quick-note">' + (a.van < 0 ? "Sous la cible de " : "Cible atteinte · ") +
-        percent(p.required_return) + " par an" + (checks.length ? " · résultat provisoire" : "") + '</small>' : ""}
+      ${ready ? '<small class="quick-note">' +
+        (incomplete ? "Objectif à vérifier · " : LolaScenarios.assess(state.result).objective ? "Cible atteinte · " : "Sous la cible de ") +
+        percent(p.required_return) + " par an</small>" : ""}
       <details class="preview-more" ${$("quick-preview").querySelector(".preview-more[open]") ? "open" : ""}>
         <summary>Coût et rentabilité locative</summary>
         <div class="estimate-row"><span>Coût initial total</span><b>${ready ? money(a.total) : "—"}</b></div>
-        ${indicator("grossyield", "Rentabilité brute", percent(a.gross_yield))}
+        ${indicator("grossyield", "Brute sur coût immobilier", percent(a.gross_yield))}
+        ${ready && a.acquisition_cost !== p.price
+          ? '<div class="estimate-row"><span>Brute sur prix seul</span><b>' + percent(a.gross_price) + '</b></div>' : ""}
         ${indicator("netyield", "Nette de charges", percent(a.net_yield))}
       </details>
       ${ready ? reviewHtml(checks, !!open) : ""}
-      ${ready && a.equity < p.equity ? "<p>Apport plafonné au besoin de financement.</p>" : ""}
+      ${ready && a.equity < p.equity ? "<p>Sur l’apport saisi, seuls " + money(a.equity) + " sont mobilisés pour l’achat.</p>" : ""}
       </div>`,
     );
   }
@@ -812,7 +893,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   panel.addEventListener("input", (event) => {
     const field = event.target;
+    if (rentHelper.contains(field)) return;
     const key = field.dataset.field;
+    if (key === "rent") {
+      delete draft.rentProvision;
+      resetRentHelper();
+    }
     if (key && Array.isArray(draft.confirmedZeros))
       draft.confirmedZeros = draft.confirmedZeros.filter(name => name !== key);
     if (essentials.includes(key)) {
@@ -1175,7 +1261,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ["Apport initial", money(a.equity)],
         ["Flux immobiliers cumulés (non actualisés)", signed(a.distributions - a.effort)],
         [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
-        ["Durée de détention", p.horizon + " ans"],
+        ["Durée de détention", duration(p.horizon * 12)],
         ["TRI annualisé", percent(a.irr)],
       ],
     },
@@ -1237,7 +1323,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const rows = [
           ["Premier seuil", duration(a.be)],
           ["Seuil durable sur la projection", duration(a.stable)],
-          ["Projection calculée", a.limit + " ans"],
+          ["Projection calculée", duration(a.limit * 12)],
         ];
         if (a.be !== null) {
           const gainAt = a.saleGains[a.be];
@@ -1751,7 +1837,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ? lines([
               ["Cash-flow avant IR et PS par mois", signed(a.cf_month + net / 12)],
               ["Cash-flow après IR et PS par mois", signed(a.cf_month)],
-              ["Fiscalité de cession à " + p.horizon + " ans", p.sell ? money(a.saleTax) : "Sans revente"],
+              ["Fiscalité de cession à " + duration(p.horizon * 12), p.sell ? money(a.saleTax) : "Sans revente"],
               ["Enrichissement après impôt", signed(a.gain)],
             ])
           : "<p>Renseignez votre acquisition pour obtenir la projection du bien.</p>") +
@@ -2032,7 +2118,7 @@ document.addEventListener("DOMContentLoaded", () => {
           (afterTax
             ? !price
               ? " · En attente du projet"
-              : ` · IR et PS du bien en an 1 ${signed(a.ledger.rows[0].total)} · impact sur ${horizon} ans ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
+              : ` · IR et PS du bien en an 1 ${signed(a.ledger.rows[0].total)} · impact sur ${duration(horizon * 12)} ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
             : " · Hors fiscalité du projet"),
     );
   }
@@ -2141,7 +2227,7 @@ document.addEventListener("DOMContentLoaded", () => {
       })
       .join("");
     const stable = years.find((y) => (y.year - 1) * 12 >= p.letting_delay && !y.exceptional);
-    const effort = statement("Trésorerie sur " + p.horizon + " ans", [
+    const effort = statement("Trésorerie sur " + duration(p.horizon * 12), [
       [
         "Avant financement et IR, travaux inclus / mois",
         signed(Finance.mean(a.noi_series.slice(0, n)) - Finance.mean(a.capex_series.slice(0, n))),
@@ -2162,7 +2248,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ]);
     const warnings = [];
     if (a.ledger && a.limit < Math.max(40, p.years, p.horizon))
-      warnings.push("Projection fiscale limitée à " + a.limit + " ans · " + a.ledger.rows[a.limit].warning);
+      warnings.push("Projection fiscale limitée à " + duration(a.limit * 12) + " · " + a.ledger.rows[a.limit].warning);
     if (a.worst_effort > p.effort_target)
       warnings.push(
         "Besoin maximal de " +
@@ -2222,7 +2308,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ),
         ) +
         detail(
-          "Coût consolidé sur " + p.horizon + " ans · " + money(p.price + a.cost_total),
+          "Coût consolidé sur " + duration(p.horizon * 12) + " · " + money(p.price + a.cost_total),
           groups +
             `<p>Prix et coûts cumulés, hors remboursement du capital déjà compris dans le prix. Capital amorti ${money(a.principal_paid)} · dette résiduelle ${money(a.remaining)}. Enrichissement = valeur finale + loyers − coût consolidé.</p>`,
         ),
@@ -2239,7 +2325,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("impact").hidden = !p.afterTax || !p.price;
     if (p.afterTax && p.price) {
       const y = a.ledger.rows[0];
-      html("impact", `<details><summary>${escape(Fiscality.regimes[p.fiscal.regime])} · impact fiscal sur ${p.horizon} ans <b>${signed(-a.taxTotal)}</b></summary>
+      html("impact", `<details><summary>${escape(Fiscality.regimes[p.fiscal.regime])} · impact fiscal sur ${duration(p.horizon * 12)} <b>${signed(-a.taxTotal)}</b></summary>
         ${lines([
           ["Enrichissement avant impôt", signed(a.gain + a.taxTotal)],
           ["Impact de la location sur la durée", signed(a.saleTax - a.taxTotal)],
@@ -2250,10 +2336,11 @@ document.addEventListener("DOMContentLoaded", () => {
       $("change-regime").onclick = () => configureTax();
     }
     const configured = p.price > 0;
-    window.LolaScenarios?.summary(analysis);
+    const pending = reviewFields(p, a);
+    window.LolaScenarios?.summary(analysis, pending.some(([key]) => key !== "salary"));
     html(
       "provisional",
-      configured ? reviewHtml(reviewFields(p, a), !!$("provisional").querySelector(".review[open]")) : "",
+      configured ? reviewHtml(pending, !!$("provisional").querySelector(".review[open]")) : "",
     );
     const kpi = (id, value) => setKpi(id, configured ? value : "—");
     kpi("kpi-net-wealth", signed(a.gain));
@@ -2267,7 +2354,7 @@ document.addEventListener("DOMContentLoaded", () => {
     text(
       "kpi-gain-note",
       configured
-        ? `À ${p.horizon} ans · ${p.sell ? "après revente simulée" : "sans revente"}`
+        ? `À ${duration(p.horizon * 12)} · ${p.sell ? "après revente simulée" : "sans revente"}`
         : "Sur la durée de détention",
     );
     text(
@@ -2275,9 +2362,9 @@ document.addEventListener("DOMContentLoaded", () => {
       !configured
         ? "Premier mois sans perte nominale"
         : a.be === null
-          ? `Non atteint sur ${a.limit} ans de projection`
+          ? `Non atteint sur ${duration(a.limit * 12)} de projection`
           : a.be > p.horizon * 12
-            ? `Au-delà de la détention choisie (${p.horizon} ans)`
+            ? `Au-delà de la détention choisie (${duration(p.horizon * 12)})`
             : a.stable !== a.be
               ? `Premier seuil · ${a.stable === null ? "non durable" : "durable après " + duration(a.stable)}`
               : "Premier mois sans perte nominale",
@@ -2298,20 +2385,13 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     text(
       "kpi-property-note",
-      configured ? `À ${p.horizon} ans · hors frais et impôts de sortie` : "À l’horizon de détention",
+      configured ? `À ${duration(p.horizon * 12)} · hors frais et impôts de sortie` : "À l’horizon de détention",
     );
-    html(
-      "project-identity",
-      p.city || p.surface
-        ? `
-      <p class="caption">
-        ${escape(p.city)}
-        ${p.surface ? ` · ${number(p.surface)} m²` : ""}
-        · Détention ${p.horizon} ans
-      </p>
-    `
-        : "",
-    );
+    const identity = [p.city, p.surface ? number(p.surface) + " m²" : ""].filter(Boolean);
+    html("project-identity", configured
+      ? `<p class="caption">${identity.map(escape).join(" · ")}
+        <button type="button" class="edit-duration" data-edit="horizon" aria-label="Modifier la durée de détention, ${duration(p.horizon * 12)}">Détention · ${duration(p.horizon * 12)}</button></p>`
+      : "");
     const lead = (id, label, value, note, secondary) =>
       html(
         "lead-" + id,
@@ -2338,7 +2418,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "wealth",
       "Enrichissement net",
       signed(a.gain),
-      `À ${p.horizon} ans · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
+      `À ${duration(p.horizon * 12)} · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
       [
         [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
         ["Capitaux personnels engagés", money(a.equity + a.effort)],
@@ -2396,7 +2476,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "financing-statement",
       statement("Conditions du financement", [
         ["Capital emprunté", money(a.debt)],
-        ["Durée du crédit", number(state.inputs.years) + " ans"],
+        ["Durée du crédit", duration(state.inputs.years * 12)],
         ["Taux nominal annuel", percent(state.inputs.rate)],
         ["Mensualité hors assurance", money(a.payment)],
         ["Assurance emprunteur — premier mois", money(a.ins)],
@@ -2418,7 +2498,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const periodLabels = {
       monthly: "Moyenne mensuelle — année 1",
       annual: "Année 1",
-      cumulative: `Cumul sur ${p.horizon} ans`,
+      cumulative: `Cumul sur ${duration(p.horizon * 12)}`,
     };
     const rows = [
       { group: "Revenus locatifs" },
@@ -2502,7 +2582,7 @@ document.addEventListener("DOMContentLoaded", () => {
     html(
       "wealth-statement",
       `
-      ${statement(`Bilan patrimonial à ${p.horizon} ans`, [
+      ${statement(`Bilan patrimonial à ${duration(p.horizon * 12)}`, [
         ["Valeur du bien", money(a.value)],
         ["Capital restant dû", signed(-a.remaining)],
         ["Frais de revente", signed(-a.sale_fee)],
@@ -2569,7 +2649,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ? `
       <section class="visual-block">
         <h3>Qui finance votre investissement ?</h3>
-        <p class="visual-note">Apport et dépenses couvertes pendant ${state.inputs.horizon} ans, hors sortie.</p>
+        <p class="visual-note">Apport et dépenses couvertes pendant ${duration(state.inputs.horizon * 12)}, hors sortie.</p>
         <div class="visual-total">${money(total)}</div>
         <div class="contribution-bar" role="img" aria-label="Locataire ${percent(share)}, propriétaire ${percent(100 - share)}">
           <div class="contribution-tenant" style="width:${share}%">${share >= 15 ? percent(share) : ""}</div>
@@ -2668,7 +2748,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = p.savings_rate === 0 ? "épargne non rémunérée (0 %)" :
       "placement à " + percent(p.savings_rate) + (p.afterTax ? " net par an" : " par an");
     const delta = d.alternative.difference;
-    return "Écart immobilier − " + name + " à " + p.horizon + " ans · " + signed(delta) + ".";
+    return "Écart immobilier − " + name + " à " + duration(p.horizon * 12) + " · " + signed(delta) + ".";
   }
   function renderDiagnostic() {
     const p = state.inputs;
@@ -3380,7 +3460,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </strong>
           <p>
             Écart de patrimoine à
-            ${comparison.horizon} ans,
+            ${duration(comparison.horizon * 12)},
             à ressources personnelles identiques. Classement sous réserve d’accord bancaire. Vérifiez le taux d’endettement et la durée de chaque prêt ci-dessous.
           </p>
         </div>
@@ -3708,6 +3788,9 @@ document.addEventListener("DOMContentLoaded", () => {
       residence: Finance.normalize({ ...data.residence, afterTax: false, fiscal: null }),
       buyLater: data.buyLater === true,
     };
+    const provision = next.inputs.rentProvision;
+    if (!Number.isFinite(provision) || provision < 0 || !Number.isSafeInteger(Math.round(provision * 100)))
+      delete next.inputs.rentProvision;
     if (!/^[A-G]$/.test(String(next.inputs.dpe ?? ""))) next.inputs.dpe = "";
     if (!Number.isFinite(next.inputs.referenceSqm) || next.inputs.referenceSqm <= 0)
       next.inputs.referenceSqm = null;
@@ -3898,7 +3981,7 @@ document.addEventListener("DOMContentLoaded", () => {
     notify("Les hypothèses enregistrées étaient invalides. Projet réinitialisé.");
   }
   refreshDraft();
-  text("app-version", "V7.0.0");
+  text("app-version", "V7.3.0");
   showPage("project", false);
   window.LolaApp.ready = true;
 });
