@@ -1,4 +1,4 @@
-/* LOLA V7.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V7.3.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -45,74 +45,158 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!stored) throw Error("Simulation introuvable. Rouvrez la bibliothèque pour actualiser la liste.");
     return app.prepareProject(stored);
   }
-  // Comparaison descriptive, jamais de classement automatique. Seule la durée
-  // de détention de B est recalée, les crédits et les régimes restent propres à chaque bien.
+  // La saisie et le JSON importé peuvent présenter les mêmes clés dans un ordre différent.
+  function same(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]));
+  }
+
+  // B est recalculé à la date de sortie de A, avec son propre crédit.
+  // Les écarts ne constituent pas une recommandation à budget constant.
   function compare(a, b) {
     if (!a.price || !b.price)
       throw Error("Renseignez le prix du projet en cours ou choisissez une autre simulation.");
     const first = Finance.analyze(a);
-    const second = Finance.analyze({ ...b, horizon: first.inputs.horizon });
+    const original = Finance.normalize(b);
+    const second = Finance.analyze({ ...original, horizon: first.inputs.horizon });
+    const x = first.inputs, y = second.inputs;
     const notes = [];
-    if (a.horizon !== b.horizon)
-      notes.push("Durée initiale de B · " + years(b.horizon) + ". B est recalculée sur la durée de A.");
-    if (a.afterTax !== b.afterTax)
-      notes.push("Modes fiscaux différents. Les gains ne sont pas directement comparables.");
-    if (a.sell !== b.sell)
-      notes.push("Une seule hypothèse inclut la revente. La valeur conservée exclut les coûts de cession.");
-    if (first.result.equity !== second.result.equity)
-      notes.push("Les apports diffèrent. Aucun placement du capital disponible n’est supposé.");
-    if (a.required_return !== b.required_return)
+    let comparable = true;
+    if (x.horizon !== original.horizon)
+      notes.push("Durée initiale de B · " + years(original.horizon) + ". B est recalculé sur la durée de A.");
+    if (x.afterTax !== y.afterTax) {
+      notes.push("Modes fiscaux différents. Alignez les deux simulations avant de comparer les gains.");
+      comparable = false;
+    } else if (x.afterTax && !same(x.fiscal.household ?? x.fiscal.tmi, y.fiscal.household ?? y.fiscal.tmi)) {
+      notes.push("Foyers ou méthodes d’impôt différents. Vérifiez les paramètres fiscaux.");
+      comparable = false;
+    }
+    if (x.sell !== y.sell) {
+      notes.push("Un seul projet inclut la revente. La valeur conservée exclut les coûts de cession.");
+      comparable = false;
+    }
+    if (Math.abs(first.result.equity - second.result.equity) >= 0.01)
+      notes.push("Apports différents. Le capital non mobilisé n’est pas placé.");
+    if (x.price !== y.price && [x, y].every(p => p.market_before_works == null && p.market_value == null))
+      notes.push("La valeur initiale suit chaque prix d’achat. Pour négocier un même bien à valeur constante, utilisez Optimisation.");
+    if (x.required_return !== y.required_return)
       notes.push("Les VAN utilisent des rendements cibles différents.");
-    return { first, second, notes };
+    const unchecked = [first, second].map(({ inputs, result }) =>
+      app.reviewFields(inputs, result).filter(([key]) => key !== "salary").map(([, label]) => label));
+    if (unchecked.some(list => list.length)) {
+      const flags = unchecked.map((list, i) => list.length ? (i ? "B" : "A") + " · " + list.join(", ") : "");
+      notes.push("Estimation provisoire. Postes à zéro à vérifier dans " + flags.filter(Boolean).join(" / ") + ".");
+    }
+    const gap = comparable ? first.result.gain - second.result.gain : null;
+    return { first, second, notes, gap };
   }
 
+  // Les trois sorties partagent les mêmes valeurs brutes. Ni les noms libres ni les
+  // données du foyer ne sont envoyés au tableur ou à l'impression.
+  function comparisonRows({ first, second }) {
+    function row(label, unit, get, format = String) {
+      const values = [first, second].map(d => get(d.result, d.inputs, d));
+      return { label, unit, values, cells: values.map(v => v == null ? "—" : format(v)) };
+    }
+    return [
+      row("Enrichissement net", "€", a => a.gain, signed),
+      row("Cash-flow mensuel · an 1", "€/mois", a => a.cf_month, signed),
+      row("Premier seuil", "", threshold),
+      row("TRI investisseur", "%", a => a.irr ?? "Indéterminé",
+        v => typeof v === "number" ? percent(v) : v),
+      row("Objectif de rendement", "", (_, p, d) =>
+        (LolaScenarios.assess(d).objective ? "Atteint" : "Non atteint") + " · " + percent(p.required_return).replace(" %", "\u00a0%")),
+      row("Apport", "€", a => a.equity, money),
+      row("Pic d’effort mensuel", "€", a => a.worst_effort, money),
+      row("Prix d’achat", "€", a => a.price, money),
+      row("Valeur initiale du bien", "€", a => a.market, money),
+      row("Coût total initial", "€", a => a.total, money),
+      row("Emprunt", "€", a => a.debt, money),
+      row("Durée du prêt", "ans", (a, p) => a.debt ? p.years : null, years),
+      row("Taux hors assurance", "%", (a, p) => a.debt ? p.rate : null, percent),
+      row("Loyer mensuel HC", "€/mois", (_, p) => p.rent, money),
+      row("Vacance annuelle", "mois", (_, p) => p.vacancy, v => number(v) + " mois"),
+      row("Rendement brut sur coût", "%", a => a.gross_yield, percent),
+      row("Net de charges · an 1", "%", a => a.net_yield, percent),
+      row("Évolution du prix par an", "%", (_, p) => p.growth, percent),
+      row("Sortie", "", (_, p) => p.sell ? "Vente" : "Conservation"),
+      row("Fiscalité", "", (_, p) => title(p)),
+      row("Impôts du projet, cession incluse", "€", (a, p) => p.afterTax ? a.taxTotal : "Exclus",
+        v => typeof v === "number" ? money(v) : v),
+      row("Valeur nette à la sortie", "€", a => a.exit, money),
+      row("Cash-flow cumulé hors sortie", "€", a => a.distributions - a.effort, signed),
+      row("Gain à prix stable", "€", (_, p, d) => d.flat.gain, signed),
+      row("VAN", "€", a => a.van, signed),
+      row("Points à vérifier", "", (_, p, d) =>
+        LolaScenarios.assess(d).notes.join(" · ") || "Dans les repères testés"),
+    ];
+  }
+  const scope = "Gain nominal = valeur nette à la sortie + flux cumulés − apport. Écart calculé avant arrondi. Le seuil suppose une vente. La VAN mesure le gain actualisé au rendement cible. Chaque projet conserve son budget et sa fiscalité.";
+  function comparisonCSV(pair) {
+    const horizon = pair.first.inputs.horizon;
+    const rows = [
+      ["Indicateur", "Unité", "A", "B"],
+      ["Durée de détention", "ans", horizon, horizon],
+      ...comparisonRows(pair).map(r => [r.label, r.unit, ...r.values]),
+      ["Rendement cible", "%", pair.first.inputs.required_return, pair.second.inputs.required_return],
+      ...pair.notes.map(note => [note, "", "", ""]),
+      [scope, "", "", ""],
+    ];
+    // Nombres exploitables par les tableurs francophones, texte protégé des formules.
+    const cell = v => {
+      if (v == null) return "";
+      if (typeof v === "number") return (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace(".", ",");
+      const s = String(v).replace(/^([\s]*[=+@-])/, "'$1");
+      return '"' + s.replaceAll('"', '""') + '"';
+    };
+    return "\uFEFF" + rows.map(row => row.map(cell).join(";")).join("\r\n");
+  }
+  function exportCSV(pair) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([comparisonCSV(pair)], { type: "text/csv;charset=utf-8" }));
+    a.download = "LOLA-comparaison-" + pair.first.inputs.horizon + "-ans.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  function comparisonHTML(pair, names) {
+    const { first, notes, gap } = pair;
+    const rows = comparisonRows(pair);
+    const heading = "Enrichissement net à " + years(first.inputs.horizon);
+    const table = (list, label) => `<table class="variant-table" aria-label="${label}">
+      <thead><tr><th scope="col">${label}</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+      <tbody>${list.map(r => `<tr><th scope="row">${escape(r.label)}</th>${r.cells.map(v => `<td>${escape(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const figures = rows[0].cells.map((v, i) => `<p><span><b>${i ? "B" : "A"}</b>${names ? " · " + escape(names[i]) : ""}</span><strong>${v}</strong></p>`).join("");
+    const delta = gap == null ? "" : `<p class="pair-gap">Écart de gain A − B <strong>${signed(gap)}</strong></p>`;
+    const more = table(rows.slice(7), "Hypothèses et résultats");
+    return `<h3>${heading}</h3><div class="pair-names">${figures}</div>${delta}
+      ${notes.length ? `<p class="library-warning">${escape(notes.join(" "))}</p>` : ""}
+      ${table(rows.slice(1, 7), "Repères")}
+      ${names ? `<details><summary>Détail du calcul et points à vérifier</summary>${more}</details>` : more}
+      <p class="caption">${scope}</p>`;
+  }
+  let activePair;
   function renderComparison() {
     const host = $("saved-report");
+    activePair = null;
     host.replaceChildren();
     if (!left.value) return;
     try {
-      const { first, second, notes } = compare(snapshot(left.value).inputs, snapshot(right.value).inputs);
-      const records = [first, second];
-      const rows = [];
-      function metric(label, get, key = false) {
-        rows.push(
-          `<tr class="${key ? "key-result" : ""}"><th scope="row">${label}</th>${records.map((d) => `<td>${escape(get(d.result, d.inputs, d))}</td>`).join("")}</tr>`,
-        );
+      const a = snapshot(left.value).inputs;
+      const b = snapshot(right.value).inputs;
+      if (!right.value && same(Finance.normalize(a), Finance.normalize(b))) {
+        host.innerHTML = '<p class="pair-tip">Le projet en cours correspond à A. Modifiez une hypothèse dans Projet, puis revenez ici pour mesurer l’écart.</p>';
+        return;
       }
-      metric("Prix", (a) => money(a.price));
-      metric("Coût total initial", (a) => money(a.total));
-      metric("Apport", (a) => money(a.equity));
-      metric("Emprunt", (a) => money(a.debt));
-      metric("Durée du prêt", (a, p) => (a.debt ? years(p.years) : "—"));
-      metric("Taux hors assurance", (a, p) => (a.debt ? percent(p.rate) : "—"));
-      metric("Loyer mensuel HC", (_, p) => money(p.rent));
-      metric("Vacance par an", (_, p) => number(p.vacancy) + " mois");
-      metric("Évolution du prix par an", (_, p) => percent(p.growth));
-      metric("Sortie", (_, p) => (p.sell ? "Vente" : "Conservation"));
-      metric("Fiscalité", (_, p) => title(p));
-      metric("Impôts du projet", (a, p) => (p.afterTax ? money(a.taxTotal) : "Exclus"));
-      metric("Valeur nette à la sortie", (a) => money(a.exit));
-      metric("Gain net", (a) => signed(a.gain), true);
-      metric("Premier seuil", threshold);
-      metric("TRI investisseur", irr);
-      metric("Rendement cible", (_, p) => percent(p.required_return));
-      metric("VAN", (a) => signed(a.van));
-      metric("Cash-flow / mois · an 1", (a) => signed(a.cf_month), true);
-      metric("Pic d’effort", (a) => money(a.worst_effort));
-      metric(
-        "Points à vérifier",
-        (_, p, d) => LolaScenarios.assess(d).notes.join(" · ") || "Dans les repères testés",
-      );
-      const heading = `Enrichissement net à ${years(first.inputs.horizon)}`;
-      host.innerHTML = `<h3>${heading}</h3>
-        <div class="pair-names">
-          <p><span><b>A</b> · ${escape(left.selectedOptions[0].text)}</span><strong>${signed(first.result.gain)}</strong></p>
-          <p><span><b>B</b> · ${escape(right.selectedOptions[0].text)}</span><strong>${signed(second.result.gain)}</strong></p>
-        </div>
-        ${notes.length ? `<p class="library-warning">${escape(notes.join(" "))}</p>` : ""}
-        <table class="variant-table" aria-label="${heading}"><thead><tr><th scope="col">Indicateur</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
-        <tbody>${rows.join("")}</tbody></table>
-        <p class="caption">Les hypothèses personnelles et les flux d’épargne restent propres à chaque simulation. Le seuil suppose une vente hypothétique. Les estimations fiscales dépendent du foyer enregistré.</p>`;
+      const pair = compare(a, b);
+      host.innerHTML = comparisonHTML(pair, [left.selectedOptions[0].text, right.selectedOptions[0].text]) +
+        `<div class="pair-tools"><button id="pair-print">Imprimer / PDF</button>
+        <button id="pair-csv">Exporter en CSV</button></div>
+        <p class="caption">Les deux exports identifient les projets par A et B. Les noms et les revenus personnels sont masqués.</p>`;
+      activePair = pair;
+      $("pair-csv").onclick = guard(() => exportCSV(pair));
+      $("pair-print").onclick = printDocument;
     } catch (e) {
       host.textContent = "Comparaison indisponible. " + e.message;
     }
@@ -132,6 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
     name.value = mode === "rename" ? current : mode === "copy" ? current.slice(0, 91) + " — Copie" : "";
     left.disabled = mode !== "save";
     $("saved-actions").hidden = mode !== "save";
+    $("transfer-actions").hidden = mode !== "save";
     if (mode !== "save") {
       name.focus();
       name.select();
@@ -142,7 +227,9 @@ document.addEventListener("DOMContentLoaded", () => {
     left.replaceChildren();
     right.replaceChildren(new Option("Projet en cours", ""));
     $("saved-projects").hidden = !items.length;
+    $("export-copies").hidden = !items.length;
     if (!items.length) {
+      activePair = null;
       report("Aucune simulation nommée sur cet appareil.");
       $("saved-report").replaceChildren();
       return;
@@ -199,7 +286,9 @@ document.addEventListener("DOMContentLoaded", () => {
     left.focus();
   }
   function openLibrary() {
+    closeTransfer(false);
     edit("save");
+    activePair = null;
     library.showModal();
     library.scrollTop = 0;
     $("saved-projects").hidden = true;
@@ -234,6 +323,188 @@ document.addEventListener("DOMContentLoaded", () => {
     report("Simulation supprimée.");
     (left.value ? left : name).focus();
   }
+  // Le transfert reste un aperçu jusqu'à la confirmation. Ne pas importer les
+  // préférences ni le brouillon d'un autre navigateur, même depuis une archive v1.
+  const transfer = $("transfer");
+  let pendingCopies = [], importing = false, revision = 0, remainingSlots = 0;
+
+  function closeTransfer(restoreFocus = true) {
+    revision++;
+    pendingCopies = [];
+    transfer.hidden = true;
+    $("library-main").hidden = false;
+    $("transfer-list").replaceChildren();
+    $("library-title").textContent = "Mes simulations";
+    $("transfer-file").value = "";
+    if (restoreFocus) {
+      clearMessage();
+      library.scrollTop = 0;
+      $(importing ? "import-copies" : "export-copies").focus({ preventScroll: true });
+    }
+  }
+
+  function selectedCopies() {
+    return [...$("transfer-list").querySelectorAll("input:checked:not(:disabled)")]
+      .map(box => pendingCopies[Number(box.value)]);
+  }
+
+  function updateSelection() {
+    const available = pendingCopies.filter(item => !item.duplicate).length;
+    const count = selectedCopies().length;
+    const all = $("transfer-all");
+    all.checked = count > 0 && count === available;
+    all.disabled = !available;
+    all.indeterminate = count > 0 && count < available;
+    $("transfer-count").textContent = count + " sur " + pendingCopies.length;
+    const overLimit = importing && count > remainingSlots;
+    const message = $("transfer-capacity");
+    message.textContent = "";
+    if (importing && !available)
+      message.textContent = "Toutes ces simulations sont déjà présentes sur cet appareil.";
+    else if (overLimit)
+      message.textContent = "Limite de " + store.projectLimit + " simulations. " +
+        (remainingSlots ? "Sélectionnez au maximum " + remainingSlots + " copie" + (remainingSlots === 1 ? "." : "s.")
+          : "Il ne reste aucune place sur cet appareil.");
+    $("transfer-submit").disabled = !count || overLimit;
+    $("transfer-submit").textContent = (importing ? "Ajouter" : "Exporter") +
+      (count ? " " + count + (count > 1 ? " simulations" : " simulation") : " la sélection");
+  }
+
+  function showTransfer(items, fromFile) {
+    clearMessage();
+    importing = fromFile;
+    remainingSlots = fromFile ? Math.max(0, store.projectLimit - store.listProjects().length) : 0;
+    pendingCopies = items;
+    $("library-title").textContent = importing ? "Ajouter des simulations" : "Exporter des simulations";
+    $("transfer-note").textContent = importing
+      ? "Seules les copies cochées seront ajoutées. Le brouillon et les simulations de ce navigateur restent intacts."
+      : "Le fichier JSON contient les hypothèses et les revenus des copies cochées. Gardez-le privé. Le brouillon en cours est exclu.";
+    const list = $("transfer-list");
+    list.replaceChildren();
+    for (const [index, item] of items.entries()) {
+      const label = document.createElement("label");
+      const tick = document.createElement("input");
+      tick.type = "checkbox";
+      tick.value = String(index);
+      tick.disabled = item.duplicate === true;
+      tick.checked = !tick.disabled;
+      const body = document.createElement("span");
+      body.textContent = item.name;
+      const note = document.createElement("small");
+      if (item.duplicate) {
+        note.textContent = "Copie identique déjà présente";
+      } else if (importing) {
+        note.textContent = money(item.data.inputs.price) + " · " + money(item.data.inputs.rent ?? 0) + "/mois HC";
+        if (item.name !== item.original) {
+          const renamed = document.createElement("small");
+          renamed.textContent = "Nom déjà utilisé · copie renommée";
+          body.append(renamed);
+        }
+      } else {
+        const date = new Date(item.updatedAt);
+        if (Number.isFinite(date.getTime())) note.textContent = "Enregistrée le " + date.toLocaleDateString("fr-FR");
+      }
+      body.append(note);
+      label.append(tick, body);
+      list.append(label);
+    }
+    $("library-main").hidden = true;
+    transfer.hidden = false;
+    $("transfer-options").disabled = false;
+    updateSelection();
+    library.scrollTop = 0;
+    $("transfer-back").focus({ preventScroll: true });
+  }
+
+  function previewImport(content) {
+    const items = store.parseTransfer(content);
+    for (const item of items) app.prepareProject(item.data);
+    showTransfer(store.planImport(items), true);
+  }
+
+  // Le menu standard sait orienter un fichier de bibliothèque vers l’aperçu.
+  function importCopies(content) {
+    if (!app.applySettings()) return;
+    origin = $("files").querySelector("summary");
+    $("files").open = false;
+    openLibrary();
+    guard(() => previewImport(content))();
+  }
+
+  function transferError(error) {
+    $("library-alert").textContent = error.message;
+    library.scrollTop = 0;
+  }
+  $("transfer-back").onclick = () => closeTransfer();
+  $("transfer-all").onchange = event => {
+    for (const box of $("transfer-list").querySelectorAll("input:not(:disabled)"))
+      box.checked = event.target.checked;
+    updateSelection();
+  };
+  $("transfer-list").onchange = updateSelection;
+  $("export-copies").onclick = guard(() => showTransfer(store.listProjects(), false));
+  $("import-copies").onclick = () => $("transfer-file").click();
+  $("transfer-file").onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = "";
+    const token = ++revision;
+    clearMessage();
+    try {
+      if (file.size > 2 * 1024 * 1024) throw Error("Le fichier dépasse 2 Mo.");
+      const content = await file.text();
+      if (token === revision && library.open) previewImport(content);
+    } catch (error) {
+      if (token === revision && library.open) transferError(error);
+    }
+  };
+  $("transfer-submit").onclick = async () => {
+    clearMessage();
+    const selected = selectedCopies();
+    if (!selected.length || (importing && selected.length > remainingSlots)) return;
+    const token = ++revision;
+    try {
+      if (!importing) {
+        store.exportLibrary(selected.map(item => item.id));
+        closeTransfer();
+        report("Export JSON demandé. Gardez ce fichier privé.");
+        return;
+      }
+      $("transfer-options").disabled = true;
+      $("transfer-submit").disabled = true;
+      // Valider les projections par petits groupes pour laisser le navigateur
+      // réagir à une annulation, y compris avec une bibliothèque volumineuse.
+      for (const [i, item] of selected.entries()) {
+        if (i % 4 === 0) {
+          $("transfer-submit").textContent = "Vérification · " + (i + 1) + " / " + selected.length;
+          await new Promise(resolve => setTimeout(resolve, 0));
+          if (!library.open || token !== revision) return;
+        }
+        const data = app.prepareProject(item.data);
+        try {
+          Finance.analyze(data.inputs);
+          Finance.projection(data.residence);
+        } catch (error) {
+          throw Error("« " + item.name + " » · " + error.message + " Aucun ajout effectué.");
+        }
+      }
+      const result = store.addProjects(selected);
+      ensureWrite(result.persisted);
+      const other = result.ids[1] || left.value;
+      closeTransfer(false);
+      refresh(result.ids[0], other);
+      report(result.count === 1 ? "Une simulation ajoutée." : result.count + " simulations ajoutées.");
+      library.scrollTop = 0;
+      left.focus({ preventScroll: true });
+    } catch (error) {
+      if (token === revision && library.open) {
+        $("transfer-options").disabled = false;
+        updateSelection();
+        transferError(error);
+      }
+    }
+  };
+
   $("snapshot").addEventListener("submit", guard(save));
   left.addEventListener(
     "change",
@@ -241,6 +512,10 @@ document.addEventListener("DOMContentLoaded", () => {
   );
   right.addEventListener("change", guard(renderComparison));
   $("load-saved").onclick = guard(openSaved);
+  $("export-saved").onclick = guard(() => {
+    store.exportProject(snapshot(left.value), left.selectedOptions[0].text);
+    report("Export JSON de A demandé. Conservez ce fichier personnel en lieu sûr.");
+  });
   $("delete-saved").onclick = guard(remove);
   $("copy-saved").onclick = guard(() => edit("copy"));
   $("rename-saved").onclick = guard(() => edit("rename"));
@@ -422,7 +697,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V7.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V7.3.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -510,6 +785,14 @@ document.addEventListener("DOMContentLoaded", () => {
     clearPrint();
     const paper = $("print-copy");
     const sheet = $("sheet").open;
+    if (library.open && transfer.hidden && activePair) {
+      const date = new Date().toLocaleDateString("fr-FR");
+      paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V7.3.0</span></div>
+        ${comparisonHTML(activePair)}</article>`;
+      document.documentElement.classList.add("print-sheet-only");
+      return;
+    }
     if (sheet) {
       updateSheetOptions();
       for (const section of $("sheet-content").children) {
@@ -550,8 +833,12 @@ document.addEventListener("DOMContentLoaded", () => {
   for (const id of ["library", "sheet"])
     $(id).addEventListener("close", () => {
       if ($(id).open) return;
+      clearPrint();
+      if (id === "library") {
+        closeTransfer(false);
+        activePair = null;
+      }
       if (id === "sheet") {
-        clearPrint();
         $("sheet-content").replaceChildren();
       }
       if (origin?.getClientRects().length) origin.focus({ preventScroll: true });
@@ -571,5 +858,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ compare, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ importCopies, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });
