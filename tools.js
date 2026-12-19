@@ -168,32 +168,170 @@
     matrix();
   }
 
-  const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-    .toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Calcul en centimes pour ôter la provision une seule fois. Aucun mouvement
+  // de trésorerie supplémentaire, même quand le logement est inoccupé.
+  function splitRent(total, included) {
+    function cents(raw) {
+      const v = decimal(raw);
+      if (!/^\d+(?:\.\d{1,2})?$/.test(v) || !Number.isSafeInteger(Math.round(Number(v) * 100)))
+        throw Error("Saisissez des montants positifs ou nuls, au centime près.");
+      return Math.round(Number(v) * 100);
+    }
+    const amount = cents(total), fees = cents(included);
+    if (amount <= fees) throw Error("Le loyer total doit dépasser les charges incluses.");
+    return { net: (amount - fees) / 100, provision: fees / 100 };
+  }
+
+  // Recherche locale uniquement. Une correspondance de nom ambiguë demande
+  // toujours un choix. Les codes sont ceux de l’INSEE, distincts des codes postaux.
+  const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replaceAll("œ", "oe").replace(/[^a-z0-9]/g, "");
+  function rentIndex(data) {
+    if (data?.fields?.[2] !== "euros_m2_cc" || data?.rows?.length !== 34900)
+      throw Error("Format de la carte des loyers 2025 non reconnu.");
+    const codes = new Map(), names = new Map(), districts = new Map();
+    for (const row of data.rows) {
+      const [city, code, value, expanded] = row;
+      if (typeof city !== "string" || !/^[0-9A-B]{5}$/.test(code) || codes.has(code) ||
+          !Number.isFinite(value) || value <= 0 || ![0, 1].includes(expanded))
+        throw Error("Carte des loyers 2025 incomplète.");
+      codes.set(code, row);
+      const key = normalize(city);
+      if (!names.has(key)) names.set(key, []);
+      names.get(key).push(row);
+      const district = key.match(/^(paris|lyon|marseille)(\d+)(?:er|e)arrondissement$/);
+      if (district) {
+        const [, town, num] = district;
+        districts.set(town + num, row);
+      }
+    }
+    return { codes, names, districts };
+  }
+  function rentMatches(index, value) {
+    const key = normalize(value);
+    if (!key) return [];
+    if (index.codes.has(key.toUpperCase())) return [index.codes.get(key.toUpperCase())];
+    const district = key.replace(/^(paris|marseille|lyon)0*(\d+)(?:eme|er|e)?(?:arrondissement)?$/, "$1$2");
+    if (index.districts.has(district)) return [index.districts.get(district)];
+    if (["paris", "lyon", "marseille"].includes(key))
+      return [...index.districts].filter(([name]) => name.startsWith(key))
+        .map(([, row]) => row).sort((a, b) => a[1].localeCompare(b[1]));
+    return index.names.get(key) || [];
+  }
+  // Un fichier local de secours doit être celui livré avec LOLA. Le contrôle
+  // tolère les fins de ligne Windows et le retour final d'un éditeur de texte.
+  const digest2025 = "9844b9ef06339dbf20933266180682187649d4afa0a155f02fe8a52e5634a670";
+  async function loadBackup(file) {
+    if (file.size > 1500000) throw Error("Fichier trop volumineux. Sélectionnez uniquement loyers-2025.json.");
+    if (!crypto.subtle) throw Error("Ouvrez le site complet en HTTPS pour vérifier le fichier.");
+    const content = (await file.text()).replaceAll("\r\n", "\n").trim();
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
+    const digest = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
+    if (digest !== digest2025) throw Error("Sélectionnez le fichier loyers-2025.json extrait du ZIP de LOLA.");
+    return rentIndex(JSON.parse(content));
+  }
   let rents;
-  async function localRent(input, out) {
-    const key = normalize(input);
-    if (!key) { out.textContent = "Indiquez la commune ou son code INSEE."; return; }
-    try {
-      rents ||= fetch("./loyers-2025.json?v=7.0.0").then(r => {
-        if (!r.ok) throw Error();
+  async function localIndex() {
+    if (!rents) {
+      if (location.protocol === "file:") throw Error("Fichier local");
+      rents = fetch("./loyers-2025.json?v=7.3.0").then(r => {
+        if (!r.ok) throw Error("Référentiel indisponible");
         return r.json();
+      }).then(rentIndex).catch(error => {
+        rents = null;
+        throw error;
       });
-      out.textContent = "Recherche dans les références locales…";
-      const {rows} = await rents;
-      const matches = rows.filter(r => normalize(r[0]) === key || normalize(r[1]) === key);
-      if (matches.length !== 1) {
-        out.textContent = matches.length ? "Plusieurs communes portent ce nom. Précisez le code INSEE." :
-          "Commune introuvable. Essayez le code INSEE ou celui de l’arrondissement à Paris, Lyon et Marseille.";
+    }
+    return rents;
+  }
+  function bindMarket(box, p) {
+    const field = $("rent-city"), out = $("rent-local"), choices = $("rent-choices");
+    const fallback = $("rent-fallback"), file = $("rent-file");
+    let sequence = 0;
+    field.value = p.city || "";
+    function show(row) {
+      const [city, code, value, expanded] = row;
+      out.replaceChildren();
+      function line(label, amount) {
+        const line = document.createElement("span");
+        line.className = "rent-row";
+        const amountText = document.createElement("strong");
+        amountText.textContent = format().number(amount) + " €/m²";
+        line.append(label, amountText);
+        out.append(line);
+      }
+      function note(text) {
+        const el = document.createElement("small");
+        el.textContent = text;
+        out.append(el);
+      }
+      out.append(city + " (" + code + ") · " + (expanded ? "Zone élargie" : "Commune ou arrondissement"));
+      line("Repère mensuel CC", value);
+      if (p.surface > 0 && p.rent > 0 && Number.isFinite(p.rentProvision)) {
+        line("Projet mensuel CC", (p.rent + p.rentProvision) / p.surface);
+        note("Charges comprises. Vérifiez la surface, le quartier et le type de location avant de conclure.");
+      } else if (p.rent > 0 && !Number.isFinite(p.rentProvision)) {
+        note("Votre loyer est hors charges. Renseignez les charges de l’annonce pour comparer deux montants charges comprises (CC).");
+      } else if (!p.surface) {
+        note("La surface habitable est nécessaire pour comparer les montants au m².");
+      }
+      if (/^\d{5}$/.test(field.value.trim()))
+        note("Vérifiez la commune affichée. Un code postal peut désigner une autre commune à l’INSEE.");
+    }
+    async function lookup() {
+      const request = ++sequence;
+      const input = field.value.trim();
+      choices.replaceChildren();
+      choices.hidden = true;
+      if (!normalize(input)) {
+        out.textContent = "Indiquez une commune ou un code INSEE.";
         return;
       }
-      const [city, code, value, expanded] = matches[0];
-      out.textContent = city + " (" + code + ") · " + format().number(value) +
-        " €/m² charges comprises · " + (expanded ? "zone élargie" : "commune ou arrondissement") + ".";
-    } catch {
-      rents = null;
-      out.textContent = "Référence indisponible. Consultez la carte officielle ci-dessous.";
+      try {
+        const index = await localIndex();
+        if (request !== sequence || !field.isConnected) return;
+        fallback.hidden = true;
+        const matches = rentMatches(index, input);
+        if (matches.length === 1) return show(matches[0]);
+        if (matches.length > 1) {
+          out.textContent = "Choisissez la commune ou l’arrondissement pour afficher son loyer.";
+          choices.add(new Option("Choisir parmi " + matches.length + " résultats", ""));
+          for (const [town, code] of matches) choices.add(new Option(town + " · " + code, code));
+          choices.hidden = false;
+          choices.onchange = () => {
+            const row = index.codes.get(choices.value);
+            if (row) show(row);
+            else out.textContent = "Choisissez une commune ou un arrondissement.";
+          };
+          return;
+        }
+        out.textContent = "Aucune correspondance exacte. Essayez le code INSEE ou le nom de la commune sans adresse.";
+      } catch {
+        if (request !== sequence || !field.isConnected) return;
+        out.textContent = "Référence locale indisponible. Vos calculs restent utilisables.";
+        fallback.hidden = false;
+      }
     }
+    file.onchange = async () => {
+      const selected = file.files[0];
+      if (!selected) return;
+      file.disabled = true;
+      try {
+        rents = Promise.resolve(await loadBackup(selected));
+        fallback.hidden = true;
+        field.focus();
+        lookup();
+      } catch (error) {
+        out.textContent = error.message;
+      } finally {
+        file.value = "";
+        file.disabled = false;
+      }
+    };
+    $("retry-rent").onclick = lookup;
+    box.ontoggle = () => { if (box.open) lookup(); };
+    field.oninput = lookup;
+    if (box.open) lookup();
   }
 
   function market(base) {
@@ -209,11 +347,19 @@
       <p>${hasReference && p.surface ? "Écart à votre référence de ventes de " + money(p.referenceSqm) + "/m² · " +
         percent(100 * (p.price / p.surface / p.referenceSqm - 1)) + ". " : ""}Vérifiez les ventes comparables sur
         <a href="https://explore.data.gouv.fr/fr/immobilier" target="_blank" rel="noopener noreferrer">DVF</a>.
-        La médiane peut être saisie dans Acquisition, avec le DPE.</p>
+        Dans Acquisition, indiquez la médiane des prix au m² de ventes récentes du même secteur, de surface et de nature proches. Écartez les ventes groupées.</p>
       <h3>Repère locatif · ANIL 2025</h3>
-      <label>Commune ou code INSEE<input type="text" id="rent-city" autocomplete="off"></label>
-      <p id="rent-local" role="status"></p>
-      <p class="caption">Appartement type de 52 m² loué vide, annonces du 3ᵉ trimestre 2025. Les charges sont incluses.
+      <label>Commune ou code INSEE<input type="text" id="rent-city" autocomplete="off" placeholder="Bordeaux, Paris 11e, 33063…" aria-describedby="rent-hint"></label>
+      <small id="rent-hint">Saisissez le nom de la ville ou le code INSEE. Évitez les codes postaux.</small>
+      <select id="rent-choices" hidden aria-label="Choisir la commune ou l’arrondissement"></select>
+      <div id="rent-local" role="status"></div>
+      <button id="rent-setup" type="button" hidden></button>
+      <div id="rent-fallback" hidden>
+        <p>Sur le site, placez <code>loyers-2025.json</code> à côté de <code>index.html</code>, puis réessayez. Si vous avez ouvert la page depuis votre ordinateur, chargez directement ce fichier pour la session.</p>
+        <label>Fichier de loyers de LOLA<input id="rent-file" type="file" accept=".json,application/json"></label>
+        <button type="button" id="retry-rent">Réessayer</button>
+      </div>
+      <p class="caption">Loyer d’annonce estimé pour un appartement de 52 m² loué vide au 3ᵉ trimestre 2025, charges comprises. Une zone élargie regroupe des communes.
         Ce repère ne fixe ni le loyer hors charges ni le plafond légal.
         <a href="https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/" target="_blank" rel="noopener noreferrer">Méthode et données</a> ·
         <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1314" target="_blank" rel="noopener noreferrer">Encadrement des loyers</a></p>
@@ -224,12 +370,20 @@
         Le modèle ne suspend pas les loyers automatiquement.
         <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F16096" target="_blank" rel="noopener noreferrer">Décence énergétique</a> ·
         <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener noreferrer">Géorisques</a></p>`;
-    const field = $("rent-city");
-    field.value = p.city || "";
-    const lookup = () => localRent(field.value, $("rent-local"));
-    box.ontoggle = () => { if (box.open) lookup(); };
-    field.oninput = lookup;
-    if (box.open) lookup();
+    const setup = $("rent-setup");
+    const needsRent = !Number.isFinite(p.rentProvision);
+    setup.hidden = !needsRent && p.surface > 0;
+    setup.textContent = needsRent ? "Renseigner le loyer de l’annonce →" : "Renseigner la surface →";
+    setup.onclick = () => {
+      LolaApp.showPage("project", false);
+      const target = needsRent ? $("rent-all") : $("project-surface");
+      target.closest("details").open = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+      target.select();
+    };
+    bindMarket(box, p);
   }
-  window.LolaTools = Object.freeze({ negotiation, offer, market });
+  window.LolaTools = Object.freeze({ negotiation, offer, market, splitRent, rentIndex, rentMatches });
 })();
+
