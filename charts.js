@@ -1,4 +1,4 @@
-/* LOLA — Graphiques patrimoniaux V6 */
+/* LOLA — Graphiques patrimoniaux V7.2 */
 (() => {
   "use strict";
   const palette = ["#263e3a", "#8b7656", "#65717b", "#397a68", "#a13e3a"];
@@ -222,7 +222,7 @@
       line(
         "overview-trajectory",
         "Enrichissement en cas de vente",
-        `Cession hypothétique chaque mois sur ${n} ans, ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}. ${threshold}`,
+        `Cession hypothétique chaque mois sur ${n} ${n === 1 ? "an" : "ans"}, ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}. ${threshold}`,
         monthlyLabels,
         [s("Enrichissement net", a.saleGains.slice(0, n * 12 + 1), "#173f35")],
         a.be,
