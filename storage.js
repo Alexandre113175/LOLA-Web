@@ -517,7 +517,7 @@
 
         try {
 
-            if (record.version > VERSION) {
+            if (record.version != null && (!Number.isInteger(record.version) || record.version < 0 || record.version > VERSION)) {
 
                 throw new Error(
 
@@ -926,6 +926,9 @@
 
         );
 
+        if (blob.size > MAX_FILE_SIZE) {
+            throw Error("Export supérieur à 2 Mo. Exportez les simulations en plusieurs fichiers.");
+        }
         const url = URL.createObjectURL(blob);
 
         const anchor = document.createElement("a");
@@ -1009,47 +1012,129 @@
         return record;
     }
 
-    function exportLibrary() {
+    // Les archives de simulations utilisent le format historique v1. Les
+    // anciennes clés current et preferences ne sont jamais restaurées.
+    function transferItem(item) {
+        if (!isObject(item) || !isObject(item.data?.inputs) ||
+            typeof item.name !== "string" || !item.name.trim()) {
+            throw Error("Simulation absente ou mal formée dans le fichier.");
+        }
+        if (item.version != null && (!Number.isInteger(item.version) ||
+            item.version < 0 || item.version > VERSION)) {
+            throw Error("Version de simulation incompatible avec LOLA.");
+        }
+        const data = validateState(item.data);
+        if (!Number.isFinite(data.inputs.price) || data.inputs.price <= 0) {
+            throw Error("Une simulation ne contient pas de prix d’achat valide.");
+        }
+        return { name: cleanName(item.name), version: VERSION, data };
+    }
 
-        const record = {
-
+    function createLibrary(items) {
+        if (!Array.isArray(items) || !items.length || items.length > MAX_PROJECTS) {
+            throw Error("Choisissez entre 1 et " + MAX_PROJECTS + " simulations.");
+        }
+        return {
             application: "LOLA",
-
             format: "lola-library",
-
             version: VERSION,
-
             exportedAt: now(),
-
-            projects: getProjects(),
-
-            current: read(KEYS.current),
-
-            preferences: read(
-
-                KEYS.preferences,
-
-                {}
-
-            )
-
+            projects: items.map(transferItem)
         };
+    }
 
-        downloadJSON(
-
-            record,
-
-            "LOLA-bibliotheque-" +
-
-                now().slice(0, 10) +
-
-                ".json"
-
-        );
-
+    function exportLibrary(ids) {
+        const projects = getProjects();
+        const selected = ids === undefined ? projects : ids.map(id => projects.find(p => p.id === id));
+        if (selected.some(p => !p) || new Set(selected).size !== selected.length) {
+            throw Error("La sélection a changé. Rouvrez Mes simulations.");
+        }
+        const record = createLibrary(selected);
+        downloadJSON(record, "LOLA-simulations-" + now().slice(0, 10) + ".json");
         return record;
     }
 
+    // Lit aussi les anciens projets individuels sans toucher au brouillon.
+    function parseTransfer(content) {
+        if (typeof content !== "string" || new Blob([content]).size > MAX_FILE_SIZE) {
+            throw Error("Sélectionnez un fichier JSON de 2 Mo maximum.");
+        }
+        let record;
+        try {
+            record = JSON.parse(content);
+        } catch {
+            throw Error("Fichier JSON illisible. Sélectionnez une sauvegarde LOLA.");
+        }
+        if (record?.format !== "lola-library") {
+            if (record?.format && !["LOLA", "lola-project"].includes(record.format)) {
+                throw Error("Format de sauvegarde non reconnu.");
+            }
+            return [transferItem(parseImport(content))];
+        }
+        if (record.application !== "LOLA" || !Number.isInteger(record.version) ||
+            record.version < 0 || record.version > VERSION) {
+            throw Error("Version ou origine de bibliothèque incompatible.");
+        }
+        return createLibrary(record.projects).projects;
+    }
+
+    // L'ordre des propriétés d'un objet JSON n'est pas significatif. L'ordre
+    // des tableaux (notamment les échéances de travaux) est en revanche conservé.
+    function canonical(data) {
+        return JSON.stringify(data, (_, value) => isObject(value)
+            ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+            : value);
+    }
+
+    const nameOrder = new Intl.Collator("fr", { sensitivity: "base" });
+    const namesMatch = (a, b) => nameOrder.compare(a, b) === 0;
+
+    function planImport(items, existing = getProjects()) {
+        const taken = existing.map(p => ({ name: cleanName(p.name), data: p.data }));
+        return createLibrary(items).projects.map(item => {
+            const original = item.name;
+            let name = original;
+            let copy = 1;
+            let signature;
+            while (true) {
+                const matches = taken.filter(p => namesMatch(p.name, name));
+                if (!matches.length) break;
+                signature ??= canonical(item.data);
+                if (matches.some(p => (p.signature ??= canonical(p.data)) === signature)) {
+                    return { ...item, name, original, duplicate: true };
+                }
+                const suffix = " (" + (++copy) + ")";
+                name = original.slice(0, 100 - suffix.length).trimEnd() + suffix;
+            }
+            taken.push({ name, data: item.data, signature });
+            return { ...item, name, original, duplicate: false };
+        });
+    }
+
+    // Une seule écriture après la validation de tout le lot. Relecture au
+    // dernier moment pour refuser un conflit apparu pendant la prévisualisation.
+    function addProjects(selection) {
+        const items = createLibrary(selection).projects;
+        const existing = getProjects();
+        if (existing.length + items.length > MAX_PROJECTS) {
+            throw Error("Limite de " + MAX_PROJECTS + " simulations. Réduisez la sélection.");
+        }
+        const timestamp = now();
+        const added = [];
+        for (const item of items) {
+            if (existing.concat(added).some(p => namesMatch(cleanName(p.name), item.name))) {
+                throw Error("Ce nom vient d’être utilisé. Relisez le fichier avant de continuer.");
+            }
+            added.push({ ...item, id: uniqueId(), createdAt: timestamp, updatedAt: timestamp });
+        }
+        const persisted = write(KEYS.projects, existing.concat(added));
+        if (persisted) emit("projects-changed", { persisted });
+        return {
+            persisted,
+            count: persisted ? added.length : 0,
+            ids: persisted ? added.map(p => p.id) : []
+        };
+    }
 
     /* =====================================================
        09 — IMPORTATION DES SIMULATIONS
@@ -1099,7 +1184,7 @@
             );
         }
 
-        if (record.version > VERSION) {
+        if (record.version != null && (!Number.isInteger(record.version) || record.version < 0 || record.version > VERSION)) {
 
             throw new Error(
 
@@ -1109,12 +1194,9 @@
         }
 
         if (record.format === "lola-library") {
-
-            throw new Error(
-
-                "Ce fichier est une bibliothèque complète. Utilisez la fonction d'importation de bibliothèque."
-
-            );
+            const error = new Error("Utilisez Mes simulations pour importer ces copies.");
+            error.code = "LOLA_LIBRARY";
+            throw error;
         }
 
         if (
@@ -1198,110 +1280,9 @@
     }
 
     async function importLibrary(file) {
-
-        const content = typeof file === "string"
-
-            ? file
-
-            : await readFile(file);
-
-        if (content.length > MAX_FILE_SIZE) {
-
-            throw new Error(
-
-                "Le fichier dépasse la taille maximale."
-
-            );
-        }
-
-        const record = JSON.parse(content);
-
-        if (
-
-            record.application !== "LOLA" ||
-
-            record.format !== "lola-library" ||
-
-            !Array.isArray(record.projects)
-
-        ) {
-
-            throw new Error(
-
-                "Bibliothèque LOLA invalide."
-
-            );
-        }
-
-        if (record.version > VERSION) {
-
-            throw new Error(
-
-                "Version de bibliothèque non compatible."
-
-            );
-        }
-
-        const existing = getProjects();
-
-        if (
-
-            existing.length + record.projects.length >
-
-            MAX_PROJECTS
-
-        ) {
-
-            throw new Error(
-
-                "La bibliothèque dépasserait la limite autorisée."
-
-            );
-        }
-
-        // Validation complète avant toute écriture.
-
-        const imported = record.projects.map(
-
-            project => ({
-
-                id: uniqueId(),
-
-                name: cleanName(project.name),
-
-                createdAt: now(),
-
-                updatedAt: now(),
-
-                version: VERSION,
-
-                data: validateState(project.data)
-
-            })
-
-        );
-
-        const persisted = write(
-
-            KEYS.projects,
-
-            [...existing, ...imported]
-
-        );
-
-        emit("projects-changed", {
-
-            persisted
-
-        });
-
-        return {
-
-            count: imported.length,
-
-            persisted
-
-        };
+        const content = typeof file === "string" ? file : await readFile(file);
+        const items = planImport(parseTransfer(content)).filter(p => !p.duplicate);
+        return items.length ? addProjects(items) : { count: 0, persisted: true, ids: [] };
     }
 
     function chooseFile() {
@@ -1561,6 +1542,7 @@
     window.LolaStorage = {
 
         version: VERSION,
+        projectLimit: MAX_PROJECTS,
 
         available,
 
@@ -1598,7 +1580,11 @@
 
         importProject,
 
+        createLibrary,
         exportLibrary,
+        parseTransfer,
+        planImport,
+        addProjects,
 
         importLibrary,
 
