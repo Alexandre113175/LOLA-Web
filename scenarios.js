@@ -91,7 +91,7 @@
     return { rows, cache: simulations };
   }
 
-  function summary(d) {
+  function summary(d, incomplete = false) {
     const { inputs: p, result: a, flat } = d;
     $("decision").hidden = !p.price;
     if (!p.price) return;
@@ -99,8 +99,9 @@
     const verdict = assess(d);
     const label =
       a.gain < -epsilon ? "Perte nominale" : a.gain > epsilon ? "Gain nominal" : "Équilibre nominal";
-    $("decision-title").textContent =
-      `${label} · objectif de ${percent(p.required_return)} ${verdict.objective ? "atteint" : "non atteint"}`;
+    $("decision-title").textContent = incomplete
+      ? `Estimation à confirmer · objectif de ${percent(p.required_return)}`
+      : `${label} · objectif de ${percent(p.required_return)} ${verdict.objective ? "atteint" : "non atteint"}`;
     const parts = [`La valeur actuelle nette (VAN) est de ${signed(a.van)} au rendement exigé.`];
     if (p.growth !== 0) {
       parts.push(`À prix stable, le gain serait de ${signed(flat.gain)}.`);
