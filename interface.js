@@ -1,10 +1,21 @@
-/* LOLA V7.3.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V8.0.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
   if (!app?.ready) return;
   const $ = (id) => document.getElementById(id),
     menu = $("files");
+  // Le menu mobile déploie le bandeau à sa hauteur réelle. La navigation
+  // et les actions du projet restent en dehors de la zone de saisie du menu.
+  const mast = menu.closest(".mast");
+  const actions = menu.querySelector("div");
+  if (mast && actions && window.ResizeObserver) {
+    const fitMenu = () => {
+      if (menu.open) mast.style.setProperty("--menu-height", actions.offsetHeight + "px");
+    };
+    new ResizeObserver(fitMenu).observe(actions);
+    menu.addEventListener("toggle", fitMenu);
+  }
   // Le retour reste dans le flux : le clavier virtuel ne couvre pas la navigation.
   function reveal(element, block = "center") {
     if (!element.matches("button, input, summary, select, a")) element.tabIndex = -1;
@@ -24,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function editFrom(link) {
     const key = link.dataset.edit;
-    const origin = link.closest("#preview, #provisional, #empty-project, #project-identity, .financial-section");
+    const origin = link.closest("#preview, #decision, #provisional, #empty-project, #project-identity, .financial-section");
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);
@@ -128,6 +139,53 @@ document.addEventListener("DOMContentLoaded", () => {
     const m = s.match(/^(-?)(\d*)(,\d*)?$/);
     return m ? m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") + (m[3] || "") : v;
   }
+  // Une entrée clavier suit l’ordre visuel des six champs. Les raccourcis
+  // depuis la synthèse conservent la priorité de leur bouton de retour.
+  const quick = $("inputs-quick");
+  function jumpToEstimate() {
+    if (app.applySettings()) reveal($("preview"), "start");
+  }
+  $("jump-estimate").addEventListener("click", jumpToEstimate);
+  quick.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches("input") ||
+        e.target.closest(".form-field")?.querySelector("#field-return")) return;
+    e.preventDefault();
+    if (!app.applySettings()) return;
+    const fields = [...quick.querySelectorAll("input")];
+    const next = fields[fields.indexOf(e.target) + 1];
+    if (next) {
+      next.focus();
+      next.select();
+    } else jumpToEstimate();
+  });
+  // Premier clic sur un essentiel pour remplacer sa valeur. Un second clic
+  // place le curseur. Ne pas écraser une sélection faite par glissement.
+  let firstTap = null;
+  quick.addEventListener("pointerdown", e => {
+    firstTap = e.target.matches("input") && e.target !== document.activeElement ? e.target : null;
+  });
+  quick.addEventListener("click", e => {
+    if (firstTap && firstTap === e.target && firstTap.selectionStart === firstTap.selectionEnd) firstTap.select();
+    firstTap = null;
+  });
+  quick.addEventListener("focusin", e => {
+    if (e.target.matches("input") && e.target !== firstTap) e.target.select();
+  });
+  quick.addEventListener("pointercancel", () => { firstTap = null; });
+
+  // N’enlever que l’unité compatible. Deux séparateurs distincts sont
+  // interprétables lorsque le dernier est suivi des centimes explicites.
+  function projectNumber(value, unit) {
+    let raw = value.trim();
+    if (!/\d/.test(raw)) return raw;
+    if (unit?.startsWith("€")) raw = raw.replace(/(?:€|EUR)$/i, "").trimEnd();
+    if (unit === "%") raw = raw.replace(/%$/, "").trimEnd();
+    if (unit === "ans") raw = raw.replace(/ans?$/i, "").trimEnd();
+    if (unit?.startsWith("€") && /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)) raw = raw.replaceAll(".", "");
+    if (unit?.startsWith("€") && /^\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(raw)) raw = raw.replaceAll(",", "");
+    return format(raw);
+  }
+
   // Le focus n'est utile que si une partie du tableau est hors champ.
   // Observer la table et son conteneur couvre aussi les onglets réaffichés.
   const tableAreas = ".table-container, .lc-table, .statement";
@@ -168,7 +226,11 @@ document.addEventListener("DOMContentLoaded", () => {
       el.dataset.grouped = "true";
       el.inputMode = "decimal";
       el.value = format(el.value);
-      if (el.closest("#inputs-quick")) el.classList.toggle("wide-number", el.value.length >= 10);
+      if (el.closest("#inputs-quick")) {
+        el.classList.toggle("wide-number", el.value.length >= 10);
+        el.enterKeyHint = el.dataset.field === "rate" ? "done" : "next";
+        if (el.dataset.field === "years") el.inputMode = "numeric";
+      }
     }
   }
   new MutationObserver((records) => {
@@ -182,7 +244,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (el.dataset.grouped === "true") {
       const pos = el.selectionStart,
         count = el.value.slice(0, pos).replace(/\s/g, "").length;
-      const val = format(el.value);
+      const unit = el.closest("#rent-helper") ? "€" : el.dataset.unit;
+      const val = el.closest("#settings-panel") ? projectNumber(el.value, unit) : format(el.value);
       if (val !== el.value) {
         el.value = val;
         let i = 0,
@@ -240,5 +303,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { version: "7.3.0" };
+  window.LolaInterface = { projectNumber, version: "8.0.0" };
 });
