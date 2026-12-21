@@ -1,4 +1,4 @@
-/* LOLA — Graphiques patrimoniaux V7.2 */
+/* LOLA — Graphiques patrimoniaux V8.0.0 */
 (() => {
   "use strict";
   const palette = ["#263e3a", "#8b7656", "#65717b", "#397a68", "#a13e3a"];
@@ -76,6 +76,11 @@
       el.innerHTML = '<p class="lc-empty">Données indisponibles.</p>';
       return;
     }
+    // Sur rotation ou redimensionnement, conserver la lecture du même dossier.
+    const previous = el.querySelector(".lc");
+    const same = previous && previous.analysis === current?.result;
+    const open = same && previous.querySelector("details")?.open;
+    const active = same && previous.contains(document.activeElement) ? document.activeElement.tagName : null;
     const vals = series.flatMap((s) => s.values.filter(Number.isFinite));
     let lo = Math.min(0, ...vals),
       hi = Math.max(0, ...vals);
@@ -129,9 +134,20 @@
     }
     el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p><div class="lc-legend">${series.map((s, j) => `<span><i style="background:${s.color || palette[j % palette.length]}"></i>${esc(s.name)}</span>`).join("")}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" tabindex="0">${svg}<line class="lc-cursor" y1="${T}" y2="${H - B}" stroke="#79684e" stroke-dasharray="3 3"/><g class="lc-dots"></g></svg><div class="lc-readout" aria-live="polite"></div><details><summary>Consulter les données</summary><div class="lc-table"><table><thead><tr><th>Horizon</th>${series.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${labels.map((l, i) => `<tr><td>${esc(l)}</td>${series.map((s) => `<td>${money(s.values[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details></section>`;
     const plot = el.querySelector("svg");
-    let index = labels.length - 1;
+    const view = el.querySelector(".lc");
+    view.analysis = current?.result;
+    const details = view.querySelector("details");
+    details.open = !!open;
+    const hint = id + "-keys";
+    const small = document.createElement("small");
+    small.id = hint;
+    small.textContent = "Touchez la courbe ou utilisez les flèches ← → pour parcourir les valeurs.";
+    plot.setAttribute("aria-describedby", hint);
+    plot.after(small);
+    let index = same ? previous.index : labels.length - 1;
     function select(i) {
       index = Math.max(0, Math.min(labels.length - 1, i));
+      view.index = index;
       const cursor = plot.querySelector(".lc-cursor");
       cursor.setAttribute("x1", x(index));
       cursor.setAttribute("x2", x(index));
@@ -146,24 +162,45 @@
         `<strong>${esc(labels[index])}</strong> · ` +
         series.map((s) => `${esc(s.name)} : <strong>${money(s.values[index])}</strong>`).join(" · ");
     }
-    plot.addEventListener("pointermove", (e) => {
+    function point(e) {
       const r = plot.getBoundingClientRect();
-      select(Math.round(((((e.clientX - r.left) * W) / r.width - L) / (W - L - R)) * (labels.length - 1)));
-    });
+      if (!r.width) return;
+      const fraction = ((e.clientX - r.left) * W / r.width - L) / (W - L - R);
+      const i = Math.round(fraction * (labels.length - 1));
+      if (i !== index) select(i);
+    }
+    plot.addEventListener("pointerdown", point);
+    plot.addEventListener("pointermove", point);
     plot.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        select(e.key === "Home" ? 0 : labels.length - 1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         select(index + (e.key === "ArrowLeft" ? -1 : 1));
       }
     });
     select(index);
+    if (active === "svg") plot.focus({preventScroll: true});
+    if (active === "SUMMARY") details.querySelector("summary").focus({preventScroll: true});
   }
   function bars(id, title, note, items) {
     const el = $(id);
     if (!el) return;
     const valid = items.filter((i) => Number.isFinite(i.value));
     const max = Math.max(1, ...valid.map((i) => Math.abs(i.value)));
-    el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p>${valid.map((i) => `<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>${esc(i.name)}</span><strong>${money(i.value)}</strong></div><div style="height:9px;background:#e0ded7;border-radius:3px;margin-top:6px"><div style="height:100%;width:${(Math.abs(i.value) / max) * 100}%;background:${i.value < 0 ? palette[4] : palette[0]};border-radius:3px"></div></div></div>`).join("")}</section>`;
+    const mixed = valid.some(item => item.value < 0);
+    const tracks = valid.map(({ name, value }) => {
+      const width = Math.abs(value) / max * (mixed ? 50 : 100);
+      const left = mixed ? 50 - (value < 0 ? width : 0) : 0;
+      const sign = mixed && value >= 0.5 ? "+" : "";
+      return `<div class="bar-measure"><div><span>${esc(name)}</span>
+        <strong>${sign}${money(value)}</strong></div>
+        <div aria-hidden="true" class="bar-line${mixed ? " diverging" : ""}">
+          <i style="width:${width}%;left:${left}%;background:${value < 0 ? palette[4] : palette[0]}"></i>
+        </div></div>`;
+    });
+    el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p>${tracks.join("")}</section>`;
   }
   function summaryVisuals(a, p) {
     const el = $("financing-distribution");
@@ -305,7 +342,7 @@
         bars(
           "optimization-chart",
           "Impact sur la VAN",
-          "Variation de valeur actuelle nette par levier.",
+          "Écart avec la VAN du projet, toutes les autres hypothèses restant identiques.",
           state.optimizationResult.map((v) => ({ name: v.label, value: v.delta_van })),
         );
     } else if (state.page === "strategy" && state.strategyResult && state.residence?.price > 0) {
@@ -336,7 +373,7 @@
       console.warn("Graphique indisponible", error);
     }
   }
-  window.LolaCharts = { version: "6.0", render: safeRender };
+  window.LolaCharts = { version: "8.0.0", render: safeRender };
   window.addEventListener("resize", schedule);
   document.addEventListener(
     "toggle",
