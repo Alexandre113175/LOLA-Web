@@ -5,17 +5,17 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=7.3.0" />
-    <script defer src="fiscality.js?v=7.3.0"></script>
-    <script defer src="finance.js?v=7.3.0"></script>
-    <script defer src="storage.js?v=7.3.0"></script>
-    <script defer src="charts.js?v=7.3.0"></script>
-    <script defer src="scenarios.js?v=7.3.0"></script>
-    <script defer src="tools.js?v=7.3.0"></script>
-    <script defer src="app.js?v=7.3.0"></script>
-    <script defer src="interface.js?v=7.3.0"></script>
-    <script defer src="projects.js?v=7.3.0"></script>
-    <script defer src="tests.js?v=7.3.0"></script>
+    <link rel="stylesheet" href="style.css?v=8.0.0" />
+    <script defer src="fiscality.js?v=8.0.0"></script>
+    <script defer src="finance.js?v=8.0.0"></script>
+    <script defer src="storage.js?v=8.0.0"></script>
+    <script defer src="charts.js?v=8.0.0"></script>
+    <script defer src="scenarios.js?v=8.0.0"></script>
+    <script defer src="tools.js?v=8.0.0"></script>
+    <script defer src="app.js?v=8.0.0"></script>
+    <script defer src="interface.js?v=8.0.0"></script>
+    <script defer src="projects.js?v=8.0.0"></script>
+    <script defer src="tests.js?v=8.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -34,7 +34,7 @@
         box.textContent =
           "LOLA : chargement incomplet (" +
           missing.join(", ") +
-          "). Vérifiez que les fichiers V6 ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+          "). Vérifiez que les fichiers du site ont été copiés en entier, sans extension .txt, puis rechargez la page.";
       });
     </script>
   </head>
@@ -110,10 +110,10 @@
             </summary>
             <div>
               <button id="menu-library" aria-haspopup="dialog">Mes simulations</button>
-              <button id="menu-sheet" aria-haspopup="dialog">Fiche de décision A4</button>
+              <button id="menu-sheet" aria-haspopup="dialog">Fiche de décision A4<small>Sans budget du foyer</small></button>
               <button id="import-project-button">Importer un projet</button
-              ><button id="export-project">Exporter le projet</button
-              ><button id="print-project">Imprimer la vue complète</button
+              ><button id="export-project">Exporter le projet<small>JSON privé · revenus inclus</small></button
+              ><button id="print-project">Imprimer la vue complète<small>Données personnelles visibles</small></button
               ><button id="reset-project">Réinitialiser</button>
             </div>
           </details>
@@ -152,11 +152,20 @@
         </div>
         <div id="settings-panel">
           <div class="paper basics">
-            <h2>Les essentiels</h2>
-            <p>Indiquez le prix et le loyer pour obtenir une première estimation.</p>
+            <div class="quick-heading">
+              <h2>Les essentiels</h2>
+              <button type="button" id="jump-estimate">Estimation ↓</button>
+            </div>
+            <div id="quick-guide">
+              <p id="quick-start">Commencez par le prix et le loyer hors charges.</p>
+              <div id="quick-funding" hidden>
+                <div><span id="loan-label"></span><strong id="loan-value"></strong></div>
+                <div><span id="payment-label"></span><strong id="payment-value"></strong></div>
+              </div>
+            </div>
             <div id="inputs-quick"></div>
             <details id="rent-helper">
-              <summary id="rent-helper-label">Mon annonce indique un loyer charges comprises</summary>
+              <summary id="rent-helper-label">Convertir un loyer charges comprises</summary>
               <p class="caption">Retirez les charges payées par le locataire pour obtenir le loyer hors charges. Seul ce loyer entre dans la projection.</p>
               <div class="rent-fields">
                 <label for="rent-all">Loyer mensuel charges comprises (€)
@@ -177,7 +186,7 @@
           <aside id="preview" class="paper" aria-label="Estimation du projet">
             <div id="quick-preview" aria-live="polite"></div>
             <button type="button" id="quick-apply" class="button-primary">
-              Voir ma synthèse
+              <span id="estimate-action">Saisir le prix d’achat</span>
               <svg
                 aria-hidden="true"
                 width="20"
@@ -336,26 +345,27 @@
         <form id="tax-form" novalidate>
           <section id="ir-property">
             <h3 tabindex="-1">Comment louez-vous le bien ?</h3>
-            <p>Choisissez une hypothèse à tester. Vous pourrez changer de régime à tout moment dans la simulation.</p>
+            <p>Location longue durée en direct, hors tourisme, SCI et LMP.</p>
             <div class="lease-switch" role="group" aria-label="Type de location">
               <button type="button" data-lease="bare">Location nue</button>
               <button type="button" data-lease="furnished">Meublée · LMNP</button>
             </div>
             <div id="regime-options" role="group" aria-label="Régime locatif">
-              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Abattement de 30 %</span>Pour des recettes foncières du foyer jusqu’à 15 000 € par an, sauf exclusions.</button>
+              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Abattement de 30 %</span>Pour des recettes foncières du foyer jusqu’à 15 000 € par an, sauf exclusions.</button>
               <button type="button" data-regime="real"><strong>Réel foncier</strong><span>Charges et intérêts déductibles</span>À étudier si les frais admis dépassent le forfait. Option en principe pour trois ans.</button>
-              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Abattement de 50 %</span>En longue durée, vérifiez le plafond de 83 600 € sur les deux années précédentes.</button>
+              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Abattement de 50 %</span>Longue durée · plafond 2026 de 83 600 € à vérifier sur les deux années précédentes.</button>
               <button type="button" data-regime="lmnp"><strong>LMNP réel</strong><span>Charges et amortissements</span>Comptabilité à prévoir. Les amortissements peuvent augmenter la plus-value imposable.</button>
             </div>
             <div hidden>
               <select name="lease" aria-label="Type de location"><option value=""></option><option value="bare">Nue</option><option value="furnished">Meublée</option></select>
               <select name="regime" aria-label="Régime à simuler"></select>
             </div>
+            <p id="regime-guide" aria-live="polite"></p>
             <details id="regime-terms"><summary>Conditions, limites et revente</summary><div id="ir-lesson"></div></details>
-            <p class="caption">Location longue durée en direct en France métropolitaine, hors tourisme, SCI et LMP. Barème 2026 sur les revenus 2025, supposé constant.</p>
-            <button type="button" class="button-primary" id="to-home">Continuer vers mon foyer →</button>
+            <button type="button" class="button-primary" id="to-home">Estimer avec mes revenus →</button>
             <button type="button" id="reuse-tax" hidden>Utiliser mon foyer enregistré et voir la synthèse →</button>
             <button type="button" id="home-only">Calculer uniquement mon impôt sur le revenu</button>
+            <p class="caption">France métropolitaine · barème 2026 sur les revenus 2025, supposé constant.</p>
           </section>
           <div id="ir-selected" hidden><button type="button" id="to-regime">← Modifier le régime</button><span id="chosen-regime"></span></div>
           <section id="ir-home">
@@ -363,7 +373,7 @@
             <p id="home-help">Utilisez le net imposable de votre fiche de paie. LOLA calcule le supplément d’impôt lié au bien.</p>
             <div class="lease-switch" id="method-tabs" role="group" aria-label="Calcul de l’impôt">
               <button type="button" data-method="auto">Mes revenus</button>
-              <button type="button" data-method="manual">Taux déjà connu</button>
+              <button type="button" data-method="manual">Taux marginal connu</button>
             </div>
             <div class="tax-grid" hidden>
               <label class="ir-full"
@@ -405,8 +415,14 @@
                   >Salaire net imposable du conjoint (€)<input name="partner" type="text" inputmode="decimal"
                 /></label>
               </div>
+              <p id="wage-guide"></p>
+              <div id="period-check" hidden>
+                <p id="period-question" role="status"></p>
+                <button type="button" id="period-accept">Confirmer la période</button>
+                <button type="button" id="period-back">Annuler le changement</button>
+              </div>
               <details id="more-home">
-                <summary>Aides, budget et autres revenus</summary>
+                <summary>Frais réels, autres revenus et budget</summary>
                 <details>
                   <summary>Où trouver le net imposable ?</summary>
                   <p>
@@ -513,16 +529,16 @@
             <div id="tax-fields"></div>
           </details>
           <div id="ir-check" aria-live="polite"></div>
-          <details id="ir-review">
-            <summary>Vérifier le calcul de l’impôt du bien</summary>
-            <div id="ir-result"></div>
-          </details>
           <p id="tax-error" role="alert" tabindex="-1"></p>
           <div class="ir-actions">
             <button type="submit" class="tax-apply button-primary" id="ir-next">
               Voir ma synthèse après fiscalité →
             </button>
           </div>
+          <details id="ir-review">
+            <summary>Comprendre l’écart et la revente</summary>
+            <div id="ir-result"></div>
+          </details>
           <small class="ir-note"
             >Vos revenus restent sur cet appareil et figurent dans l’export JSON. La fiche A4 les omet.</small
           >
@@ -641,7 +657,15 @@
                 href="https://www.service-public.gouv.fr/particuliers/vosdroits/F32744"
                 target="_blank"
                 rel="noopener"
-                >Service Public · Seuils du meublé 2026</a
+                >Service Public · Meublé, recettes 2025 déclarées en 2026</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://entreprendre.service-public.gouv.fr/vosdroits/F23267"
+                target="_blank"
+                rel="noopener"
+                >Service Public Entreprendre · Plafond micro-BIC des recettes 2026</a
               >
             </li>
             <li>
@@ -753,6 +777,17 @@
                 <small id="kpi-break-even-note">Premier mois sans perte nominale</small>
               </div>
             </div>
+            <section id="decision" aria-labelledby="decision-title" hidden>
+              <div class="decision-reading">
+                <h3 id="decision-title"></h3>
+                <p id="decision-note"></p>
+              </div>
+              <details id="decision-more">
+                <summary>Comprendre le bilan</summary>
+                <dl id="decision-criteria"></dl>
+              </details>
+              <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
+            </section>
             <div class="overview-detail">
               <section class="overview-group" aria-label="Trésorerie et rendement">
                 <h3>Trésorerie et rendement</h3>
@@ -803,13 +838,6 @@
                 </div>
               </section>
             </div>
-            <section id="decision" aria-labelledby="decision-title" hidden>
-              <div>
-                <h3 id="decision-title"></h3>
-                <p id="decision-note"></p>
-              </div>
-              <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
-            </section>
             <div id="impact" hidden></div>
             <div class="overview-detail">
               <section class="overview-group" aria-label="Rentabilité et patrimoine">
@@ -975,7 +1003,10 @@
       <section id="page-analysis" hidden>
         <h1>Analyse approfondie</h1>
         <p id="analysis-context" class="caption" hidden></p>
-        <p id="empty-analysis">Renseignez un prix dans Projet pour interpréter les résultats.</p>
+        <div id="empty-analysis">
+          <p>Indiquez le prix du bien pour commencer l’analyse.</p>
+          <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
+        </div>
         <nav class="analysis-navigation" aria-label="Analyses">
           <button data-analysis="performance">Performance</button
           ><button data-analysis="scenarios">Scénarios</button
@@ -1147,6 +1178,7 @@
               <div id="market-data"></div>
             </details>
             <div id="risk-controls"></div>
+            <div id="risk-outlook"></div>
             <div id="risk-sensitivity"></div>
             <div id="risk-reading"></div>
             <div id="risk-scenarios"></div>
@@ -1188,7 +1220,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V7.3.0</span>
+        <span id="app-version">V8.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1272,7 +1304,7 @@
           <input type="checkbox" id="sheet-detail" checked />
           Inclure la page 2 · Dépenses mensuelles
         </label>
-        <label>Référence facultative
+        <label>Référence imprimée · facultative
           <input id="sheet-reference" type="text" maxlength="28" placeholder="Ex. Variante B" autocomplete="off" />
         </label>
       </div>
@@ -1289,4 +1321,3 @@
     <input type="file" id="import-project" accept=".json,application/json" hidden />
   </body>
 </html>
-
