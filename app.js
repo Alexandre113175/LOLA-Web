@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V8.0.0
+ Web V9.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -377,12 +377,12 @@ document.addEventListener("DOMContentLoaded", () => {
         "bank_rent_share",
         "Part des loyers retenue par la banque",
         "%",
-        "Appliquée au loyer brut contractuel, indépendamment de la vacance modélisée.",
+        "70 % par défaut, à vérifier auprès de la banque. Appliquée au loyer brut contractuel hors charges.",
         {
           max: 100,
         },
       ),
-      field("max_debt_ratio", "Taux d'endettement maximal", "%", "", {
+      field("max_debt_ratio", "Taux d'endettement maximal", "%", "Votre plafond de simulation. Le diagnostic retient la plus basse des deux limites, la vôtre et les 35 % du HCSF.", {
         max: 100,
         step: 0.1,
       }),
@@ -393,14 +393,14 @@ document.addEventListener("DOMContentLoaded", () => {
         "required_return",
         "Rendement annuel exigé",
         "%",
-        "Taux utilisé pour actualiser les flux et calculer la VAN.",
+        "Votre cible personnelle pour la VAN. Les 5 % initiaux sont une hypothèse modifiable.",
         { min: -99, step: 0.1 },
       ),
-      field("effort_target", "Effort mensuel maximal, travaux inclus", "€"),
+      field("effort_target", "Effort mensuel maximal, travaux inclus", "€", "Votre plafond personnel pour le mois le plus coûteux."),
       field("equity_target", "Apport personnel maximal", "€", "", {
         optional: true,
       }),
-      field("gross_yield_target", "Rendement brut minimal", "%", "", {
+      field("gross_yield_target", "Rendement brut minimal", "%", "Votre objectif sur le coût immobilier hors frais bancaires. Laissez 0 pour ne pas fixer de minimum.", {
         step: 0.1,
       }),
       field(
@@ -785,6 +785,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ${ready && a.acquisition_cost !== p.price
           ? '<div class="estimate-row"><span>Brute sur prix seul</span><b>' + percent(a.gross_price) + '</b></div>' : ""}
         ${indicator("netyield", "Nette de charges", percent(a.net_yield))}
+        ${ready ? '<small class="quick-note">' + escape(LolaScenarios.rentalReading(state.result).note) + '</small>' : ""}
       </details>
       ${ready ? reviewHtml(checks, !!open) : ""}
       ${ready && a.equity < p.equity ? "<p>Sur l’apport saisi, seuls " + money(a.equity) + " sont mobilisés pour l’achat.</p>" : ""}
@@ -901,6 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function refreshDraft() {
     window.LolaScenarios?.reset();
     window.LolaTools?.resetOffer();
+    window.LolaEnergy?.reset();
     $("field-return")?.remove();
     // Un import ou une remise à zéro remplace aussi les saisies secondaires.
     document.querySelectorAll("[data-editing]").forEach((el) => delete el.dataset.editing);
@@ -1087,7 +1089,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     taxSummary();
     if (rendered.get(route()) !== state.result) renderCurrentPage();
-    else if (page !== "project") requestCharts();
+    else if (page !== "project") {
+      if (page === "analysis" && analysis === "optimization") window.LolaTools?.refreshBidMarket();
+      requestCharts();
+    }
     if (page !== "project") $("field-return")?.remove();
     if (scroll) {
       const saved = prior === route() ? null : positions.get(route());
@@ -1322,11 +1327,16 @@ document.addEventListener("DOMContentLoaded", () => {
       ],
     },
     dscr: {
-      title: "Debt Service Coverage Ratio",
+      title: "Couverture du crédit (DSCR)",
       paragraphs: [
         "DSCR = NOI / service de la dette.",
         "Un ratio inférieur à 1 signifie que les revenus nets d'exploitation ne couvrent pas entièrement les échéances bancaires.",
-        "Les travaux exceptionnels ne sont pas inclus dans cet indicateur.",
+        "Un ratio de 1 correspond à l’égalité arithmétique entre les deux montants. Les travaux exceptionnels et l’impôt locatif sont exclus.",
+      ],
+      calculation: a => [
+        ["Revenu net d’exploitation · an 1", money(a.noi)],
+        ["Crédit et assurance · an 1", money(a.first_service)],
+        ["Solde avant travaux exceptionnels et impôt locatif", signed(a.noi - a.first_service)],
       ],
     },
     ltv: {
@@ -1391,7 +1401,9 @@ document.addEventListener("DOMContentLoaded", () => {
       title: "Rentabilité locative brute",
       paragraphs: [
         "Elle rapporte douze mois de loyer contractuel au coût immobilier initial, hors frais de financement. Cette convention est cohérente avec le rendement brut utilisé dans les objectifs et l’analyse financière de LOLA.",
-        "Elle exclut la vacance, les charges récurrentes, les intérêts, la fiscalité et les gains de revente. Le TRI mesure à la place le rendement des capitaux personnels sur l’ensemble de la détention.",
+        "Un même rendement brut peut financer deux projets très différents. Le minimum facultatif vient de vos objectifs. Aucun seuil universel de qualité n’est appliqué.",
+        "L’équilibre en an 1 correspond à un flux annuel nul avant impôt locatif. Loyer mensuel nécessaire = sorties indépendantes du loyer ÷ [mois loués équivalents × (1 − part de gestion et de garantie)].",
+        "Ce loyer théorique ne garantit ni la demande, ni le respect du plafond légal, ni l’absence de déficits ponctuels. Le rendement à la revente s’évalue avec les flux de toute la détention.",
       ],
       formula: "(Loyer mensuel × 12) / coût immobilier × 100",
       calculation: (a, p) => [
@@ -1400,6 +1412,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ["Prix d’achat seul", money(p.price)],
         ["Rendement sur prix seul", percent(a.gross_price)],
         ["Rendement brut sur coût immobilier", percent(a.gross_yield)],
+        ...(p.gross_yield_target ? [["Votre minimum sur coût", percent(p.gross_yield_target)]] : []),
       ],
     },
     debtratio: {
@@ -1413,14 +1426,15 @@ document.addEventListener("DOMContentLoaded", () => {
         "(Autres crédits + charge annuelle maximale du prêt / 12) / (revenus nets avant impôt + loyer brut × part retenue) × 100",
       calculation: (a, p, d) => {
         const b = d.borrowing;
+        const known = p.salary > 0 || confirmed(p, "salary");
         return [
-          ["Revenus nets avant impôt", money(p.salary)],
+          ["Revenus nets avant impôt", known ? money(p.salary) : "À renseigner"],
           ["Loyer brut retenu à " + percent(p.bank_rent_share), money(b.recognized_rent)],
-          ["Revenus pris en compte", money(b.income)],
+          ["Revenus pris en compte", known ? money(b.income) : "À compléter"],
           ["Autres crédits (assurance comprise)", money(p.other_loans)],
           ["Crédit locatif (assurance comprise)", money(b.existing_payments - p.other_loans)],
           ["Total mensualités", money(b.existing_payments)],
-          ["Taux d’endettement", percent(b.debt_ratio)],
+          ["Taux d’endettement", known ? percent(b.debt_ratio) : "À compléter"],
           ["Seuil bancaire paramétré", percent(p.max_debt_ratio)],
         ];
       },
@@ -1493,6 +1507,43 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   };
   // Lire d’abord le résultat, puis retrouver les flux et la convention de calcul.
+  function bankReference(d) {
+    const { inputs: p, borrowing: bank } = d;
+    if ((!p.salary && !confirmed(p, "salary")) || bank.debt_ratio === null)
+      return "Revenus à renseigner pour interpréter le taux.";
+    const cap = Math.min(35, p.max_debt_ratio);
+    const limit = p.max_debt_ratio < 35 ? "limite personnelle de " : "repère HCSF de ";
+    const comparison = bank.debt_ratio > cap + 1e-7 ? "Au-dessus" : "Dans les limites";
+    return comparison + (cap < 35 ? " de votre " : " du ") + limit + percent(cap) +
+      (p.salary ? "" : " · hors salaire");
+  }
+
+  function metricSource(key) {
+    const ref = (url, title) =>
+      '<a target="_blank" rel="noopener noreferrer" href="' + url + '">' + title + ' ↗</a>';
+    let content;
+    if (key === "debtratio") {
+      content = ref("https://www.economie.gouv.fr/hcsf/mesures/mesure-relative-loctroi-de-credits-immobiliers",
+        "Haut Conseil de stabilité financière · octroi de crédit") +
+        " · Les 35 % et 25 ans concernent l’octroi du prêt. La pondération du loyer est une hypothèse modifiable.";
+    } else if (["grossyield", "netyield", "dscr"].includes(key)) {
+      content = "Ratios calculés par LOLA à partir de vos flux. Pour vérifier le loyer hors charges, consultez " +
+        ref("https://www.service-public.gouv.fr/particuliers/vosdroits/F1314", "l’encadrement des loyers") +
+        ". La " + ref("https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/",
+        "carte de l’État 2025") + " indique des loyers d’annonce charges comprises. Elle ne fixe aucun minimum de rendement.";
+    } else if (["gain", "propertynet", "breakeven"].includes(key)) {
+      content = "Le résultat dépend du prix de sortie simulé. Vérifiez la valeur de départ avec les " +
+        ref("https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres", "ventes passées de la DGFiP") +
+        ". Ces transactions ne prédisent pas les prix futurs.";
+    } else if (key === "cashflow" && state.inputs.afterTax) {
+      const furnished = ["bic", "lmnp"].includes(state.inputs.fiscal.regime);
+      content = ref("https://www.impots.gouv.fr/particulier/location-" + (furnished ? "meublee" : "vide-de-meubles"),
+        "DGFiP · revenus de location " + (furnished ? "meublée" : "nue")) +
+        " · L’impôt estimé est réparti par mois. Les dates de prélèvement peuvent différer.";
+    }
+    return content ? '<p class="metric-source">' + content + '<small>Sources consultées le 20 décembre 2026.</small></p>' : "";
+  }
+
   function metricReading(key, a, p) {
     const horizon = duration(p.horizon * 12);
     const target = percent(p.required_return);
@@ -1501,7 +1552,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const hurdle = Math.abs(a.van) < 0.005 ? "Les flux couvrent la cible."
       : (a.van > 0 ? "Excédent de " : "Manque de ") + money(Math.abs(a.van)) +
         " en valeur d’aujourd’hui par rapport à la cible de " + target + " par an.";
+    const rent = LolaScenarios.rentalReading(state.result);
+    const b = state.result.borrowing;
+    const coverage = a.first_service <= 0 ? "Aucune échéance en première année."
+      : Math.abs(a.noi - a.first_service) < 0.005 ? "Les loyers nets couvrent exactement le crédit et son assurance."
+      : (a.noi < a.first_service ? "Pour couvrir le crédit assuré, il manque " : "Après crédit assuré, il reste ") +
+        money(Math.abs(a.noi - a.first_service)) + " sur l’année, avant travaux exceptionnels et impôt locatif.";
     const readings = {
+      netyield: [percent(a.net_yield), "Sur coût immobilier · an 1",
+        "Après vacance et charges, les loyers laissent " + money(a.noi) + " sur l’année. " + coverage],
+      dscr: [a.first_service > 0 ? multiple(a.dscr) : "Sans échéance", "Loyers nets / crédit assuré · an 1", coverage],
+      debtratio: [p.salary || confirmed(p, "salary") ? percent(b.debt_ratio) : "À compléter",
+        "Après projet · estimation bancaire", bankReference(state.result) +
+        (p.max_debt_ratio > 35 ? " Votre limite de " + percent(p.max_debt_ratio) + " ne modifie pas le repère HCSF." : "") +
+        (a.debt && p.years > 25 ? " Au-delà de 25 ans, vérifiez la durée avec la banque." : "")],
       equity: [money(a.equity), "Au moment de l’achat",
         (p.equity > a.total ? "L’apport est plafonné au besoin de financement. " : "") +
         "Prévoyez aussi les mois déficitaires. Le plus élevé représente " + money(a.worst_effort) + " sur " + horizon + "."],
@@ -1509,7 +1573,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "Sur les " + horizon + " de détention, la moyenne atteint " +
         monthly((a.distributions - a.effort) / (p.horizon * 12)) + " hors achat et revente. Les travaux ponctuels peuvent creuser un mois isolé."],
       grossyield: [percent(a.gross_yield), "Sur coût immobilier · hors financement",
-        "Sur le prix seul, le même loyer donne " + percent(a.gross_price) + ". Après vacance et charges courantes, le rendement sur coût atteint " + percent(a.net_yield) + " en an 1, avant crédit et impôt."],
+        rent.explanation + " Sur le prix seul, le rendement brut est de " + percent(a.gross_price) + "."],
       propertynet: [money(a.property_equity), "Valeur du bien moins la dette à " + horizon,
         "Une vente à cette date laisserait " + signed(a.finalSale.net) + " " +
         (p.afterTax ? "après frais et impôt de cession estimé." : "après frais, avant impôt de cession.") +
@@ -1541,7 +1605,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const a = state.result?.result;
     const p = state.inputs;
     const calculation = metric.calculation && a && p.price > 0 ? metric.calculation(a, p, state.result) : [];
+    if (key === "grossyield" && calculation.length) {
+      const r = LolaScenarios.rentalBenchmark(state.result);
+      calculation.push(
+        ["Mois loués équivalents · an 1", number(r.months)],
+        ["Gestion et garantie sur loyers perçus", percent(r.share * 100)],
+        ["Charges indépendantes du loyer", money(r.fixed)],
+        ["Crédit assuré et travaux exceptionnels", money(a.first_service + r.works)],
+        ["Loyer HC d’équilibre avant impôt locatif", r.rent === null ? "Indisponible" : money(r.rent)],
+      );
+    }
     const reading = calculation.length && metricReading(key, a, p);
+    const provisional = reading && reviewFields(p, a).some(([k]) => k !== "salary");
     dialog.setAttribute("aria-labelledby", "metric-title");
     dialog.innerHTML = `
       <div class="dialog-header">
@@ -1554,11 +1629,12 @@ document.addEventListener("DOMContentLoaded", () => {
         >×</button>
       </div>
       <div id="metric-dialog-content">
-        ${reading ? `<div class="metric-reading"><small>${escape(reading[1])}</small>
+        ${reading ? `<div class="metric-reading"><small>${provisional ? "Provisoire · " : ""}${escape(reading[1])}</small>
           <strong class="${/^[-−]/.test(reading[0]) ? "negative" : ""}">${escape(reading[0])}</strong><p>${escape(reading[2])}</p></div>
           <details><summary>Définition et méthode de calcul</summary>` : ""}
         ${metric.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}
         ${metric.formula ? `<div class="metric-formula"><h3>Formule</h3><p>${escape(metric.formula)}</p></div>` : ""}
+        ${metricSource(key)}
         ${reading ? "</details>" : ""}
         ${calculation.length ? `<div class="metric-calculation"><h3>Calcul avec vos hypothèses</h3><dl>${calculation.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></div>` : ""}
       </div>
@@ -1835,7 +1911,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const projected = state.result?.result;
     const rent = projected && state.inputs.price && state.inputs.rent
       ? projected.rent_series.slice(0, 12).reduce((sum, value) => sum + value, 0) : null;
-    const over = regime === "micro" && rent !== null && rent > Fiscality.rules.bareLimit;
+    const over = regime === "micro" && rent !== null && Fiscality.exceeds(rent, Fiscality.rules.bareLimit);
     const lesson = furnished
       ? micro ? "Ajoutez les provisions récupérées dans les options. Le forfait porte sur les recettes charges comprises."
         : "Vérifiez le terrain, le mobilier et les frais comptables. L’amortissement peut aussi modifier l’impôt à la revente."
@@ -1909,7 +1985,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <span aria-hidden="true">→</span><strong class="${color(x.cf_month)}">${signed(x.cf_month)}<small>Après impôt estimé</small></strong></div>
           <span>Effet de l’impôt et des prélèvements sociaux · ${monthly(-y.total / 12)}</span></div>`
           : "Renseignez le prix d’achat pour évaluer la fiscalité du bien.") +
-          (["bic", "lmnp"].includes(q.regime) && y.rent > 23000
+          (["bic", "lmnp"].includes(q.regime) && Fiscality.exceeds(y.rent, Fiscality.rules.professional)
             ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
               money(q.professionalIncome) +
               "). LOLA bloque alors la simulation LMNP.</p>"
@@ -2434,8 +2510,9 @@ document.addEventListener("DOMContentLoaded", () => {
           money(p.effort_target) +
           ".",
       );
-    if (state.result.liquidity_margin < 0)
-      warnings.push("Réserve insuffisante de " + money(-state.result.liquidity_margin) + ".");
+    const margin = LolaScenarios.assess(state.result).margin;
+    if (p.initial_liquidity && (p.salary || confirmed(p, "salary")) && margin < 0)
+      warnings.push("Réserve insuffisante de " + money(-margin) + ".");
     if ((p.salary && state.result.borrowing.debt_ratio > 35) || (a.debt && p.years > 25))
       warnings.push(
         "Financement hors repères HCSF usuels (35 %, 25 ans). Dérogations possibles, à vérifier avec la banque.",
@@ -2502,6 +2579,19 @@ document.addEventListener("DOMContentLoaded", () => {
     $("impact").hidden = !p.afterTax || !p.price;
     if (p.afterTax && p.price) {
       const y = a.ledger.rows[0];
+      const fiscalYears = a.ledger.rows.slice(0, p.horizon);
+      const totalIR = Finance.sum(fiscalYears.map(r => r.ir));
+      const social = Finance.sum(fiscalYears.map(r => r.ps));
+      const sale = a.finalSale;
+      const check = [
+        ["Écart d’impôt sur le revenu", signed(totalIR)],
+        ["Prélèvements sociaux sur les loyers", money(social)],
+        ...(p.sell ? [
+          ["Impôt et prélèvements sur la plus-value", money(sale.pv.total)],
+          ["Reprise d’avantage sur déficit foncier", money(sale.reversal)],
+        ] : []),
+        ["Coût fiscal net sur la durée", signed(a.taxTotal)],
+      ];
       html("impact", `<details><summary>${escape(Fiscality.regimes[p.fiscal.regime])} · impact fiscal sur ${duration(p.horizon * 12)} <b>${signed(-a.taxTotal)}</b></summary>
         ${lines([
           ["Enrichissement avant impôt", signed(a.gain + a.taxTotal)],
@@ -2509,6 +2599,16 @@ document.addEventListener("DOMContentLoaded", () => {
           ["Impact de la cession", p.sell ? signed(-a.saleTax) : "Sans revente"],
           ["Enrichissement après impôt", signed(a.gain)],
         ])}<p>En an 1, la trésorerie mensuelle passe de ${signed(a.cf_month + y.total / 12)} à ${signed(a.cf_month)}. IR et prélèvements sociaux estimés. ${p.fiscal.household ? "Calcul différentiel du foyer" : "Tranche constante"} · barème 2026 figé. Ces impôts sont déjà inclus dans le résultat.</p>
+        <details id="fiscal-bridge"><summary>Comment retrouver ce montant ?</summary>
+          <p>${y.baseline
+            ? "En an 1, l’IR du foyer passe de " + money(y.baseline.tax) + " hors projet à " +
+              money(y.withProject.tax) + " avec le bien. Seul l’écart entre dans les flux locatifs."
+            : "Le calcul à TMI constante estime l’écart d’IR sans recalculer le barème du foyer."}</p>
+          <p>Sur ${duration(p.horizon * 12)}, une économie d’impôt apparaît en négatif dans le décompte des coûts.</p>
+          ${lines(check)}
+          <p>${p.sell ? "La ligne de plus-value inclut la surtaxe éventuelle." : "Sans revente, aucun impôt de cession n’est retenu."}
+          Le coût total est retranché du gain avant impôt. Les arrondis d’affichage peuvent créer un écart d’un euro.</p>
+        </details>
         <button type="button" id="change-regime">Revoir le régime et mon foyer →</button></details>`);
       $("change-regime").onclick = () => configureTax();
     }
@@ -2524,6 +2624,10 @@ document.addEventListener("DOMContentLoaded", () => {
     kpi("kpi-break-even", duration(a.be));
     kpi("kpi-cashflow", signed(a.cf_month));
     kpi("kpi-gross-yield", percent(a.gross_yield));
+    text("kpi-gross-note", configured ? LolaScenarios.rentalReading(analysis).note : "Sur coût immobilier hors banque");
+    text("kpi-irr-note", configured
+      ? (valid(a.irr) ? "Sur " + duration(p.horizon * 12) + " · cible " + percent(p.required_return) + " par an" : a.irr_status)
+      : "Annualisé sur les flux investis");
     kpi("kpi-irr", percent(a.irr));
     kpi("kpi-equity", money(a.equity));
     kpi("kpi-property-net", money(a.property_equity));
@@ -2550,15 +2654,13 @@ document.addEventListener("DOMContentLoaded", () => {
       "kpi-debt-note",
       !configured
         ? "Après projet · indicatif"
-        : !knowsBudget || bank.debt_ratio === null
-          ? "Revenus bancaires non renseignés"
-          : `${bank.debt_ratio > p.max_debt_ratio + 1e-7 ? "Au-dessus" : "Dans la limite"} du seuil de ${percent(p.max_debt_ratio)}${p.salary === 0 ? " · hors salaire" : ""}`,
+        : bankReference(analysis),
     );
     const debtKpi = $("kpi-debt-ratio");
     if (debtKpi)
       debtKpi.classList.toggle(
         "kpi-loss",
-        configured && knowsBudget && valid(bank.debt_ratio) && bank.debt_ratio > p.max_debt_ratio + 1e-7,
+        configured && knowsBudget && valid(bank.debt_ratio) && bank.debt_ratio > Math.min(35, p.max_debt_ratio) + 1e-7,
       );
     text(
       "kpi-property-note",
@@ -2883,14 +2985,17 @@ document.addEventListener("DOMContentLoaded", () => {
             ["Mensualité supplémentaire possible", money(bank.remaining_payment)],
             ["Capacité d'emprunt résiduelle", money(bank.capital), "total"],
           ],
-          "Calcul indicatif, sous réserve des critères propres à la banque.",
+          "Capacité simulée avec votre plafond de " + percent(state.inputs.max_debt_ratio) + "." +
+            (state.inputs.max_debt_ratio > 35 ? " Ce plafond dépasse les 35 % du HCSF." : "") +
+            " À confirmer avec la banque.",
         )}
       </div>
       ${interpretation([
         b.savings_after < 0
           ? `Le budget personnel présente un déficit mensuel de ${money(-b.savings_after)} après investissement.`
           : `La capacité d'épargne mensuelle après investissement est de ${money(b.savings_after)}.`,
-        b.available_liquidity < 0
+        !state.inputs.initial_liquidity ? "Renseignez les liquidités disponibles pour vérifier la réserve."
+          : b.available_liquidity < 0
           ? "Les liquidités déclarées ne permettent pas de financer l'apport tout en conservant la réserve souhaitée."
           : `Il reste ${money(b.available_liquidity)} de liquidités au-delà de la réserve minimale.`,
       ])}
@@ -2914,6 +3019,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.analysis === "risk") {
       renderRisk();
       LolaTools.market(state.result);
+      LolaEnergy.bind(state.result);
     }
     if (state.analysis === "optimization") {
       LolaTools.negotiation(state.result);
@@ -2937,11 +3043,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ? `Le projet atteint le rendement exigé de ${percent(p.required_return)}.`
         : `Le projet n'atteint pas le rendement exigé de ${percent(p.required_return)}.`,
       a.cf_month < 0
-        ? `Un effort mensuel moyen de ${money(-a.cf_month)} est nécessaire la première année.`
+        ? `Le déficit moyen de trésorerie atteint ${money(-a.cf_month)} par mois en première année.`
         : `Le projet dégage un excédent mensuel moyen de ${money(a.cf_month)}.`,
-      d.flat.van < 0
-        ? "Sans appréciation du bien, le rendement cible n'est pas atteint."
-        : "Le rendement cible reste atteint sans appréciation du bien.",
+      d.flat.van < -0.00001
+        ? "À prix stable, le rendement cible n’est pas atteint."
+        : "À prix stable, le rendement cible est atteint.",
     ];
     if (a.worst_effort > p.effort_target)
       items.push(
@@ -2954,14 +3060,16 @@ document.addEventListener("DOMContentLoaded", () => {
       items.push("Il manque " + money(-margin) + " pour préserver la réserve de sécurité.");
     if ((p.salary && d.borrowing.debt_ratio > 35) || (a.debt > 0 && p.years > 25))
       items.push("Hors repères HCSF usuels. Étudiez la durée et l’apport avec la banque.");
-    if (p.vacancy >= 2)
-      items.push("Au moins deux mois de vacance annuelle réduisent les loyers disponibles.");
-    if (p.growth > 4 || p.rent_growth > 4)
-      items.push("La hausse annuelle dépasse 4 %. Testez une hypothèse sans croissance.");
-    if (a.net_yield <= p.rate && a.debt)
-      items.push("Le rendement net de charges ne dépasse pas le taux nominal du crédit.");
-    if (p.initial_liquidity && a.equity >= 0.8 * p.initial_liquidity)
-      items.push("Au moins 80 % des liquidités initiales sont mobilisées à l’achat.");
+    const rental = LolaScenarios.rentalReading(d);
+    if (rental) {
+      items.push(rental.explanation);
+      const lost = (12 - rental.months) * p.rent;
+      if (lost > 0.005) items.push("Délai et vacance réduisent les loyers de l’an 1 de " + money(lost) + " avant charges.");
+    }
+    if (p.growth && a.gain >= 0 && d.flat.gain < 0)
+      items.push("À prix stable, le gain devient une perte. Vérifiez votre hypothèse de valorisation.");
+    if (p.initial_liquidity && a.equity > p.initial_liquidity - p.minimum_reserve)
+      items.push("Dès l’achat, les liquidités restantes ne permettent pas de préserver la réserve choisie.");
     html(
       "analysis-diagnostic",
       `
@@ -4141,6 +4249,23 @@ document.addEventListener("DOMContentLoaded", () => {
   /* =====================================================
    19 — INITIALISATION
    ===================================================== */
+  function openStudy(id) {
+    if (!applySettings()) return;
+    if (!state.inputs.price) {
+      $("project-price").focus();
+      return;
+    }
+    showPage("analysis", false, "risk");
+    const panel = $(id);
+    panel.open = true;
+    panel.querySelector("summary").focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+  bind("open-market", "click", () => openStudy("local-check"));
+  bind("open-energy", "click", () => openStudy("energy-lab"));
+  bind("decision-criteria", "click", e => {
+    if (e.target.closest("[data-review-energy]")) openStudy("energy-lab");
+  });
   window.LolaApp = {
     state,
     recalculate,
@@ -4176,7 +4301,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V8.0.0");
+  text("app-version", "V9.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
 });
