@@ -18,7 +18,12 @@
     });
   }
 
-  let pending;
+  // Durée de vie limitée à la simulation en cours. Le mode fiscal ne change pas le bien.
+  let pending, trialDraft;
+  function resetOffer() {
+    clearTimeout(pending);
+    trialDraft = null;
+  }
   function negotiation(base) {
     clearTimeout(pending);
     const host = $("offer-lab");
@@ -27,6 +32,10 @@
     if (!p.price) return host.replaceChildren();
     host.innerHTML = `<h3>Tester une offre</h3>
       <p class="caption">Projet inchangé · ${money(p.price)} · ${duration(p.horizon * 12)} · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}</p>
+      <div class="offer-search">
+        <button type="button" id="search-price" aria-controls="price-guide">Quel prix respecte mes objectifs ?</button>
+        <div id="price-guide" role="status"></div>
+      </div>
       <div class="offer-pair">
         <label>Prix proposé (€)<input id="bid-value" type="number" step="0.01" value="${p.price}"></label>
         <label>Loyer mensuel HC (€)<input id="bid-rent" type="number" step="0.01" value="${p.rent}"></label>
@@ -49,10 +58,30 @@
       </details>
       <div class="offer-actions"><button type="button" id="reset-bid">Revenir au projet</button>
         <button type="button" id="keep-bid" class="button-primary">Enregistrer une copie</button></div>
-      <small id="bid-status" role="status"></small>`;
+      <small id="bid-status" role="status"></small>
+      <button type="button" id="compare-offer" aria-haspopup="dialog" hidden>Comparer cette copie au projet →</button>`;
     const price = $("bid-value"), rent = $("bid-rent"), slider = $("bid"), mode = $("bid-mode");
     const cache = new Map();
     let chosen;
+    // La valeur explicite de l’offre survit aux changements d’onglet et d’impôt.
+    // Un montant laissé identique suit sa référence si celle-ci est modifiée.
+    if (trialDraft) {
+      mode.value = trialDraft.mode;
+      for (const [key, el] of [["price", price], ["rent", rent]]) {
+        if (trialDraft[key] == null) continue;
+        el.type = "text";
+        el.inputMode = "decimal";
+        el.dataset.grouped = "true";
+        el.value = trialDraft[key];
+      }
+    }
+    function remember() {
+      const changed = (value, initial) =>
+        decimal(value) !== "" && Number(decimal(value)) === initial ? null : value;
+      trialDraft = { mode: mode.value, price: changed(price.value, p.price), rent: changed(rent.value, p.rent) };
+      $("compare-offer").hidden = true;
+      $("bid-status").textContent = "";
+    }
     const fixed = () => mode.value === "fixed";
     function trial(value, monthly) {
       const key = [value, monthly, mode.value].join("/");
@@ -105,14 +134,19 @@
           ["Enrichissement", signed(v.gain)], ["Écart avec le projet", signed(v.gain - a.gain)],
           ["TRI investisseur", percent(v.irr)], ["VAN à " + percent(p.required_return), signed(v.van)],
           ["Cash-flow / mois · an 1", signed(v.cf_month)], ["Pic d’effort", money(v.worst_effort)],
-          ["Seuil de revente", v.be === null || v.be > p.horizon * 12 ? "Hors horizon" : duration(v.be)],
+          ["Seuil de revente", v.be === null ? "Non atteint" : duration(v.be) + (v.be > p.horizon * 12 ? " · hors horizon" : "")],
           ["Endettement", p.salary ? percent(data.borrowing.debt_ratio) : "Revenus à vérifier"],
         ];
         out.innerHTML = `<dl class="bid-grid">${figures.map(([k,v]) =>
           `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
         const status = document.createElement("p");
-        status.textContent = [v.van >= 0 ? "Rendement cible atteint" : "Sous le rendement cible",
-          ...LolaScenarios.assess(data).notes].join(" · ");
+        const check = LolaScenarios.assess(data);
+        const gap = v.worst_effort - p.effort_target;
+        const extra = check.notes.filter(note => !note.startsWith("Pic supérieur"));
+        status.textContent = [check.objective ? "Rendement cible atteint" : "Sous le rendement cible",
+          gap > 0.00001 ? "Pic supérieur de " + (gap < 0.5 ? "moins de 1 €" : money(gap)) +
+            " à votre plafond" : "Effort dans la limite",
+          ...extra].join(" · ");
         out.append(status);
         $("keep-bid").disabled = false;
       } catch (e) {
@@ -123,7 +157,7 @@
     }
     function schedule() {
       clearTimeout(pending);
-      $("bid-status").textContent = "";
+      remember();
       $("keep-bid").disabled = true;
       pending = setTimeout(refresh, 120);
     }
@@ -140,7 +174,7 @@
       if (!btn) return;
       price.value = btn.dataset.price;
       rent.value = btn.dataset.rent;
-      $("bid-status").textContent = "";
+      remember();
       refresh();
       price.focus();
     };
@@ -148,7 +182,7 @@
       mode.value = "fixed";
       price.value = String(p.price);
       rent.value = String(p.rent);
-      $("bid-status").textContent = "";
+      remember();
       refresh();
       matrix();
     };
@@ -162,8 +196,76 @@
         const saved = LolaStorage.saveProject(label, {...LolaApp.projectData(), inputs: chosen.inputs});
         if (!saved?.persisted) throw Error("Stockage indisponible.");
         $("bid-status").textContent = label + " · ajoutée à Mes simulations sur cet appareil, revenus inclus.";
+        const compare = $("compare-offer");
+        compare.hidden = false;
+        compare.onclick = () => LolaProjects.compareOffer(saved.id, compare);
       } catch (e) { $("bid-status").textContent = e.message; }
     };
+    // La recherche part du projet, jamais du dernier essai non enregistré.
+    function suggest() {
+      const host = $("price-guide");
+      host.replaceChildren();
+      if (!p.initial_liquidity || !(p.salary || p.confirmedZeros?.includes("salary"))) {
+        host.textContent = "Vérifiez d’abord les revenus et les liquidités dans Projet pour tester le budget et la réserve.";
+        return;
+      }
+      try {
+        const terms = Finance.feasibleTerms(p);
+        const value = terms.price;
+        const equity = terms.equity === null ? "Aucun apport compatible repéré au prix initial."
+          : "Au prix initial, apport minimal repéré de " + money(terms.equity) + ".";
+        const scope = document.createElement("p");
+        const missing = LolaApp.reviewFields(p, a).filter(([key]) => key !== "salary");
+        scope.textContent = (missing.length ? "Estimation provisoire. Vérifiez les montants à zéro dans Projet. " : "") +
+          "Loyer du projet " + money(p.rent) + " HC, apport prévu " + money(a.equity) +
+          ", valeur initiale maintenue à " + money(a.market) + ".";
+        host.append(scope);
+        if (value > 0) {
+          const candidate = offer(base, value, p.rent, true);
+          const verdict = LolaScenarios.assess(candidate);
+          const summary = document.createElement("p");
+          const amount = document.createElement("strong");
+          amount.textContent = money(value);
+          summary.append(amount, " · prix le plus élevé repéré. " +
+            (value < p.price ? "Baisse de " + money(p.price - value) + " à tester." : "Aucune hausse de prix à en déduire.") +
+            " VAN " + signed(candidate.result.van) + ", pic mensuel " + money(candidate.result.worst_effort) + ".");
+          // Le point suivant décrit une contrainte locale, jamais une preuve de maximum global.
+          if (value + 1 <= p.price * 1.5) {
+            const next = offer(base, value + 1, p.rent, true);
+            const failure = next.objectives.checks.find(c => !c.passed);
+            if (failure) summary.append(" À un euro de plus, l’objectif « " +
+              failure.label.toLowerCase() + " » n’est plus respecté avant arrondi.");
+          }
+          if (verdict.notes.length) summary.append(" À vérifier · " + verdict.notes.join(" · ") + ".");
+          const use = document.createElement("button");
+          use.type = "button";
+          use.id = "preview-price";
+          use.textContent = "Tester ce prix et le loyer du projet ↓";
+          use.onclick = () => {
+            mode.value = "fixed";
+            price.value = String(value);
+            rent.value = String(p.rent);
+            remember();
+            refresh();
+            matrix();
+            price.focus({preventScroll: true});
+            price.select();
+            price.scrollIntoView({block: "center"});
+          };
+          host.append(summary, use);
+        } else {
+          host.append("Aucun prix compatible repéré dans la plage testée. Examinez les objectifs et la réserve.");
+        }
+        const detail = document.createElement("p");
+        detail.textContent = equity + " Les deux recherches sont indépendantes.";
+        const note = document.createElement("small");
+        note.textContent = "Estimation sur 33 points affinés entre 50 et 150 % du prix, susceptible de manquer une plage étroite. Vérifiez la valeur de marché, le loyer, la durée et l’accord de la banque.";
+        host.append(detail, note);
+      } catch (error) {
+        host.textContent = error.message;
+      }
+    }
+    $("search-price").onclick = suggest;
     refresh();
     matrix();
   }
@@ -234,7 +336,7 @@
   async function localIndex() {
     if (!rents) {
       if (location.protocol === "file:") throw Error("Fichier local");
-      rents = fetch("./loyers-2025.json?v=7.3.0").then(r => {
+      rents = fetch("./loyers-2025.json?v=8.0.0").then(r => {
         if (!r.ok) throw Error("Référentiel indisponible");
         return r.json();
       }).then(rentIndex).catch(error => {
@@ -384,6 +486,5 @@
     };
     bindMarket(box, p);
   }
-  window.LolaTools = Object.freeze({ negotiation, offer, market, splitRent, rentIndex, rentMatches });
+  window.LolaTools = Object.freeze({ negotiation, resetOffer, offer, market, splitRent, rentIndex, rentMatches });
 })();
-
