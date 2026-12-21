@@ -1,4 +1,4 @@
-/* LOLA V6.6 — Comparaisons temporaires. Le projet de référence reste en lecture seule. */
+/* LOLA V8.0.0 — Bilan et comparaisons temporaires. Le projet de référence reste en lecture seule. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -91,26 +91,83 @@
     return { rows, cache: simulations };
   }
 
-  function summary(d, incomplete = false) {
-    const { inputs: p, result: a, flat } = d;
-    $("decision").hidden = !p.price;
-    if (!p.price) return;
-    const { signed, percent, money } = format();
+  // La rentabilité, la trésorerie et la capacité d'emprunt restent trois
+  // questions distinctes. Les conclusions reprennent les sorties du moteur.
+  function reading(d, incomplete = false) {
+    const { inputs: p, result: a, personal, borrowing, flat } = d;
+    const { money, signed, percent } = format();
     const verdict = assess(d);
-    const label =
-      a.gain < -epsilon ? "Perte nominale" : a.gain > epsilon ? "Gain nominal" : "Équilibre nominal";
-    $("decision-title").textContent = incomplete
-      ? `Estimation à confirmer · objectif de ${percent(p.required_return)}`
-      : `${label} · objectif de ${percent(p.required_return)} ${verdict.objective ? "atteint" : "non atteint"}`;
-    const parts = [`La valeur actuelle nette (VAN) est de ${signed(a.van)} au rendement exigé.`];
-    if (p.growth !== 0) {
-      parts.push(`À prix stable, le gain serait de ${signed(flat.gain)}.`);
-    } else parts.push("Le prix du bien est supposé stable.");
-    if (a.worst_effort > p.effort_target + epsilon)
-      parts.push(
-        `Le pic mensuel de ${money(a.worst_effort)} dépasse votre limite de ${money(p.effort_target)}.`,
-      );
-    $("decision-note").textContent = parts.join(" ");
+    const knownIncome = p.salary > 0 || (Array.isArray(p.confirmedZeros) && p.confirmedZeros.includes("salary"));
+    const target = percent(p.required_return) + " par an";
+    const tag = a.gain < -epsilon ? "Perte simulée" : a.gain > epsilon ? "Gain simulé" : "Équilibre nominal";
+    const title = incomplete ? "Estimation à confirmer"
+      : tag + " · cible de " + target + (verdict.objective ? " atteinte" : " non atteinte");
+    const rows = [];
+    // Le montant de la VAN est un équivalent à la date d'achat, pas une
+    // réduction de prix à négocier, ni un manque à gagner à la revente.
+    const delta = v => Math.abs(v) < 0.5 ? "moins de 1 €" : money(Math.abs(v));
+    const present = Math.abs(a.van) < epsilon ? "Les flux actualisés couvrent exactement l’apport."
+      : verdict.objective ? "Les flux actualisés dépassent l’apport de " + delta(a.van) + "."
+      : "Il manque " + delta(a.van) + " en valeur d’aujourd’hui pour atteindre cette cible.";
+    rows.push(["Rendement visé", "À " + target + ", la valeur actuelle nette (VAN) est de " +
+      signed(a.van) + ". Elle mesure l’écart à votre cible en euros d’aujourd’hui.", "required_return", "Modifier la cible"]);
+    const over = !d.objectives.checks[1].passed;
+    const effort = over
+      ? "Le mois le plus coûteux demande " + money(a.worst_effort) + ", soit " +
+        delta(a.worst_effort - p.effort_target) + " de plus que la limite fixée."
+      : "Le besoin maximal de " + money(a.worst_effort) + " respecte le plafond de " + money(p.effort_target) + ".";
+    const firstPeak = a.cf.slice(0, p.horizon * 12).findIndex(v => -v === a.worst_effort) + 1;
+    const peak = a.worst_effort > 0
+      ? "Pic de " + money(a.worst_effort) + " au mois " + firstPeak + " pour un plafond de " +
+        money(p.effort_target) + ". Les travaux ponctuels sont inclus."
+      : "Aucun déficit de trésorerie mensuel pendant la détention. L’apport reste à financer séparément.";
+    rows.push(["Effort d’épargne", peak, "effort_target", "Modifier le plafond"]);
+    const deficit = knownIncome && personal.savings_after < -epsilon;
+    const budget = !knownIncome ? "Renseignez vos revenus pour évaluer votre budget."
+      : deficit ? "Le budget du foyer est déficitaire de " + delta(personal.savings_after) + " par mois en première année."
+      : "Épargne estimée après projet en première année, " + money(personal.savings_after) + " par mois.";
+    rows.push(["Budget du foyer", budget, "salary", "Vérifier les revenus"]);
+    const short = knownIncome && p.initial_liquidity > 0 && verdict.margin < -epsilon;
+    const liquidity = !p.initial_liquidity ? "Renseignez les liquidités disponibles avant l’achat pour contrôler la réserve."
+      : !knownIncome ? "Le contrôle de la réserve nécessite les revenus du foyer."
+      : short ? "Il manque " + delta(verdict.margin) + " pour préserver la réserve de sécurité."
+      : "Marge au-delà de la réserve de sécurité, " + money(verdict.margin) + ".";
+    rows.push(["Liquidités", liquidity + (p.sell && a.exit < 0 ? " Le solde négatif à la vente est inclus." : ""),
+      "initial_liquidity", "Vérifier l’épargne"]);
+    const above = a.debt > 0 && knownIncome && borrowing.debt_ratio > verdict.bankLimit + epsilon;
+    const long = a.debt > 0 && p.years > 25;
+    if (a.debt > 0) {
+      const rate = !knownIncome || borrowing.debt_ratio == null ? "Taux d’endettement à vérifier."
+        : "Endettement estimé à " + percent(borrowing.debt_ratio) + " pour un repère de " + percent(verdict.bankLimit) + ".";
+      rows.push(["Financement", rate + (long ? " Le prêt dépasse 25 ans." : "") +
+        " Seule la banque peut confirmer le financement.", "years", "Revoir le crédit"]);
+    }
+    const stable = p.growth === 0 ? "La valeur du bien est déjà supposée stable."
+      : "À prix stable, le résultat serait de " + signed(flat.gain) + " sur la même durée.";
+    rows.push(["Valeur du bien", stable, "growth", "Revoir l’évolution du prix"]);
+    const optional = d.objectives.checks.slice(2).filter(c => !c.passed).map(c => c.label);
+    if (optional.length) rows.push(["Autres objectifs à revoir", optional.join(" · ")]);
+    const note = incomplete ? "Des montants sont encore à zéro. Vérifiez-les avant de conclure."
+      : short ? liquidity : deficit ? budget : over ? effort
+      : above ? "L’endettement estimé dépasse le repère de " + percent(verdict.bankLimit) + "."
+      : long ? "La durée du prêt dépasse 25 ans. Vérifiez les conditions auprès de la banque."
+      : optional.length ? "Objectif à revoir · " + optional[0] + "."
+      : !knownIncome ? budget : !p.initial_liquidity ? liquidity
+      : p.growth !== 0 && verdict.nominal && flat.gain < -epsilon ? stable
+      : !verdict.objective ? present : effort;
+    return { title, note, rows };
+  }
+
+  function summary(d, incomplete = false) {
+    $("decision").hidden = !d.inputs.price;
+    if (!d.inputs.price) return;
+    const { title, note, rows } = reading(d, incomplete);
+    $("decision-title").textContent = title;
+    $("decision-note").textContent = note;
+    $("decision-criteria").innerHTML = rows.map(([label, message, key, action]) =>
+      '<div><dt>' + escape(label) + '</dt><dd>' + escape(message) +
+      (key ? ' <button type="button" data-edit="' + key + '">' + escape(action) + ' →</button>' : '') +
+      '</dd></div>').join("");
   }
 
   const state = {
@@ -137,6 +194,34 @@
     if (a.be === null) return "Non atteint sur " + format().duration(a.limit * 12);
     return format().duration(a.be) + (a.be > a.inputs.horizon * 12 ? " (hors détention)" : "");
   }
+  // Les deux chocs historiques ont des bases de valorisation différentes.
+  // Conserver les deux, puis isoler l'effet d'une absence de hausse sous choc complet.
+  function stressRows(base, risk) {
+    const p = base.inputs;
+    const variants = [
+      ["Projet", risk.central],
+      ["Chocs réduits¹", risk.prudent],
+      ["Chocs complets", risk.degraded],
+    ];
+    if (p.growth > 0)
+      variants.push(["Chocs complets sans hausse", Finance.stressCase(p, { ...risk.assumptions, growth: 0 })]);
+    return variants.map(([label, a]) => {
+      const reserve = Finance.personalReserve(a.cf.slice(0, p.horizon * 12), base.personal.savings_before);
+      const shortfall = p.sell ? Math.max(0, -a.exit) : 0;
+      return { label, a, reserve, shortfall, needed: reserve + shortfall };
+    });
+  }
+
+  // Un basculement de signe n'a pas le même sens qu'un simple écart de gain.
+  function changes(base, variant) {
+    const from = assess(base), to = assess(variant);
+    if (from.nominal !== to.nominal) return to.nominal ? "Perte évitée" : "Passage en perte";
+    if (from.objective !== to.objective) return to.objective ? "Cible atteinte" : "Cible perdue";
+    const peak = d => d.objectives.checks[1].passed;
+    if (peak(base) !== peak(variant)) return peak(variant) ? "Effort dans la limite" : "Effort hors limite";
+    return "";
+  }
+
   function renderReport() {
     const ref = state.base,
       p = ref.inputs;
@@ -266,9 +351,11 @@
         const detail = row.key === "combined" ? "Ensemble" : contextValue(row.key, values[row.key]);
         const width = (50 * Math.abs(row.delta ?? 0)) / max;
         const down = row.delta < 0;
+        const change = row.data && changes(base, row.data);
         return `<button type="button" data-variant="${row.key}" aria-controls="scenario-report">
         <span>${labels[row.key]}${row.key === "combined" ? "" : " · " + detail}</span>
         <strong>${row.error ? "Indisponible" : format().signed(row.delta)}</strong>
+        ${change ? `<small class="scenario-change">${change}</small>` : ""}
         <span class="impact-axis" aria-hidden="true"><i class="${down ? "down" : ""}" style="left:${down ? 50 - width : 50}%;width:${width}%"></i></span>
       </button>`;
       })
@@ -330,5 +417,5 @@
     state.selected = "growth";
     show(state.base);
   });
-  window.LolaScenarios = Object.freeze({ summary, show, reset, compare, assess, defaults });
+  window.LolaScenarios = Object.freeze({ summary, show, reset, compare, assess, defaults, reading, stressRows, changes });
 })();
