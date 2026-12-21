@@ -1,4 +1,4 @@
-/* LOLA V7.3.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V8.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -89,13 +89,32 @@ document.addEventListener("DOMContentLoaded", () => {
       const flags = unchecked.map((list, i) => list.length ? (i ? "B" : "A") + " · " + list.join(", ") : "");
       notes.push("Estimation provisoire. Postes à zéro à vérifier dans " + flags.filter(Boolean).join(" / ") + ".");
     }
+    if (comparable) {
+      const gapFlat = first.flat.gain - second.flat.gain;
+      const gapBase = first.result.gain - second.result.gain;
+      if (Math.abs(gapFlat) >= 0.5 && Math.abs(gapBase) >= 0.5 && Math.sign(gapFlat) !== Math.sign(gapBase))
+        notes.push("À prix stables, l’ordre des gains s’inverse. Vérifiez les hypothèses de valorisation.");
+    }
     const gap = comparable ? first.result.gain - second.result.gain : null;
     return { first, second, notes, gap };
   }
 
   // Les trois sorties partagent les mêmes valeurs brutes. Ni les noms libres ni les
   // données du foyer ne sont envoyés au tableur ou à l'impression.
-  function comparisonRows({ first, second }) {
+  // Les diagnostics personnels restent consultables dans la bibliothèque.
+  // À l’export, reconstruire les avertissements à partir du seul bien.
+  function publicChecks(d) {
+    const { inputs: p, result: a } = d;
+    const flags = [];
+    if (a.gain < -0.00001) flags.push("Perte nominale");
+    if (a.gain >= 0 && d.flat.gain < -0.00001) flags.push("Perte à prix stable");
+    if (a.be !== null && a.be > p.horizon * 12) flags.push("Seuil hors détention");
+    else if (a.be !== null && a.stable !== a.be) flags.push("Retour possible en perte");
+    if (a.debt && p.years > 25) flags.push("Crédit au-delà de 25 ans");
+    return flags.join(" · ") || "Voir les hypothèses";
+  }
+
+  function comparisonRows({ first, second }, personal = false) {
     function row(label, unit, get, format = String) {
       const values = [first, second].map(d => get(d.result, d.inputs, d));
       return { label, unit, values, cells: values.map(v => v == null ? "—" : format(v)) };
@@ -130,7 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row("Gain à prix stable", "€", (_, p, d) => d.flat.gain, signed),
       row("VAN", "€", a => a.van, signed),
       row("Points à vérifier", "", (_, p, d) =>
-        LolaScenarios.assess(d).notes.join(" · ") || "Dans les repères testés"),
+        personal ? LolaScenarios.assess(d).notes.join(" · ") || "Dans les repères testés" : publicChecks(d)),
     ];
   }
   const scope = "Gain nominal = valeur nette à la sortie + flux cumulés − apport. Écart calculé avant arrondi. Le seuil suppose une vente. La VAN mesure le gain actualisé au rendement cible. Chaque projet conserve son budget et sa fiscalité.";
@@ -162,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function comparisonHTML(pair, names) {
     const { first, notes, gap } = pair;
-    const rows = comparisonRows(pair);
+    const rows = comparisonRows(pair, Boolean(names));
     const heading = "Enrichissement net à " + years(first.inputs.horizon);
     const table = (list, label) => `<table class="variant-table" aria-label="${label}">
       <thead><tr><th scope="col">${label}</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
@@ -193,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
       host.innerHTML = comparisonHTML(pair, [left.selectedOptions[0].text, right.selectedOptions[0].text]) +
         `<div class="pair-tools"><button id="pair-print">Imprimer / PDF</button>
         <button id="pair-csv">Exporter en CSV</button></div>
-        <p class="caption">Les deux exports identifient les projets par A et B. Les noms et les revenus personnels sont masqués.</p>`;
+        <p class="caption">Les deux exports identifient les projets par A et B. Noms, revenus et alertes sur le budget du foyer sont masqués. Les résultats fiscaux restent visibles.</p>`;
       activePair = pair;
       $("pair-csv").onclick = guard(() => exportCSV(pair));
       $("pair-print").onclick = printDocument;
@@ -285,14 +304,28 @@ document.addEventListener("DOMContentLoaded", () => {
     report("« " + label + " » enregistrée sur cet appareil.");
     left.focus();
   }
-  function openLibrary() {
+  function openLibrary(id) {
     closeTransfer(false);
     edit("save");
     activePair = null;
     library.showModal();
     library.scrollTop = 0;
     $("saved-projects").hidden = true;
-    refresh();
+    if (typeof id === "string") refresh(id, "");
+    else refresh();
+  }
+  function compareOffer(id, trigger) {
+    if (!store.listProjects().some(item => item.id === id)) {
+      $("bid-status").textContent = "Cette copie n’est plus disponible sur cet appareil.";
+      return;
+    }
+    origin = trigger;
+    clearMessage();
+    openLibrary(id);
+    const result = $("saved-report");
+    result.tabIndex = -1;
+    result.focus({ preventScroll: true });
+    result.scrollIntoView({ block: "start", behavior: "instant" });
   }
   function openSaved() {
     const data = snapshot(left.value);
@@ -697,18 +730,25 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V7.3.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V8.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
       ? `<p class="sheet-caution"><b>Estimation provisoire · À vérifier</b> — ${escape(zeros.join(", "))} à zéro.</p>`
       : "";
     const target = LolaScenarios.assess(d).objective ? "atteint" : "non atteint";
+    const spread = Math.abs(a.van) < 0.5 ? "moins de 1 €" : money(Math.abs(a.van));
+    const reading = Math.abs(a.van) <= 0.00001 ? "Les flux actualisés couvrent exactement l’apport."
+      : (a.van < 0 ? "Il manque " : "La cible est dépassée de ") + spread + " en euros d’aujourd’hui.";
+    const crossing = a.be !== null && a.be <= p.horizon * 12 && a.stable !== a.be
+      ? (a.stable !== null && a.stable <= p.horizon * 12
+        ? " Retour en perte, puis équilibre durable à " + duration(a.stable) + "."
+        : " Un retour en perte est simulé après ce seuil.") : "";
     const kpis = [
       ["Enrichissement net", signed(a.gain)],
       ["Cash-flow / mois · an 1", signed(a.cf_month)],
       ["TRI investisseur", irr(a)],
-      ["Revente à l’équilibre", threshold(a)],
+      ["Premier seuil de revente", threshold(a)],
     ];
     return `<section class="sheet-page decision-page">${brand}
       <h2>Investissement locatif à ${span}</h2>
@@ -717,7 +757,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <dl class="sheet-totals">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
       <div class="sheet-verdict">
         <div><b>Objectif de ${percent(p.required_return)} par an ${target}</b>
-          <p>${p.growth ? "À prix stable, " + (flat.gain < a.gain ? "le gain baisse de " : "le gain augmente de ") + money(Math.abs(flat.gain - a.gain)) + "." : "Le prix du bien est supposé stable."}</p>
+          <p>${reading}</p>
+          <p>${p.growth ? "À prix stable, le résultat serait de " + signed(flat.gain) + "." : "Le prix du bien est supposé stable."}</p>
         </div>
         ${saleChart(a, p)}
       </div>
@@ -729,7 +770,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
       <div class="sheet-terms">
         <p>¹ Impôts déjà pris en compte dans les flux ou la cession lorsqu’ils sont simulés. ${method}</p>
-        <p>Équilibre au premier mois de revente sans perte nominale. ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
+        <p>Premier seuil = première revente simulée sans perte nominale.${crossing} ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
         <p>Simulation indicative. Le gain est arrondi à l’euro après calcul. Ni rendement garanti ni accord de crédit. Budget et revenus personnels omis.</p>
       </div>
     </section>${expensePage(d, report, brand, mode, caution)}`;
@@ -785,10 +826,19 @@ document.addEventListener("DOMContentLoaded", () => {
     clearPrint();
     const paper = $("print-copy");
     const sheet = $("sheet").open;
+    // Ctrl+P pendant un transfert ou une saisie confidentielle ne doit pas
+    // imprimer silencieusement le projet visible derrière la fenêtre.
+    if (!sheet && document.querySelector("dialog[open]") &&
+        !(library.open && transfer.hidden && activePair)) {
+      paper.innerHTML = '<div class="sheet-brand"><strong>LOLA</strong></div>' +
+        '<p>Impression suspendue pour préserver vos données. Fermez cette fenêtre et ouvrez la fiche de décision A4 ou la comparaison de deux simulations.</p>';
+      document.documentElement.classList.add("print-sheet-only");
+      return;
+    }
     if (library.open && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V7.3.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V8.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;
@@ -858,5 +908,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ importCopies, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });
