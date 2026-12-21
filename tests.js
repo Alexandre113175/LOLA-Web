@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V7.3.0
+   Web V8.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "7.3.0";
+  const VERSION = "8.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1468,6 +1468,37 @@
       const { rows } = scenarios.compare(base, { ...scenarios.defaults(base.inputs), ...change });
       return Object.fromEntries(rows.map((r) => [r.key, r]));
     };
+    check("Chocs complets sans hausse et croissance négative préservée", () => {
+      const d = Finance.analyze({ ...cash, growth: 10 });
+      const shock = { months: 0, rent_cut: 0, cost_up: 0, works: 0, exit_cut: 15 };
+      const cases = scenarios.stressRows(d, Finance.riskAnalysis(d.inputs, shock));
+      close(cases[2].a.value, 93500);
+      close(cases[3].a.value, 85000);
+      close(cases[3].a.gain, -9000);
+      const declining = Finance.analyze({ ...cash, growth: -10 });
+      const rows = scenarios.stressRows(declining, Finance.riskAnalysis(declining.inputs, shock));
+      assert(rows.length === 3, "Une baisse est déjà prévue");
+      close(rows[2].a.value, 76500);
+    });
+    check("Liquidités · ne pas omettre le solde à payer à la vente", () => {
+      const d = Finance.analyze({ ...loan, rent: 0, salary: 5000, sell: true });
+      const risk = Finance.riskAnalysis(d.inputs, { exit_cut: 50, works: 0 });
+      const last = scenarios.stressRows(d, risk).at(-1);
+      close(last.shortfall, 48000);
+      close(last.needed, 48000);
+    });
+    check("Changements de conclusion · perte, rendement, plafond mensuel", () => {
+      const base = Finance.analyze(cash);
+      const change = edit => scenarios.changes(base, Finance.analyze({...cash, ...edit}));
+      assert(change({growth: -10}) === "Passage en perte", "Perte ignorée");
+      assert(change({growth: 10}) === "Cible atteinte", "Cible ignorée");
+      assert(change({exceptional: 1600, exceptional_year: 1}) === "Effort hors limite", "Effort ignoré");
+      assert(change({}) === "", "Alerte injustifiée");
+    });
+    check("Comparaison · ordre des gains inversé sans appréciation", () => {
+      const d = LolaProjects.compare(cash, {...cash, rent: 600, growth: 0});
+      assert(d.gap > 0 && d.notes.some(n => n.includes("s’inverse")), "Inversion non signalée");
+    });
     check("Gain nominal positif et rendement exigé non atteint", () => {
       const d = Finance.analyze(cash);
       const verdict = scenarios.assess(d);
@@ -1477,6 +1508,33 @@
         verdict.notes.some((n) => n.includes("Revenus")),
         "Faisabilité sans revenus à vérifier.",
       );
+    });
+    check("Le bilan distingue gain et objectif annuel, sans afficher de prêt au comptant", () => {
+      const reading = scenarios.reading(Finance.analyze(cash));
+      assert(reading.title.includes("Gain simulé") && reading.title.includes("non atteinte"), "Verdict incohérent");
+      assert(!reading.rows.some(r => r[0] === "Financement"), "Crédit inexistant");
+      assert(reading.note.includes("revenus"), "Budget personnel supposé connu");
+    });
+    check("Le bilan suspend la conclusion pour les zéros non vérifiés", () => {
+      const reading = scenarios.reading(Finance.analyze(cash), true);
+      assert(reading.title.includes("confirmer") && !reading.title.includes("atteinte"), "Conclusion prématurée");
+    });
+    check("La réserve passe avant le rendement dans le conseil de trésorerie", () => {
+      const d = Finance.analyze({ ...cash, salary: 2600, initial_liquidity: 98000, minimum_reserve: 1000 });
+      close(d.liquidity_margin, -3000);
+      assert(scenarios.reading(d).note.replace(/\s/g, "").includes("3000€"), "Réserve non signalée");
+    });
+    check("Le bilan chiffre le dépassement sur le mois le plus coûteux", () => {
+      const d = Finance.analyze({ ...loan, rent: 500, salary: 3000, effort_target: 250 });
+      close(d.result.worst_effort, 500);
+      assert(scenarios.reading(d).note.replace(/\s/g, "").includes("250€"), "Écart au plafond absent");
+    });
+    check("Le pic renseigne le mois réel des travaux et exclut ceux hors détention", () => {
+      const base = { ...cash, growth: 0, exceptional: 2400, exceptional_year: 2 };
+      const holding = scenarios.reading(Finance.analyze({ ...base, horizon: 3 }));
+      const early = scenarios.reading(Finance.analyze(base));
+      assert(holding.rows[1][1].includes("mois 24"), "Mois des travaux perdu");
+      assert(early.rows[1][1].includes("Aucun déficit"), "Travaux hors détention inclus");
     });
     check("Achat comptant · vacance, prix et effets combinés", () => {
       const d = Finance.analyze(cash);
@@ -1579,6 +1637,18 @@
       const pair = LolaProjects.compare({ ...sample, salary: 654321, city: "=SECRET()" }, { ...sample, rent: 750 });
       const csv = LolaProjects.comparisonCSV(pair);
       assert(csv.includes("18000,00;27000,00") && !/654321|SECRET/.test(csv), "CSV invalide");
+    });
+    check("CSV · aucun diagnostic confidentiel sur le budget", () => {
+      const pair = LolaProjects.compare({ ...sample, salary: 100, living: 5000 }, sample);
+      assert(LolaScenarios.assess(pair.first).notes.includes("Budget en déficit en an 1"), "Précondition absente");
+      const csv = LolaProjects.comparisonCSV(pair);
+      assert(!/Budget en déficit|Liquidités à vérifier|Revenus à vérifier|Réserve insuffisante/.test(csv),
+        "Diagnostic personnel exporté");
+    });
+    check("Fiche · distinguer le premier seuil d’un retour en perte", () => {
+      const d = Finance.analyze({ ...sample, capex_events: [[2, 16000]] });
+      assert(d.result.be !== null && d.result.stable !== d.result.be, "Cas de contrôle invalide");
+      assert(/retour en perte/i.test(LolaProjects.sheetHTML(d)), "Second franchissement ignoré");
     });
     const fileItem = { name: "Bordeaux", data: { inputs: sample, result: { gain: 999 } } };
     check("Export des seuls paramètres des copies choisies", () => {
@@ -1697,8 +1767,44 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V7.3.0", title, fn);
+    const check = (title, fn) => test("Intégration V8.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
+    check("Fiscalité · salaires mensuels et annuels équivalents", () => {
+      const month = Fiscality.household({ period: "monthly", wage: 3000.5 });
+      const year = Fiscality.household({ period: "annual", wage: 36006 });
+      close(month.first.gross, 36006, 1e-6);
+      close(Fiscality.incomeTax(month).tax, Fiscality.incomeTax(year).tax, 1e-6);
+    });
+    check("Fiscalité · réconcilier la première année et la sortie", () => {
+      for (const regime of ["micro", "real", "bic", "lmnp"]) {
+        const input = { price: 210000, rent: 980, horizon: 10, sell: true, equity: 30000,
+          fiscal: { regime, household: { wage: 46000 }, accounting: 410 } };
+        const before = Finance.projection({ ...input, afterTax: false });
+        const after = Finance.projection({ ...input, afterTax: true });
+        const first = after.ledger.rows[0];
+        close(12 * (before.cf_month - after.cf_month), first.ir + first.ps, 1e-5);
+        const rental = after.ledger.rows.slice(0, 10).reduce((total, y) => total + y.ir + y.ps, 0);
+        close(before.gain - after.gain, rental + after.saleTax, 1e-5);
+        close(after.van, referenceNPV(after.flows, after.inputs.required_return), 1e-5);
+      }
+    });
+    check("Cash-flow moyen sur la détention · hors apport et cession", () => {
+      const a = Finance.projection({ price: 200000, rent: 950, equity: 50000, horizon: 8, capex_events: [[2, 9200]] });
+      const cash = a.flows.slice(1).reduce((sum, v) => sum + v, 0) - a.exit;
+      close(cash / 96, (a.distributions - a.effort) / 96, 1e-6);
+    });
+    check("Collage des montants avec unité et centimes", () => {
+      const amount = v => LolaInterface.projectNumber(v, "€").replace(/\s/g, "");
+      for (const v of ["210 000,50 €", "210.000,50 EUR", "210,000.50", "210000.50"])
+        assert(amount(v) === "210000,50", "Format non compris · " + v);
+      assert(amount("210.000") === "210,000", "Séparateur ambigu interprété");
+    });
+    check("Les unités ne sont retirées que du champ compatible", () => {
+      const normal = LolaInterface.projectNumber;
+      assert(normal("3,2 %", "%") === "3,2" && normal("20 ans", "ans") === "20", "Unité conservée");
+      assert(normal("€", "€") === "€", "Une unité seule serait traitée comme un zéro");
+      assert(normal("10 %", "€").includes("%") && normal("50 €", "%").includes("€"), "Unité confondue");
+    });
     check("Formats historiques · données brutes, state et data", () => {
       for (const record of [sample, { state: sample }, { data: sample }]) {
         const parsed = LolaStorage.parseImport(JSON.stringify(record));
