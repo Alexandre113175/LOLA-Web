@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V8.0.0
+   Web V9.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "8.0.0";
+  const VERSION = "9.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -295,6 +295,82 @@
     const fiscal = (name, fn) => test("Fiscalité V6", name, fn);
     // IR 2026 sur revenus 2025. Les cas attendus sont chiffrés hors moteur.
     const ir = (wage, opts = {}) => Fiscality.incomeTax(Fiscality.household({ wage, ...opts }));
+    const audit = (name, fn) => test("Contrôles fiscaux V9", name, fn);
+    audit("Exemples Service Public F2705 · un enfant, plafonnement", () => {
+      for (const [wage, gross, capped] of [[63000, 3740, false], [80000, 8401, true]]) {
+        const r = ir(wage, { actual: 0, family: "couple", children: 1 });
+        close(r.gross, gross);
+        assert(r.capped === capped, "Plafonnement du quotient");
+      }
+    });
+    audit("Micro-foncier · vacance et limite exacte", () => {
+      const p = { price: 150000, rent: 3750, vacancy: 8, horizon: 1, afterTax: true,
+        fiscal: { regime: "micro", tmi: 30 } };
+      close(Finance.projection(p).ledger.rows[0].base, 10500);
+      rejects(() => Finance.projection({ ...p, rent: 3750.01 }));
+    });
+    audit("LMNP · égalité à 23 000 € avec loyers fractionnés", () => {
+      const p = { price: 150000, rent: 3593.75, vacancy: 5.6, horizon: 1, afterTax: true,
+        fiscal: { regime: "bic", tmi: 11 } };
+      close(Finance.projection(p).ledger.rows[0].base, 11500);
+      rejects(() => Finance.projection({ ...p, rent: 3593.76 }));
+    });
+    audit("La neutralisation du bruit numérique ne masque pas un centime", () => {
+      for (const edge of [15000, 23000, 83600]) {
+        assert(!Fiscality.exceeds(edge + 1e-11, edge), "Résidu de calcul");
+        assert(Fiscality.exceeds(edge + 0.01, edge), "Dépassement réel ignoré");
+      }
+    });
+    audit("Micro-BIC · deux années strictement au-dessus du plafond", () => {
+      const next = Fiscality.ledger(Fiscality.config({ regime: "bic", tmi: 30, professionalIncome: 95000 }));
+      for (const [i, rent] of [83600.01, 83600, 83600.01, 83600.01, 50000].entries()) {
+        const r = next({ year: i + 1, rent });
+        assert(Boolean(r.warning) === (i === 4), "Année de sortie du micro-BIC");
+      }
+    });
+    audit("Différentiel de l’IR et report de la CSG sur la seconde année", () => {
+      const p = { price: 120000, rent: 1000, equity: 120000, horizon: 2, afterTax: true,
+        salary: 2500, fiscal: { regime: "micro", household: { wage: 30000 } } };
+      const d = Finance.analyze(p), [a, b] = d.result.ledger.rows;
+      close(a.baseline.tax, 1564);
+      close(a.withProject.tax, 3724);
+      close(a.ps, 1444.8);
+      close(b.csg, 571);
+      close(b.withProject.tax, 3553);
+      close(d.personal.savings_after * 12, 30000 + 12000 - 3724 - 1444.8);
+      close(d.result.taxTotal, 7038.6);
+    });
+    audit("Foncier réel · reports sur le revenu global et sur les seuls loyers", () => {
+      const next = Fiscality.ledger(Fiscality.config({ regime: "real", tmi: 11, globalIncome: 1000 }));
+      const a = next({ year: 1, rent: 2000, expenses: 14000, interest: 3000 });
+      close(a.global, 1000);
+      close(a.globalStock, 9700);
+      close(a.stock, 4300);
+      const b = next({ year: 2, rent: 5300, expenses: 0, interest: 0 });
+      close(b.used, 4300);
+      close(b.global, 2000);
+      close(b.globalStock, 7700);
+      close(b.ps, 172);
+      close(next({ year: 8, rent: 0, expenses: 0, interest: 0 }).globalStock, 0);
+    });
+    audit("Cession · forfait après cinq ans, puis exonérations distinctes", () => {
+      const sale = month => Fiscality.sale(100000, 162500, 0, month);
+      close(sale(60).basis, 107500);
+      close(sale(61).basis, 122500);
+      close(sale(120).ir, 5320);
+      close(sale(120).ps, 6312.4);
+      close(sale(264).ir, 0);
+      close(sale(264).ps, 4953.6);
+      close(sale(360).total, 0);
+    });
+    audit("Cession meublée · immobilisations et meubles dissociés", () => {
+      const next = Fiscality.ledger(Fiscality.config({ regime: "lmnp", tmi: 30 }));
+      const a = next({ year: 1, rent: 4000, interest: 0, expenses: 1000, assets: [3000, 0, 1000] });
+      close(a.amort, 3000);
+      close(a.pending, 1000);
+      close(a.recapture, 2250);
+      close(Fiscality.sale(100000, 107500, 0, 12, a.recapture).total, 814.5);
+    });
     fiscal("Abattement salarial, plancher et plafond par personne", () => {
       close(ir(300).income, 0);
       close(ir(4500).income, 3991);
@@ -1468,6 +1544,49 @@
       const { rows } = scenarios.compare(base, { ...scenarios.defaults(base.inputs), ...change });
       return Object.fromEntries(rows.map((r) => [r.key, r]));
     };
+    check("Repère brut · prêt à taux zéro et vacance lissée", () => {
+      const x = scenarios.rentalBenchmark(Finance.analyze({ ...loan, vacancy: 2, charges: 100,
+        management: 7, gli: 3, vacancy_charges: 30, capex_events: [[1, 240], [2, 1000]] }));
+      // 12 échéances de 1 000 + 1 200 de charges + 60 pendant la vacance + 240 de travaux.
+      close(x.months, 10);
+      close(x.out, 13500);
+      close(x.rent, 1500);
+      close(x.rate, 15);
+      close(x.balance, -375);
+    });
+    check("Repère brut · absence de loyer et délai de six mois", () => {
+      const x = scenarios.rentalBenchmark(Finance.analyze({ ...cash, rent: 0, letting_delay: 6, tax: 1800 }));
+      close(x.rent, 300);
+      close(x.rate, 3.6);
+      close(x.balance, -150);
+    });
+    check("Repère brut · aucune recette disponible", () => {
+      for (const extra of [{vacancy: 12}, {management: 95, gli: 5}]) {
+        const x = scenarios.rentalReading(Finance.analyze({ ...loan, ...extra }));
+        assert(x.rent === null && x.rate === null && !/NaN|Infinity/.test(x.explanation), "Seuil fictif");
+      }
+      assert(!scenarios.rentalBenchmark(Finance.analyze({})), "Pas de bien");
+    });
+    check("Repère brut · cible personnelle et équilibre distincts", () => {
+      const x = scenarios.rentalReading(Finance.analyze({ ...loan, gross_yield_target: 9, tax: 1200 }));
+      close(x.rate, 11);
+      close(x.gap, 1);
+      assert(x.note.includes("atteinte") && x.explanation.includes("Il manque"), "Objectifs confondus");
+    });
+    check("Repère brut · frais bancaires hors coût immobilier et fiscalité séparée", () => {
+      const input = { ...loan, bank: 1200, fiscal };
+      const pre = scenarios.rentalBenchmark(Finance.analyze(input));
+      const post = scenarios.rentalBenchmark(Finance.analyze({ ...input, afterTax: true }));
+      close(pre.rent, 1010);
+      close(post.rate, 10.1);
+      close(pre.balance, post.balance);
+      assert(post.target === null && pre.gap === null, "Cible fabriquée");
+    });
+    check("Repère brut · indépendant des flux après la première année", () => {
+      const x = scenarios.rentalReading(Finance.analyze({ ...cash, bank: 0, horizon: 5, capex_events: [[2, 6000]] }));
+      close(x.rent, 0);
+      assert(x.explanation.includes("Vérifiez les charges"), "Valider d’abord les charges nulles");
+    });
     check("Chocs complets sans hausse et croissance négative préservée", () => {
       const d = Finance.analyze({ ...cash, growth: 10 });
       const shock = { months: 0, rent_cut: 0, cost_up: 0, works: 0, exit_cut: 15 };
@@ -1645,6 +1764,55 @@
       assert(!/Budget en déficit|Liquidités à vérifier|Revenus à vérifier|Réserve insuffisante/.test(csv),
         "Diagnostic personnel exporté");
     });
+    check("Écart de gain · apport, flux, sortie et inversion des projets", () => {
+      const b = { ...sample, equity: 100000, rent: 600, rate: 0, years: 10, horizon: 3 };
+      for (const [x, y, direction] of [[sample, b, 1], [b, sample, -1]]) {
+        const pair = LolaProjects.compare(x, y);
+        const diff = LolaProjects.comparisonBreakdown(pair);
+        // B rembourse 6 000 € sur le crédit de 20 000 € et perçoit 3 600 € de plus.
+        close(diff.components[0][1], 14000 * direction);
+        close(diff.components[1][1], 2400 * direction);
+        close(diff.components[2][1], -20000 * direction);
+        close(pair.gap, -3600 * direction);
+        close(diff.components.reduce((s, c) => s + c[1], 0), pair.gap);
+      }
+    });
+    check("Effort comparé · les excédents ne compensent pas les déficits", () => {
+      const a = { ...sample, rent: 0, notary: 1, equity: 121200, tax: 1200 };
+      const b = { ...sample, rent: 0, tax: 0, capex_events: [[2, 1800], [4, 6000]] };
+      const pair = LolaProjects.compare(a, b);
+      const rows = LolaProjects.keyRows(pair);
+      close(rows[1].values[0], 100);
+      close(rows[1].values[1], 50);
+      close(rows[1].diff, 50);
+      assert(rows[4].diff == null && rows[4].values[1] === 0, "Seuil absent ou acquis dès l’achat mal interprété");
+      const mixed = LolaProjects.compare(sample, { ...sample, capex_events: [[1, 12000]] });
+      assert(mixed.second.result.gain > 0 && LolaProjects.keyRows(mixed)[1].values[1] > 0, "Effort effacé");
+    });
+    check("Écarts de taux en points et seuil en mois de détention", () => {
+      const a = { ...sample, notary: 5 };
+      const pair = LolaProjects.compare(a, { ...a, rent: 250 });
+      const rows = LolaProjects.keyRows(pair);
+      close(rows[2].diff, 3000 / 126000 * 100);
+      close(rows[4].diff, -12);
+      const short = LolaProjects.compare({ ...a, horizon: 1 }, { ...a, rent: 250 });
+      assert(LolaProjects.keyRows(short)[4].diff == null, "Écart hors détention");
+    });
+    check("Comparaison suspendue · aucune différence exportée", () => {
+      const pair = LolaProjects.compare(sample, { ...sample, sell: false, rent: 800 });
+      assert(LolaProjects.keyRows(pair).every(r => r.diff === null) &&
+        LolaProjects.comparisonBreakdown(pair) === null, "Écarts incompatibles");
+      assert(LolaProjects.comparisonCSV(pair).includes("Écarts suspendus"), "Alerte absente");
+    });
+    check("Comparaison · ressources différentes signalées uniquement dans l’interface", () => {
+      const pair = LolaProjects.compare({ ...sample, initial_liquidity: 234567 }, sample);
+      assert(pair.privateNotes.some(n => n.includes("Ressources")), "Budget non signalé");
+      assert(!/Ressources|234567/.test(LolaProjects.comparisonCSV(pair)), "Information personnelle exportée");
+    });
+    check("Comparaison · même TMI, revenus fiscaux différents", () => {
+      const taxed = globalIncome => ({ ...sample, afterTax: true, fiscal: { regime: "real", tmi: 30, globalIncome } });
+      assert(LolaProjects.compare(taxed(35000), taxed(45000)).gap === null, "Revenus fiscaux confondus");
+    });
     check("Fiche · distinguer le premier seuil d’un retour en perte", () => {
       const d = Finance.analyze({ ...sample, capex_events: [[2, 16000]] });
       assert(d.result.be !== null && d.result.stable !== d.result.be, "Cas de contrôle invalide");
@@ -1743,6 +1911,38 @@
       assert(LolaApp.reviewFields(p, data.result).some(([k]) => k === "tax"), "Taxe omise");
       assert(!LolaApp.reviewFields({...p, confirmedZeros:["tax"]}, data.result).some(([k]) => k === "tax"), "Confirmation ignorée");
     });
+    check("Négociation · les travaux ne sont pas comptés deux fois", () => {
+      const ref = Finance.analyze({price:100000, rent:500, equity:150000, horizon:1});
+      const x = LolaTools.offer(ref,90000,500,true,4000);
+      const f = LolaBid.facts(ref,x);
+      close(f.difference,10000);
+      close(f.discount,10);
+      close(f.acquisition,-6000);
+      close(f.gain,6000);
+      close(f.gain, f.exit + f.flows - f.equity);
+      close(LolaBid.facts(ref,LolaTools.offer(ref,90000,500,false,4000)).gain,-4000);
+    });
+    check("Négociation · mensualité et capital restant dû sans intérêts", () => {
+      const ref = Finance.analyze({price:120000, years:10, rent:900, horizon:1});
+      const f = LolaBid.facts(ref,LolaTools.offer(ref,108000,900));
+      close(f.cash,100);
+      close(f.exit,10800);
+      close(f.gain,12000);
+    });
+    check("Négociation · référence manuelle et protection du foyer", () => {
+      const ref = Finance.analyze({price:100000, rent:450, salary:987654, city:"CONFIDENTIEL", surface:40, referenceSqm:3000});
+      const x = LolaTools.offer(ref,96000,450);
+      const f = LolaBid.facts(ref,x);
+      close(f.market.deviation,-20);
+      const text = LolaBid.memo(ref,x);
+      assert(text.includes("Référence saisie") && !/987654|CONFIDENTIEL|endettement|fiscalité|salaire/i.test(text.replace(/\s/g,"")), "Note non conforme");
+    });
+    check("Négociation · loyer modifié indépendant de l’annonce", () => {
+      const ref = Finance.analyze({...data.inputs,rentProvision:40});
+      const changed = LolaTools.offer(ref,170000,870,false,1000);
+      assert(changed.inputs.rentProvision == null && ref.inputs.rentProvision===40, "Charges héritées");
+      close(ref.inputs.works,0);
+    });
     check("Offre à valeur constante sans modifier le projet", () => {
       const v = LolaTools.offer(data, 170000, 850);
       close(v.result.market, 180000);
@@ -1767,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V8.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V9.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Fiscalité · salaires mensuels et annuels équivalents", () => {
       const month = Fiscality.household({ period: "monthly", wage: 3000.5 });
@@ -1905,6 +2105,184 @@
     check("Pas de provision négative héritée d’un ancien fichier", () => {
       const project = LolaApp.prepareProject({ inputs: { price: 100000, rentProvision: -50 } });
       assert(project.inputs.rentProvision === undefined, "Donnée invalide conservée.");
+    });
+    const energy = (name, fn) => test("DPE et rénovation V8.5", name, fn);
+    const status = (event, label, other = {}) => LolaEnergy.assess({
+      event, label, report: "2024-01-01", zone: "metro", lease: "home", ...other,
+    }, "2026-12-21");
+    energy("Décence métropolitaine aux changements de seuil", () => {
+      for (const [date, limit, firstBlocked] of [["2025-01-01","F","G"],["2027-12-31","F","G"],
+        ["2028-01-01","E","F"],["2033-12-31","E","F"],["2034-01-01","D","E"]]) {
+        assert(status(date,limit).blocked === false && status(date,firstBlocked).blocked === true,
+          "Borne de classe incorrecte au " + date);
+      }
+    });
+    energy("Gel de révision distinct du critère de décence", () => {
+      const r = status("2026-12-01","F");
+      assert(r.freeze && r.blocked === false && r.next === 2028, "Confusion gel et interdiction");
+      assert(!status("2026-12-01","E").freeze, "Gel non justifié");
+    });
+    energy("Contrats et territoires non couverts", () => {
+      for (const extra of [{zone:"dom"}, {zone:"other"}, {lease:"other"}])
+        assert(status("2026-12-01","G",extra).blocked === null, "Conclusion injustifiée");
+      assert(status("2026-12-01","F",{zone:"dom"}).freeze, "Révision outre-mer");
+      assert(status("2024-12-31","G").blocked === null && status("2025-01-01","").blocked === null, "Hors champ");
+    });
+    energy("Date de diagnostic et anniversaire des dix ans", () => {
+      for (const [event, report, expected] of [
+        ["2026-12-01","2021-06-30","expired"], ["2031-06-30","2021-07-01","current"],
+        ["2031-07-01","2021-07-01","expired"], ["2026-10-10","2026-12-10","inconsistent"],
+        ["2027-01-01","","unknown"], ["2027-04-01","2027-02-28","inconsistent"]
+      ]) assert(status(event,"A",{report}).validity === expected, "Validité " + report);
+    });
+    energy("Budget et délai remplacés une seule fois", () => {
+      const ref = Finance.analyze({price:100000, rent:800, works:5000, letting_delay:1, equity:150000, horizon:1});
+      const r = LolaEnergy.simulate(ref,{works:9000,delay:3,rent:1000,growth:0});
+      close(r.before.result.annual[0].rent,8800);
+      close(r.after.result.annual[0].rent,9000);
+      close(r.after.result.equity,109000);
+      close(r.gap,-3800);
+      close(r.after.result.value,100000);
+      close(ref.inputs.works,5000);
+    });
+    energy("Chantier et mois vacants superposés", () => {
+      const ref = Finance.analyze({price:100000,rent:1000,vacancy_actual:true,vacancy_start:2,vacancy:2,horizon:1});
+      const r = LolaEnergy.simulate(ref,{works:0,delay:3,rent:1000,growth:0});
+      close(r.after.result.annual[0].rent,9000);
+      let invalid = false;
+      try { LolaEnergy.simulate(ref,{works:0,delay:13,rent:1000,growth:0}); } catch { invalid=true; }
+      assert(invalid, "Chantier au-delà de la projection");
+    });
+    energy("LMNP réel · aucun nouveau devis amorti automatiquement", () => {
+      const ref = Finance.analyze({price:100000,rent:500,afterTax:true,fiscal:{regime:"lmnp",tmi:30}});
+      const r = LolaEnergy.simulate(ref,{works:10000,delay:0,rent:500,growth:0});
+      assert(r.preTax && !r.before.inputs.afterTax && !r.after.inputs.afterTax && ref.inputs.afterTax, "Mélange fiscal");
+    });
+    energy("Foncier réel · charges déductibles inchangées", () => {
+      const ref = Finance.analyze({price:100000,rent:500,works:3000,afterTax:true,fiscal:{regime:"real",tmi:30,eligibleWorks:2000}});
+      const r = LolaEnergy.simulate(ref,{works:10000,delay:0,rent:500,growth:0});
+      close(r.after.inputs.fiscal.eligibleWorks,2000);
+      let invalid = false;
+      try { LolaEnergy.simulate(ref,{works:500,delay:0,rent:500,growth:0}); } catch { invalid=true; }
+      assert(invalid, "Travaux déductibles supérieurs au devis");
+    });
+    const holdings = (title, fn) => test("Portefeuille V8.6", title, fn);
+    const heldAsset = (id, age = 0, options = {}) => ({
+      id, age, name: id, inputs: { price: 120000, equity: 120000, rent: 500, horizon: 2, ...options }
+    });
+    const aggregate = LolaPortfolio.combine;
+    holdings("Achat et prêt à taux nul décalés de six mois", () => {
+      const r = aggregate([heldAsset("A", 6, { equity: 0, years: 10 }), heldAsset("B")]);
+      close(r.debt, 114000);
+      close(r.value, 240000);
+      close(r.remaining, 96000);
+      close(r.assets[0].share, 50);
+      close(r.months, 18);
+      close(r.annual[1].end, 18);
+      close(r.average, 0);
+      close(r.reserve, 0);
+      assert(r.margin === null, "Aucun budget commun fourni");
+    });
+    holdings("Échéances de travaux distinctes et compensation par les loyers", () => {
+      const a = { exceptional: 3000, exceptional_year: 1 };
+      const r = aggregate([heldAsset("A", 0, a), heldAsset("B", 1, a)]);
+      close(r.peak, 2000);
+      close(r.peakMonth, 11);
+      close(r.annual[0].flow, 6000);
+      close(r.cumulative, 17000);
+      close(r.reserve, 0);
+    });
+    holdings("Déficits simultanés, un seul budget et une seule réserve", () => {
+      const a = { exceptional: 3000, exceptional_year: 1, salary: 5000, initial_liquidity: 80000 };
+      const r = aggregate([heldAsset("A", 11, a), heldAsset("B", 11, a)], { cash: 6000, floor: 2000, monthly: 500 });
+      close(r.peak, 5000);
+      close(r.reserve, 4500);
+      close(r.margin, -500);
+      close(r.breach, 1);
+      close(r.cumulative, 7000);
+    });
+    holdings("Horizon résiduel d’un mois, sans vente ni second apport", () => {
+      const r = aggregate([heldAsset("A", 23, { sell: true, sale_fee: 9, growth: 10 })]);
+      close(r.months, 1);
+      close(r.average, 500);
+      close(r.cumulative, 500);
+      close(r.future, 145200);
+      close(r.value, 120000 * 1.1 ** (23 / 12));
+      assert(r.peakMonth === null, "Pas de déficit");
+    });
+    holdings("La réserve peut manquer dès le départ", () => {
+      const r = aggregate([heldAsset("A")], { cash: 100, floor: 150, monthly: -550 });
+      close(r.reserve, 1200);
+      close(r.margin, -1250);
+      assert(r.breach === 0, "Plancher initial");
+    });
+    holdings("Consolidation avant impôt sans modifier le mode de la copie", () => {
+      const a = heldAsset("A", 0, { afterTax: true, fiscal: { regime: "micro", tmi: 30 } });
+      const r = aggregate([a, heldAsset("B")]);
+      close(r.average, 1000);
+      assert(a.inputs.afterTax && r.assets.every(x => !x.r.inputs.afterTax), "Aucun mélange de fiscalités");
+    });
+    holdings("Les frais comptables du meublé sont maintenus", () => {
+      const a = heldAsset("A", 0, { afterTax: true, fiscal: { regime: "lmnp", tmi: 30, accounting: 600, cfe: 240 } });
+      const r = aggregate([a]);
+      close(r.average, 450);
+      close(r.flows[12], 430);
+    });
+    holdings("Aucune sélection invalide n’est consolidée partiellement", () => {
+      for (const entries of [[], [heldAsset("A"), heldAsset("A")], [heldAsset("A", 24)],
+        [heldAsset("B", -1)], [heldAsset("C", 1.2)], [heldAsset("A"), heldAsset("B", 0, { price: 0 })]]) {
+        let refused = false;
+        try { aggregate(entries); } catch { refused = true; }
+        assert(refused, "Sélection ambiguë ou achat hors horizon");
+      }
+    });
+    holdings("Pas d’hypothèse implicite pour un budget incomplet", () => {
+      let refused = false;
+      try { aggregate([heldAsset("A")], { cash: 5000, floor: 0 }); } catch { refused = true; }
+      assert(refused, "Le solde mensuel manque");
+    });
+    const dvf = (label, fn) => test("Marché local V8.3", label, fn);
+    const header = "id_mutation,date_mutation,nature_mutation,valeur_fonciere,code_commune,nombre_lots,type_local,surface_reelle_bati,nom_commune";
+    const row = (id, price = 100000, type = "Appartement", area = 50, lots = 1, code = "33063") =>
+      '2025-' + id + ',2025-01-01,Vente,' + price + ',' + code + ',' + lots + ',' + type + ',' + area + ',"X, Y"';
+    const read = lines => {
+      const file = LolaMarket.collector("33063", "A", 52);
+      file.add(header);
+      for (const line of lines) file.add(line);
+      return file.finish();
+    };
+    dvf("Une mutation multilignes est exclue avant le tri", () => {
+      const result = read([row(1), row(2), row(3, 110000), row(1, 100000, "Dépendance", 0),
+        row(2, 100000, "Maison", 50, 0, "33100"), row(4), row(4)]);
+      assert(result.count === 1 && result.stats === null, "Dépendance, doublon ou autre commune comptée");
+    });
+    dvf("Exclure lots multiples, autres biens, VEFA et surfaces dissemblables", () => {
+      const r = read([row(1, 90000, "Appartement", 55, 2), row(2, 90000, "Maison"),
+        row(3, 90000, "Appartement", 65), row(4, 0), row(5).replace("Vente", "Vente en l’état futur d’achèvement")]);
+      assert(r.count === 0 && r.stats === null, "Vente non comparable retenue");
+    });
+    dvf("Médiane des prix unitaires, pas ratio des sommes", () => {
+      const r = read(Array.from({length: 10}, (_, i) => row(i + 1, (i + 1) * 1000 * (50 + i), "Appartement", 50 + i)));
+      assert(r.count === 10 && r.year === "2025", "Échantillon incorrect");
+      close(r.stats[1], 3250);
+      close(r.stats[2], 5500);
+      close(r.stats[3], 7750);
+    });
+    dvf("Neuf ventes ne déclenchent aucune extrapolation", () => {
+      assert(read(Array.from({length: 9}, (_, i) => row(i + 1))).stats === null, "Médiane affichée");
+    });
+    dvf("Fichiers incomplets, dates impossibles et années mélangées", () => {
+      for (const invalid of [row(1).replace("2025-01-01","2025-02-30"), row(1).replaceAll("2025","2024"),
+        "colonne manquante", row(1).slice(0,-1)]) {
+        let rejected = false;
+        try { read([row(2), invalid]); } catch { rejected = true; }
+        assert(rejected, "Fichier douteux accepté");
+      }
+    });
+    dvf("Bornes des surfaces et code INSEE corse", () => {
+      const id = LolaMarket.segment;
+      assert(id("2A004","M",49.99) === "2A004M2" && id("2A004","M",50) === "2A004M3" &&
+        id("2A004","M",65) === "2A004M4", "Tranches ambiguës");
     });
     check("Le repère de loyer n’accepte pas un tableau partiel", () => {
       let invalid = false;
