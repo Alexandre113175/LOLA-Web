@@ -7,22 +7,25 @@
   const format = () => LolaApp.format;
   const labels = { van: "VAN", irr: "TRI", gain: "Gain", cf_month: "Cash-flow / mois · an 1" };
 
-  function offer(base, price, rent, fixed = true) {
+  function offer(base, price, rent, fixed = true, works = base.inputs.works) {
     if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(rent) || rent < 0)
       throw Error("Vérifiez le prix et le loyer.");
+    if (!Number.isFinite(works) || works < 0) throw Error("Vérifiez le budget de travaux.");
     const p = base.inputs;
     return Finance.analyze({
-      ...p, price, rent,
+      ...p, price, rent, works,
+      ...(rent === p.rent ? {} : { rentProvision: undefined }),
       market_value: fixed ? base.result.market : null,
       market_before_works: fixed ? base.result.market_before_works : null,
     });
   }
 
   // Durée de vie limitée à la simulation en cours. Le mode fiscal ne change pas le bien.
-  let pending, trialDraft;
+  let pending, trialDraft, syncMarket;
+  function refreshBidMarket() { syncMarket?.(); }
   function resetOffer() {
     clearTimeout(pending);
-    trialDraft = null;
+    trialDraft = syncMarket = null;
   }
   function negotiation(base) {
     clearTimeout(pending);
@@ -31,24 +34,50 @@
     const {money, percent, signed, duration} = format();
     if (!p.price) return host.replaceChildren();
     host.innerHTML = `<h3>Tester une offre</h3>
-      <p class="caption">Projet inchangé · ${money(p.price)} · ${duration(p.horizon * 12)} · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}</p>
-      <div class="offer-search">
-        <button type="button" id="search-price" aria-controls="price-guide">Quel prix respecte mes objectifs ?</button>
-        <div id="price-guide" role="status"></div>
-      </div>
+      <p class="bid-asking">Prix demandé <strong>${money(p.price)}</strong> · hypothèse du projet</p>
       <div class="offer-pair">
         <label>Prix proposé (€)<input id="bid-value" type="number" step="0.01" value="${p.price}"></label>
-        <label>Loyer mensuel HC (€)<input id="bid-rent" type="number" step="0.01" value="${p.rent}"></label>
+        <label>Travaux initiaux (€)<input id="bid-works" type="number" step="0.01" value="${p.works}"></label>
+        <label>Loyer HC / mois (€)<input id="bid-rent" type="number" step="0.01" value="${p.rent}"></label>
       </div>
       <input id="bid" type="range" min="${p.price * .6}" max="${p.price * 1.15}" step="any"
         aria-label="Ajuster le prix proposé" value="${p.price}">
       <label class="basis">Valeur initiale du bien
         <select id="bid-mode">
-          <option value="fixed">Même bien · valeur conservée à ${money(a.market)}</option>
-          <option value="price">Valeur égale au prix proposé</option>
+          <option value="fixed">Conserver la valeur du projet</option>
+          <option value="price">Suivre le prix proposé</option>
         </select>
       </label>
-      <div id="bid-result" role="status"></div>
+      <p class="caption" id="bid-basis"></p>
+      <p class="caption" id="bid-summary"></p>
+      <div id="bid-result" role="status" aria-atomic="true"></div>
+      <div id="bid-reading">
+        <div class="bid-context">
+          <p id="bid-reference"></p>
+          <button id="bid-market" type="button">Consulter le marché local →</button>
+        </div>
+        <div class="offer-search">
+          <button type="button" id="search-price" aria-controls="price-guide">Quel prix respecte mes objectifs ?</button>
+          <div id="price-guide" role="status"></div>
+        </div>
+        <details class="detail-panel" id="bid-details">
+          <summary>Expliquer l’écart et comparer les deux valeurs de départ</summary>
+          <p id="bid-cost"></p>
+          <p id="bid-other"></p>
+          <div id="bid-table"></div>
+          <p class="caption" id="bid-explain"></p>
+        </details>
+        <details class="detail-panel" id="bid-brief">
+          <summary>Préparer ma négociation</summary>
+          <p>Relisez la note avant de la partager. Elle indique le prix, le budget de travaux et les repères disponibles. Les données du foyer et vos limites financières restent privées.</p>
+          <label>Note copiable<textarea id="bid-note" rows="10" readonly></textarea></label>
+          <div class="offer-actions">
+            <button type="button" id="bid-copy">Copier le texte</button>
+            <button type="button" id="bid-download">Télécharger le TXT</button>
+          </div>
+          <small id="bid-copy-status" role="status"></small>
+        </details>
+      </div>
       <details class="detail-panel" id="matrix">
         <summary>Croiser trois prix et trois loyers</summary>
         <label>Résultat affiché<select id="matrix-type">${Object.entries(labels).map(([k,label]) =>
@@ -61,13 +90,39 @@
       <small id="bid-status" role="status"></small>
       <button type="button" id="compare-offer" aria-haspopup="dialog" hidden>Comparer cette copie au projet →</button>`;
     const price = $("bid-value"), rent = $("bid-rent"), slider = $("bid"), mode = $("bid-mode");
+    const works = $("bid-works");
     const cache = new Map();
     let chosen;
+    syncMarket = () => {
+      if (chosen && LolaApp.state.result === base && host.contains(price)) LolaBid.renderMarket(base, chosen);
+    };
+    $("bid-market").onclick = () => {
+      LolaApp.showPage("analysis", false, "risk");
+      const box = $("local-check");
+      box.open = true;
+      box.querySelector("summary").focus({preventScroll: true});
+      box.scrollIntoView({block: "start", behavior: "instant"});
+    };
+    $("bid-download").onclick = () => {
+      if (chosen && LolaApp.state.result === base) LolaBid.download(LolaBid.memo(base, chosen));
+    };
+    $("bid-copy").onclick = async () => {
+      if (!chosen || LolaApp.state.result !== base) return;
+      const field = $("bid-note"), status = $("bid-copy-status");
+      try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = "Note copiée.";
+      } catch {
+        field.focus();
+        field.select();
+        status.textContent = "Texte sélectionné. Utilisez la commande Copier de votre appareil.";
+      }
+    };
     // La valeur explicite de l’offre survit aux changements d’onglet et d’impôt.
     // Un montant laissé identique suit sa référence si celle-ci est modifiée.
     if (trialDraft) {
       mode.value = trialDraft.mode;
-      for (const [key, el] of [["price", price], ["rent", rent]]) {
+      for (const [key, el] of [["price", price], ["rent", rent], ["works", works]]) {
         if (trialDraft[key] == null) continue;
         el.type = "text";
         el.inputMode = "decimal";
@@ -78,16 +133,22 @@
     function remember() {
       const changed = (value, initial) =>
         decimal(value) !== "" && Number(decimal(value)) === initial ? null : value;
-      trialDraft = { mode: mode.value, price: changed(price.value, p.price), rent: changed(rent.value, p.rent) };
+      trialDraft = { mode: mode.value, price: changed(price.value, p.price),
+        rent: changed(rent.value, p.rent), works: changed(works.value, p.works) };
+      $("bid-copy-status").textContent = "";
+      $("price-guide").replaceChildren();
       $("compare-offer").hidden = true;
       $("bid-status").textContent = "";
     }
     const fixed = () => mode.value === "fixed";
-    function trial(value, monthly) {
-      const key = [value, monthly, mode.value].join("/");
+    function trial(value, monthly, constant = fixed()) {
+      const raw = decimal(works.value);
+      if (!/^\d+(?:\.\d{0,2})?$/.test(raw)) throw Error("Indiquez les travaux initiaux en euros, même s’ils sont nuls.");
+      const budget = Number(raw);
+      const key = [value, monthly, constant, budget].join("/");
       if (!cache.has(key)) {
         if (cache.size >= 12) cache.delete(cache.keys().next().value);
-        cache.set(key, offer(base, value, monthly, fixed()));
+        cache.set(key, offer(base, value, monthly, constant, budget));
       }
       return cache.get(key);
     }
@@ -115,10 +176,23 @@
       $("matrix-table").innerHTML = `<table><thead><tr><th>Prix ∕ loyer HC</th>${rents.map(n =>
         `<th scope="col">${money(n)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
     }
+    function compareModes() {
+      if (!$("bid-details").open || !chosen) return;
+      const other = $("bid-other");
+      try {
+        const alt = trial(chosen.inputs.price, chosen.inputs.rent, !fixed()).result;
+        const delta = alt.gain - chosen.result.gain;
+        other.textContent = (fixed() ? "Si la valeur suit le prix proposé" : "Si la valeur du projet est conservée") +
+          ", l’enrichissement atteint " + signed(alt.gain) + " (" + signed(delta) +
+          " par rapport à l’essai affiché). Même loyer et même budget de travaux.";
+      } catch { other.textContent = "L’autre hypothèse de valeur est indisponible."; }
+    }
+    $("bid-details").ontoggle = compareModes;
     function refresh() {
       clearTimeout(pending);
       if (!host.contains(price)) return;
       const out = $("bid-result");
+      out.removeAttribute("aria-busy");
       const x = decimal(price.value), y = decimal(rent.value);
       try {
         if (![x,y].every(v => /^\d+(?:\.\d{0,2})?$/.test(v))) throw Error("Indiquez le prix et le loyer en euros.");
@@ -130,27 +204,14 @@
         slider.max = Math.max(p.price * 1.15, Number(x));
         slider.value = x;
         slider.setAttribute("aria-valuetext", money(Number(x)));
-        const figures = [
-          ["Enrichissement", signed(v.gain)], ["Écart avec le projet", signed(v.gain - a.gain)],
-          ["TRI investisseur", percent(v.irr)], ["VAN à " + percent(p.required_return), signed(v.van)],
-          ["Cash-flow / mois · an 1", signed(v.cf_month)], ["Pic d’effort", money(v.worst_effort)],
-          ["Seuil de revente", v.be === null ? "Non atteint" : duration(v.be) + (v.be > p.horizon * 12 ? " · hors horizon" : "")],
-          ["Endettement", p.salary ? percent(data.borrowing.debt_ratio) : "Revenus à vérifier"],
-        ];
-        out.innerHTML = `<dl class="bid-grid">${figures.map(([k,v]) =>
-          `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
-        const status = document.createElement("p");
-        const check = LolaScenarios.assess(data);
-        const gap = v.worst_effort - p.effort_target;
-        const extra = check.notes.filter(note => !note.startsWith("Pic supérieur"));
-        status.textContent = [check.objective ? "Rendement cible atteint" : "Sous le rendement cible",
-          gap > 0.00001 ? "Pic supérieur de " + (gap < 0.5 ? "moins de 1 €" : money(gap)) +
-            " à votre plafond" : "Effort dans la limite",
-          ...extra].join(" · ");
-        out.append(status);
+        LolaBid.render(base, data, fixed());
+        $("bid-reading").hidden = false;
+        compareModes();
         $("keep-bid").disabled = false;
       } catch (e) {
         chosen = null;
+        $("bid-reading").hidden = true;
+        $("bid-basis").textContent = $("bid-summary").textContent = $("bid-note").value = "";
         out.textContent = e.message;
         $("keep-bid").disabled = true;
       }
@@ -158,15 +219,21 @@
     function schedule() {
       clearTimeout(pending);
       remember();
+      chosen = null;
       $("keep-bid").disabled = true;
-      pending = setTimeout(refresh, 120);
+      $("bid-note").value = "";
+      $("bid-result").setAttribute("aria-busy", "true");
+      pending = setTimeout(() => {
+        refresh();
+        matrix();
+      }, 120);
     }
-    price.oninput = rent.oninput = schedule;
+    price.oninput = rent.oninput = works.oninput = schedule;
     slider.oninput = () => {
       price.value = Math.max(1, Math.round(Number(slider.value))).toString();
       schedule();
     };
-    mode.onchange = () => { schedule(); matrix(); };
+    mode.onchange = schedule;
     $("matrix-type").onchange = matrix;
     $("matrix").ontoggle = matrix;
     $("matrix-table").onclick = e => {
@@ -182,6 +249,7 @@
       mode.value = "fixed";
       price.value = String(p.price);
       rent.value = String(p.rent);
+      works.value = String(p.works);
       remember();
       refresh();
       matrix();
@@ -201,8 +269,10 @@
         compare.onclick = () => LolaProjects.compareOffer(saved.id, compare);
       } catch (e) { $("bid-status").textContent = e.message; }
     };
-    // La recherche part du projet, jamais du dernier essai non enregistré.
+    // Garder les bornes autour du prix demandé et la valeur du bien fixe,
+    // en tenant compte du loyer et des travaux réellement testés.
     function suggest() {
+      if (!chosen) return;
       const host = $("price-guide");
       host.replaceChildren();
       if (!p.initial_liquidity || !(p.salary || p.confirmedZeros?.includes("salary"))) {
@@ -210,18 +280,19 @@
         return;
       }
       try {
-        const terms = Finance.feasibleTerms(p);
+        const budget = chosen.inputs.works, monthly = chosen.inputs.rent;
+        const terms = Finance.feasibleTerms({ ...p, works: budget, rent: monthly });
         const value = terms.price;
         const equity = terms.equity === null ? "Aucun apport compatible repéré au prix initial."
           : "Au prix initial, apport minimal repéré de " + money(terms.equity) + ".";
         const scope = document.createElement("p");
-        const missing = LolaApp.reviewFields(p, a).filter(([key]) => key !== "salary");
+        const missing = LolaApp.reviewFields(chosen.inputs, chosen.result).filter(([key]) => key !== "salary");
         scope.textContent = (missing.length ? "Estimation provisoire. Vérifiez les montants à zéro dans Projet. " : "") +
-          "Loyer du projet " + money(p.rent) + " HC, apport prévu " + money(a.equity) +
+          "Loyer testé " + money(monthly) + " HC, travaux " + money(budget) + ", apport prévu " + money(p.equity) +
           ", valeur initiale maintenue à " + money(a.market) + ".";
         host.append(scope);
         if (value > 0) {
-          const candidate = offer(base, value, p.rent, true);
+          const candidate = offer(base, value, monthly, true, budget);
           const verdict = LolaScenarios.assess(candidate);
           const summary = document.createElement("p");
           const amount = document.createElement("strong");
@@ -231,7 +302,7 @@
             " VAN " + signed(candidate.result.van) + ", pic mensuel " + money(candidate.result.worst_effort) + ".");
           // Le point suivant décrit une contrainte locale, jamais une preuve de maximum global.
           if (value + 1 <= p.price * 1.5) {
-            const next = offer(base, value + 1, p.rent, true);
+            const next = offer(base, value + 1, monthly, true, budget);
             const failure = next.objectives.checks.find(c => !c.passed);
             if (failure) summary.append(" À un euro de plus, l’objectif « " +
               failure.label.toLowerCase() + " » n’est plus respecté avant arrondi.");
@@ -240,11 +311,11 @@
           const use = document.createElement("button");
           use.type = "button";
           use.id = "preview-price";
-          use.textContent = "Tester ce prix et le loyer du projet ↓";
+          use.textContent = "Tester ce prix à valeur fixe ↓";
           use.onclick = () => {
             mode.value = "fixed";
             price.value = String(value);
-            rent.value = String(p.rent);
+            rent.value = String(monthly);
             remember();
             refresh();
             matrix();
@@ -336,7 +407,7 @@
   async function localIndex() {
     if (!rents) {
       if (location.protocol === "file:") throw Error("Fichier local");
-      rents = fetch("./loyers-2025.json?v=8.0.0").then(r => {
+      rents = fetch("./loyers-2025.json?v=9.0.0").then(r => {
         if (!r.ok) throw Error("Référentiel indisponible");
         return r.json();
       }).then(rentIndex).catch(error => {
@@ -351,37 +422,14 @@
     const fallback = $("rent-fallback"), file = $("rent-file");
     let sequence = 0;
     field.value = p.city || "";
-    function show(row) {
-      const [city, code, value, expanded] = row;
-      out.replaceChildren();
-      function line(label, amount) {
-        const line = document.createElement("span");
-        line.className = "rent-row";
-        const amountText = document.createElement("strong");
-        amountText.textContent = format().number(amount) + " €/m²";
-        line.append(label, amountText);
-        out.append(line);
-      }
-      function note(text) {
-        const el = document.createElement("small");
-        el.textContent = text;
-        out.append(el);
-      }
-      out.append(city + " (" + code + ") · " + (expanded ? "Zone élargie" : "Commune ou arrondissement"));
-      line("Repère mensuel CC", value);
-      if (p.surface > 0 && p.rent > 0 && Number.isFinite(p.rentProvision)) {
-        line("Projet mensuel CC", (p.rent + p.rentProvision) / p.surface);
-        note("Charges comprises. Vérifiez la surface, le quartier et le type de location avant de conclure.");
-      } else if (p.rent > 0 && !Number.isFinite(p.rentProvision)) {
-        note("Votre loyer est hors charges. Renseignez les charges de l’annonce pour comparer deux montants charges comprises (CC).");
-      } else if (!p.surface) {
-        note("La surface habitable est nécessaire pour comparer les montants au m².");
-      }
-      if (/^\d{5}$/.test(field.value.trim()))
-        note("Vérifiez la commune affichée. Un code postal peut désigner une autre commune à l’INSEE.");
+    const study = LolaMarket.bind(p);
+    function show(row, unambiguous = true) {
+      const match = unambiguous && !/^\d{5}$/.test(field.value.trim()) && normalize(p.city || "") === normalize(field.value);
+      study.select(row, match);
     }
     async function lookup() {
       const request = ++sequence;
+      study.clear();
       const input = field.value.trim();
       choices.replaceChildren();
       choices.hidden = true;
@@ -402,8 +450,8 @@
           choices.hidden = false;
           choices.onchange = () => {
             const row = index.codes.get(choices.value);
-            if (row) show(row);
-            else out.textContent = "Choisissez une commune ou un arrondissement.";
+            if (row) show(row, false);
+            else { study.clear(); out.textContent = "Choisissez une commune ou un arrondissement."; }
           };
           return;
         }
@@ -442,35 +490,26 @@
     const box = $("local-check");
     const host = $("market-data");
     const hasReference = Number.isFinite(p.referenceSqm) && p.referenceSqm > 0;
-    const target = /^[EFG]$/.test(p.dpe) ? {G:2025, F:2028, E:2034}[p.dpe] : null;
     host.innerHTML = `<h3>Prix et loyer du projet</h3>
       <p>${p.surface ? number(p.price / p.surface) + " €/m² à l’achat · " + number(p.rent / p.surface) +
         " €/m² par mois hors charges." : "Indiquez la surface dans Acquisition pour calculer les montants au m²."}</p>
-      <p>${hasReference && p.surface ? "Écart à votre référence de ventes de " + money(p.referenceSqm) + "/m² · " +
-        percent(100 * (p.price / p.surface / p.referenceSqm - 1)) + ". " : ""}Vérifiez les ventes comparables sur
-        <a href="https://explore.data.gouv.fr/fr/immobilier" target="_blank" rel="noopener noreferrer">DVF</a>.
-        Dans Acquisition, indiquez la médiane des prix au m² de ventes récentes du même secteur, de surface et de nature proches. Écartez les ventes groupées.</p>
-      <h3>Repère locatif · ANIL 2025</h3>
-      <label>Commune ou code INSEE<input type="text" id="rent-city" autocomplete="off" placeholder="Bordeaux, Paris 11e, 33063…" aria-describedby="rent-hint"></label>
-      <small id="rent-hint">Saisissez le nom de la ville ou le code INSEE. Évitez les codes postaux.</small>
-      <select id="rent-choices" hidden aria-label="Choisir la commune ou l’arrondissement"></select>
-      <div id="rent-local" role="status"></div>
-      <button id="rent-setup" type="button" hidden></button>
+      ${hasReference && p.surface ? "<p>Écart à votre référence manuelle de " + money(p.referenceSqm) + "/m² · " +
+        percent(100 * (p.price / p.surface / p.referenceSqm - 1)) + ".</p>" : ""}
+      ${LolaMarket.markup}
       <div id="rent-fallback" hidden>
         <p>Sur le site, placez <code>loyers-2025.json</code> à côté de <code>index.html</code>, puis réessayez. Si vous avez ouvert la page depuis votre ordinateur, chargez directement ce fichier pour la session.</p>
         <label>Fichier de loyers de LOLA<input id="rent-file" type="file" accept=".json,application/json"></label>
         <button type="button" id="retry-rent">Réessayer</button>
       </div>
-      <p class="caption">Loyer d’annonce estimé pour un appartement de 52 m² loué vide au 3ᵉ trimestre 2025, charges comprises. Une zone élargie regroupe des communes.
-        Ce repère ne fixe ni le loyer hors charges ni le plafond légal.
+      <p class="caption">Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin.
+        Ce repère ne fixe ni le loyer hors charges ni le plafond légal.</p>
+      <details class="dvf-method">
+        <summary>Fiabilité et sources des loyers</summary>
+        <p>Une zone élargie regroupe plusieurs communes. Le R² ajusté décrit la part des variations expliquée par le modèle. L’ANIL invite à la prudence sous 0,5, avec moins de 30 observations dans la commune ou un intervalle de prédiction très large. Les nombres publiés correspondent aux observations du modèle, sans garantir autant de logements distincts.</p>
+        <a href="./loyers-2025.json" download="loyers-2025.json">Télécharger les loyers 2025 · appartements</a> ·
         <a href="https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/" target="_blank" rel="noopener noreferrer">Méthode et données</a> ·
-        <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1314" target="_blank" rel="noopener noreferrer">Encadrement des loyers</a></p>
-      <h3>Location et énergie</h3>
-      <p>${target ? "Classe " + p.dpe + " · échéance de décence en métropole en " + target +
-        ". Vérifiez le bail et les exceptions. Prévoyez les travaux et la vacance dans Exploitation." :
-        "Vérifiez la classe du logement et les travaux de copropriété avant de valider la projection."}
-        Le modèle ne suspend pas les loyers automatiquement.
-        <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F16096" target="_blank" rel="noopener noreferrer">Décence énergétique</a> ·
+        <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1314" target="_blank" rel="noopener noreferrer">Encadrement des loyers</a></details>
+      <p class="caption">Consultez les risques de la parcelle sur
         <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener noreferrer">Géorisques</a></p>`;
     const setup = $("rent-setup");
     const needsRent = !Number.isFinite(p.rentProvision);
@@ -486,5 +525,5 @@
     };
     bindMarket(box, p);
   }
-  window.LolaTools = Object.freeze({ negotiation, resetOffer, offer, market, splitRent, rentIndex, rentMatches });
+  window.LolaTools = Object.freeze({ negotiation, resetOffer, refreshBidMarket, offer, market, splitRent, rentIndex, rentMatches });
 })();
