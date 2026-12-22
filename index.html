@@ -5,24 +5,27 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=10.0.0" />
-    <link rel="stylesheet" href="studio.css?v=10.0.0" media="screen" />
+    <link rel="stylesheet" href="style.css?v=11.0.0" />
+    <link rel="stylesheet" href="studio.css?v=11.0.0" media="screen" />
     <link rel="preload" href="assets/paris.webp" as="image" />
-    <script defer src="fiscality.js?v=10.0.0"></script>
-    <script defer src="finance.js?v=10.0.0"></script>
-    <script defer src="storage.js?v=10.0.0"></script>
-    <script defer src="charts.js?v=10.0.0"></script>
-    <script defer src="scenarios.js?v=10.0.0"></script>
-    <script defer src="market.js?v=10.0.0"></script>
-    <script defer src="bid.js?v=10.0.0"></script>
-    <script defer src="energy.js?v=10.0.0"></script>
-    <script defer src="tools.js?v=10.0.0"></script>
-    <script defer src="studio.js?v=10.0.0"></script>
-    <script defer src="app.js?v=10.0.0"></script>
-    <script defer src="interface.js?v=10.0.0"></script>
-    <script defer src="portfolio.js?v=10.0.0"></script>
-    <script defer src="projects.js?v=10.0.0"></script>
-    <script defer src="tests.js?v=10.0.0"></script>
+    <script defer src="fiscality.js?v=11.0.0"></script>
+    <script defer src="finance.js?v=11.0.0"></script>
+    <script defer src="storage.js?v=11.0.0"></script>
+    <script defer src="charts.js?v=11.0.0"></script>
+    <script defer src="scenarios.js?v=11.0.0"></script>
+    <script defer src="market.js?v=11.0.0"></script>
+    <script defer src="bid.js?v=11.0.0"></script>
+    <script defer src="energy.js?v=11.0.0"></script>
+    <script defer src="tools.js?v=11.0.0"></script>
+    <script defer src="studio.js?v=11.0.0"></script>
+    <script defer src="workbook.js?v=11.0.0"></script>
+    <script defer src="credit.js?v=11.0.0"></script>
+    <script defer src="resistance.js?v=11.0.0"></script>
+    <script defer src="app.js?v=11.0.0"></script>
+    <script defer src="interface.js?v=11.0.0"></script>
+    <script defer src="portfolio.js?v=11.0.0"></script>
+    <script defer src="projects.js?v=11.0.0"></script>
+    <script defer src="tests.js?v=11.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -156,7 +159,7 @@
       <div id="tax-summary">
         <details id="tax-context" hidden>
           <summary><span id="tax-context-title"></span></summary>
-          <small id="tax-calculation"></small>
+          <div id="tax-calculation"></div>
         </details>
         <div id="tax-warning" hidden>
           <span id="tax-message" role="status"></span>
@@ -195,6 +198,8 @@
                 />
               </svg>
             </button>
+            <button class="tool" type="button" id="mode-help" aria-label="Comprendre les deux modes fiscaux"
+              title="Comprendre les deux modes fiscaux" aria-haspopup="dialog">?</button>
           </div>
         </div>
         <div id="settings-panel">
@@ -389,6 +394,20 @@
           </section>
         </div>
       </section>
+      <dialog id="mode-guide" aria-labelledby="mode-title">
+        <div class="dialog-header">
+          <h2 id="mode-title">Que change la fiscalité ?</h2>
+          <button class="icon-button" type="button" id="mode-close" aria-label="Fermer">×</button>
+        </div>
+        <p>Dans les deux modes, LOLA tient compte des loyers encaissés, des charges du bien, de la taxe foncière renseignée et du crédit.</p>
+        <dl class="mode-notes">
+          <div><dt>Avant fiscalité</dt><dd>Vous mesurez la trésorerie et le gain sans l’impôt sur les loyers ni celui sur la vente.</dd></div>
+          <div><dt>Après fiscalité</dt><dd>LOLA intègre l’impôt supplémentaire ou l’économie d’impôt du foyer, les prélèvements sociaux et, si vous revendez, la fiscalité de cession.</dd></div>
+        </dl>
+        <div id="mode-example"></div>
+        <p class="caption">Le rendement brut et le montant emprunté restent identiques. Le calcul de l’impôt personnel reste accessible séparément.</p>
+        <button class="button-primary" id="mode-configure" type="button">Régime et revenus →</button>
+      </dialog>
       <dialog id="tax-dialog" aria-labelledby="tax-title" class="metric-dialog">
         <div class="dialog-header">
           <h2 id="tax-title">Revenus et fiscalité</h2>
@@ -397,16 +416,16 @@
         <form id="tax-form" novalidate>
           <section id="ir-property">
             <h3 tabindex="-1">Comment louez-vous le bien ?</h3>
-            <p>Location longue durée en direct, hors tourisme, SCI et LMP.</p>
+            <p>Location longue durée en direct en France métropolitaine, hors tourisme, SCI et LMP.</p>
             <div class="lease-switch" role="group" aria-label="Type de location">
               <button type="button" data-lease="bare">Location nue</button>
               <button type="button" data-lease="furnished">Meublée · LMNP</button>
             </div>
             <div id="regime-options" role="group" aria-label="Régime locatif">
-              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Abattement de 30 %</span>Pour des recettes foncières du foyer jusqu’à 15 000 € par an, sauf exclusions.</button>
-              <button type="button" data-regime="real"><strong>Réel foncier</strong><span>Charges et intérêts déductibles</span>À étudier si les frais admis dépassent le forfait. Option en principe pour trois ans.</button>
-              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Abattement de 50 %</span>Longue durée · plafond 2026 de 83 600 € à vérifier sur les deux années précédentes.</button>
-              <button type="button" data-regime="lmnp"><strong>LMNP réel</strong><span>Charges et amortissements</span>Comptabilité à prévoir. Les amortissements peuvent augmenter la plus-value imposable.</button>
+              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Forfait de 30 %</span>Jusqu’à 15 000 € par an de loyers hors charges pour le foyer, sauf exclusions.</button>
+              <button type="button" data-regime="real"><strong>Réel foncier</strong><span>Charges réelles</span>Déduisez les frais et intérêts admis. L’option engage en principe trois ans.</button>
+              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Forfait de 50 %</span>Plafond 2026 de 83 600 € sur au moins une des deux années précédentes.</button>
+              <button type="button" data-regime="lmnp"><strong>LMNP réel</strong><span>Frais et amortissements</span>Comptabilité à prévoir. La plus-value imposable peut augmenter à la vente.</button>
             </div>
             <div hidden>
               <select name="lease" aria-label="Type de location"><option value=""></option><option value="bare">Nue</option><option value="furnished">Meublée</option></select>
@@ -414,10 +433,10 @@
             </div>
             <p id="regime-guide" aria-live="polite"></p>
             <details id="regime-terms"><summary>Conditions, limites et revente</summary><div id="ir-lesson"></div></details>
-            <button type="button" class="button-primary" id="to-home">Estimer avec mes revenus →</button>
-            <button type="button" id="reuse-tax" hidden>Utiliser mon foyer enregistré et voir la synthèse →</button>
+            <button type="button" class="button-primary" id="to-home">Renseigner mon foyer →</button>
+            <button type="button" id="reuse-tax" hidden>Voir la synthèse avec mon foyer enregistré →</button>
             <button type="button" id="home-only">Calculer uniquement mon impôt sur le revenu</button>
-            <p class="caption">France métropolitaine · barème 2026 sur les revenus 2025, supposé constant.</p>
+            <p class="caption">Barème 2026 sur les revenus 2025, supposé constant.</p>
           </section>
           <div id="ir-selected" hidden><button type="button" id="to-regime">← Modifier le régime</button><span id="chosen-regime"></span></div>
           <section id="ir-home">
@@ -425,7 +444,7 @@
             <p id="home-help">Utilisez le net imposable de votre fiche de paie. LOLA calcule le supplément d’impôt lié au bien.</p>
             <div class="lease-switch" id="method-tabs" role="group" aria-label="Calcul de l’impôt">
               <button type="button" data-method="auto">Mes revenus</button>
-              <button type="button" data-method="manual">Taux marginal connu</button>
+              <button type="button" data-method="manual">Je connais ma tranche</button>
             </div>
             <div class="tax-grid" hidden>
               <label class="ir-full"
@@ -552,7 +571,7 @@
                 </details>
               </details>
               <details id="ir-personal-result">
-                <summary>Mon impôt hors projet et ma tranche</summary>
+                <summary>Mon impôt sans ce bien</summary>
                 <div id="ir-live" aria-live="polite"></div>
               </details>
               <button id="ir-save" type="button">Enregistrer mes revenus sans choisir de bien</button>
@@ -569,10 +588,9 @@
                 </select></label
               >
               <p>
-                Retrouvez le taux marginal sur votre avis d’impôt. C’est le taux de la dernière tranche de
-                revenu, distinct de votre taux moyen et du prélèvement à la source. Cette méthode rapide
-                applique ce taux à toute la base locative et conserve l’IR manuel du budget. Elle ignore les
-                changements de tranche et la décote.
+                Sur votre avis d’impôt, cherchez le taux de la dernière tranche de revenu.
+                Le taux de prélèvement à la source est différent. La simulation garde l’IR manuel du budget
+                et applique la tranche à toute la base locative, sans changement de tranche ni décote.
               </p>
             </div>
           </section>
@@ -588,11 +606,11 @@
             </button>
           </div>
           <details id="ir-review">
-            <summary>Comprendre l’écart et la revente</summary>
+            <summary>Détail du calcul et de la revente</summary>
             <div id="ir-result"></div>
           </details>
           <small class="ir-note"
-            >Vos revenus restent sur cet appareil et figurent dans l’export JSON. La fiche A4 les omet.</small
+            >Revenus conservés sur cet appareil et dans l’export JSON. Ils sont exclus de la fiche A4.</small
           >
         </form>
 
@@ -637,9 +655,9 @@
           </p>
         </details>
         <details class="detail-panel">
-          <summary>Références · 17 décembre 2026</summary>
+          <summary>Sources officielles et dates</summary>
           <p>
-            CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
+            Barème, régimes locatifs, prélèvements et vente revus le 22 décembre 2026. CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
             l’éligibilité avant décision.
           </p>
           <ul>
@@ -967,21 +985,14 @@
                 <p>Trésorerie locative après charges et crédit</p>
               </div>
             </div>
-            <div id="lead-operating" class="reading-lead"></div>
+            <div id="operating-statement"></div>
             <button type="button" class="expense-access" id="open-expenses" aria-haspopup="dialog">
-              <span>Sorties mensuelles <small id="expense-period"></small></span>
+              <span>Fiche des dépenses <small id="expense-period"></small></span>
               <strong id="expense-monthly"></strong>
-              <span class="expense-link">Détail A4 →</span>
+              <span class="expense-link">Page 2 · A4 →</span>
             </button>
-            <div id="self-financing"></div>
-            <details class="detail-panel unpack">
-              <summary>Recettes et dépenses par période</summary>
-              <div id="operating-statement"></div>
-
-            <div id="cashflow-reading"></div>
-            </details>
-            <details class="detail-panel">
-              <summary>Évolution de la trésorerie</summary>
+            <details class="detail-panel" id="flow-history">
+              <summary>Consulter la courbe annuelle</summary>
               <div id="cashflow-evolution-chart" class="chart-container"></div>
             </details>
           </section>
@@ -1050,13 +1061,28 @@
           <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
         </div>
         <nav class="analysis-navigation" aria-label="Analyses">
-          <button data-analysis="performance">Performance</button
-          ><button data-analysis="scenarios">Scénarios</button
-          ><button data-analysis="accounts">Flux et coûts</button
-          ><button data-analysis="risk">Risques et revente</button
-          ><button data-analysis="optimization">Optimisation</button
-          ><button data-analysis="strategy">Résidence principale</button>
+          <button data-analysis="performance">Rendement</button>
+          <button data-analysis="funding">Achat et crédit</button>
+          <button data-analysis="accounts">Trésorerie</button>
+          <button data-analysis="sale">Revente</button>
+          <button data-analysis="risk">Risques</button>
+          <button data-analysis="scenarios">Scénarios</button>
+          <button data-analysis="optimization">Optimisation</button>
+          <button data-analysis="strategy">Résidence principale</button>
         </nav>
+        <section id="analysis-funding" hidden class="financial-section">
+          <h2>Comment couvrir le coût initial ?</h2>
+          <div id="funding-bridge"></div>
+          <section id="credit-plan" class="decision-module" tabindex="-1"></section>
+        </section>
+        <section id="analysis-sale" hidden class="financial-section">
+          <h2>Quelle valeur à la sortie ?</h2>
+          <div id="exit-bridge"></div>
+          <div id="resale-statement"></div>
+          <details class="detail-panel"><summary>Comparer les seuils de valorisation</summary>
+            <div id="resale-risk-chart"></div>
+          </details>
+        </section>
         <section id="analysis-scenarios" hidden aria-labelledby="scenarios-title" class="financial-section">
           <div class="scenario-head">
             <h2 id="scenarios-title" tabindex="-1">Sensibilité du projet</h2>
@@ -1149,14 +1175,15 @@
           </div>
         </section>
         <section id="analysis-accounts" hidden class="financial-section">
-          <h2>Comptes du projet</h2>
+          <h2>Comment évolue la trésorerie ?</h2>
+          <div id="annual-cash"></div>
+          <div id="ledger-host"><div id="expert"></div></div>
           <nav class="cross-links" aria-label="Accéder aux tableaux de synthèse">
             <button data-scroll="section-acquisition">Acquisition et crédit →</button
             ><button data-scroll="section-operating">Exploitation →</button
             ><button data-scroll="section-wealth">Revente et patrimoine →</button
             ><button data-scroll="section-personal">Budget →</button>
           </nav>
-          <div id="ledger-host"><div id="expert"></div></div>
         </section>
         <section id="investment-diagnostic" class="financial-section">
           <div class="section-heading">
@@ -1211,7 +1238,7 @@
             <div class="section-heading">
               <span class="section-number">01</span>
               <div>
-                <h2>Risques</h2>
+                <h2>Quels risques pour le projet ?</h2>
                 <p>Sensibilité et scénarios</p>
               </div>
             </div>
@@ -1223,6 +1250,8 @@
               <summary id="energy-title">DPE · bail et rénovation</summary>
               <div id="energy-content"></div>
             </details>
+            <section class="decision-module" id="arrears" tabindex="-1"></section>
+            <h3>Et si plusieurs aléas se cumulent ?</h3>
             <div id="risk-controls"></div>
             <div id="risk-outlook"></div>
             <div id="risk-sensitivity"></div>
@@ -1231,8 +1260,7 @@
             <div id="scenario-reading"></div>
             <div id="risk-reserve"></div>
             <div id="liquidity-reading"></div>
-            <div id="resale-statement"></div>
-            <div id="resale-risk-chart"></div>
+
           </section>
         </div>
         <div id="analysis-optimization" hidden>
@@ -1266,7 +1294,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V10.0.0</span>
+        <span id="app-version">V11.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1297,6 +1325,7 @@
       <p id="library-status" role="status"></p>
       <div id="library-main">
         <div id="library-switch">
+          <button type="button" id="multi-mode" hidden>Comparer jusqu’à 4 projets</button>
           <button type="button" id="open-holdings" hidden>Portefeuille</button>
           <button type="button" id="pair-mode">Comparer les projets</button>
         </div>
@@ -1360,6 +1389,7 @@
           <div id="saved-report"></div>
         </section>
       </div>
+      <section id="multi-panel" aria-label="Comparaison à durée identique" hidden></section>
       <section id="holdings" aria-label="Biens détenus" hidden></section>
       <section id="transfer" hidden aria-label="Transfert de simulations">
         <button type="button" id="transfer-back">← Mes simulations</button>

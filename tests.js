@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V10.0.0
+   Web V11.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "10.0.0";
+  const VERSION = "11.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V10.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V11.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Fiscalité · salaires mensuels et annuels équivalents", () => {
       const month = Fiscality.household({ period: "monthly", wage: 3000.5 });
@@ -2506,7 +2506,84 @@
        12 — EXÉCUTION DES TESTS
        ===================================================== */
 
-  // L'axe du graphique va du mois d'achat à l'horizon choisi.
+  function testFiscalReading() {
+    const sample = { price: 120000, equity: 120000, horizon: 2, rent: 1000, sell: true,
+      afterTax: true, fiscal: { regime: "micro", tmi: 30 } };
+    // Vérification indépendante de la reconstitution des montants avant impôt.
+    function compare(changes) {
+      const p = { ...sample, ...changes };
+      const ref = Finance.projection({ ...p, afterTax: false });
+      const after = Finance.projection(p);
+      const t = LolaApp.taxReading(after);
+      close(t.beforeMonth, ref.cf_month);
+      close(t.afterMonth, after.cf_month);
+      close(t.beforeGain, ref.gain);
+      close(t.afterGain, after.gain);
+      close(t.gainChange, after.gain - ref.gain);
+      close(t.rentChange + (t.saleChange ?? 0), t.gainChange);
+      return t;
+    }
+    test("Lecture fiscale", "Aucun résultat simulé sans activation ou sans prix", () => {
+      assert(LolaApp.taxReading(Finance.projection({ ...sample, afterTax: false })) === null, "Fiscalité inactive");
+      assert(LolaApp.taxReading({ inputs: { afterTax: true, price: 0 } }) === null, "Bien absent");
+    });
+    test("Lecture fiscale", "Micro-foncier, moyenne de la première année et cumul", () => {
+      const t = compare({});
+      close(t.monthlyChange, -1000 * .7 * .472);
+      close(t.rentChange, -24000 * .7 * .472);
+      close(t.saleChange, 0);
+    });
+    test("Lecture fiscale", "Déficit imputé, économie signée et bien conservé", () => {
+      const t = compare({ sell: false, rent: 0, works: 9000,
+        fiscal: { regime: "real", tmi: 30, globalIncome: 40000, eligibleWorks: 9000 } });
+      assert(t.monthlyChange > 0 && t.rentChange > 0, "Économie fiscale inversée");
+      assert(t.saleChange === null, "Vente fictive");
+    });
+    test("Lecture fiscale", "LMNP, charges maintenues et cession imposable", () => {
+      const t = compare({ horizon: 4, growth: 10,
+        fiscal: { regime: "lmnp", tmi: 30, accounting: 420, cfe: 250 } });
+      assert(t.saleChange < 0, "Impôt de cession absent");
+    });
+  }
+
+  function testPeriods() {
+    const d = Finance.analyze({
+      price: 120000, equity: 120000, horizon: 2, rent: 1000, rent_growth: 10,
+      charges: 100, capex_events: [[2, 2400], [3, 9000]],
+    });
+    const read = (period, year) => LolaApp.cashStatement(d.inputs, d.result, period, year);
+    test("Flux par période", "Loyer révisé et travaux de deuxième année", () => {
+      close(read("monthly", 1).cash, 900);
+      close(read("monthly", 2).cash, 800);
+      close(read("annual", 2).rent, 13200);
+      close(read("annual", 2).capex, 2400);
+      close(read("annual", 2).cash, 9600);
+    });
+    test("Flux par période", "Moyennes et cumul hors travaux après la vente", () => {
+      close(read("monthly", 0).cash, 850);
+      close(read("annual", 0).cash, 10200);
+      close(read("cumulative", 0).cash, 20400);
+      close(read("monthly", 0).expenses.reduce((sum, [, v]) => sum + v, 0), 100);
+    });
+    test("Flux par période", "Fin de crédit et fiscalité sur des années différentes", () => {
+      const t = Finance.analyze({ price: 120000, rate: 0, years: 10, rent: 1000,
+        afterTax: true, fiscal: { regime: "micro", tmi: 30 }, horizon: 12 });
+      const y = n => LolaApp.cashStatement(t.inputs, t.result, "annual", n);
+      close(y(10).principal, 12000);
+      close(y(11).principal, 0);
+      close(y(11).incomeTax, 12000 * .7 * .472);
+      close(y(11).cash - y(10).cash, 12000);
+    });
+    test("Fiche A4", "Postes vides masqués, travaux futurs conservés", () => {
+      const html = LolaProjects.sheetHTML(d);
+      assert(!html.includes("Assurance emprunteur") && !html.includes("Frais bancaires"), "Poste nul imprimé");
+      assert(html.includes("Travaux exceptionnels") && html.includes("Sans emprunt"), "Poste actif absent");
+      assert(!/,00\s*€/.test(html), "Décimales superflues");
+      assert(/12,50/.test(LolaProjects.precise(12.5)), "Centimes perdus");
+    });
+  }
+
+  // La courbe va du mois d’achat à l’horizon choisi.
   function testStudio() {
     if (!window.LolaStudio) return;
     for (const sell of [true, false]) {
@@ -2548,6 +2625,95 @@
     testIntegratedProjects();
     testSimplification();
     testStudio();
+    testPeriods();
+    testFiscalReading();
+    test("Reprise", "Échéancier synchronisé après modification de prix puis de durée", () => {
+      const host = document.createElement("section");
+      const base = { price: 120000, years: 5, horizon: 2 };
+      LolaCredit.render(Finance.analyze(base), host);
+      host.querySelector("#credit-step").value = "1";
+      host.querySelector("#credit-scope").value = "held";
+      LolaCredit.render(Finance.analyze({ ...base, price: 144000 }), host);
+      close(host.querySelectorAll("tbody tr").length, 24);
+      assert(host.querySelector("#credit-caption").textContent.includes("24 mois sur 60"), "Horizon incorrect");
+      LolaCredit.render(Finance.analyze({ ...base, horizon: 7 }), host);
+      close(host.querySelectorAll("tbody tr").length, 60);
+      assert(host.querySelector("#credit-scope").value === "all", "Durée devenue impossible");
+    });
+    test("Reprise", "Scénario d’impayé préservé et dates devenues impossibles signalées", () => {
+      const box = document.createElement("section");
+      const base = { price: 120000, years: 5, horizon: 2, rent: 800 };
+      LolaResistance.render(Finance.analyze(base), box);
+      const fields = box.querySelector("form").elements;
+      fields.start.value = "10";
+      fields.months.value = "6";
+      fields.delay.value = "3";
+      LolaResistance.render(Finance.analyze({ ...base, rent: 900 }), box);
+      assert(box.querySelector('[role="status"]').textContent.includes("mois 18"), "Règlement perdu");
+      LolaResistance.render(Finance.analyze({ ...base, horizon: 1 }), box);
+      assert(box.querySelector('[role="status"]').textContent.includes("Vérifiez"), "Dépassement ignoré");
+    });
+    test("Impayés", "Revenu nul confirmé et liquidités connues", () => {
+      const d = Finance.analyze({ price: 100000, equity: 100000, horizon: 1, living: 500,
+        initial_liquidity: 101200, salary: 0, confirmedZeros: ["salary"] });
+      const t = LolaResistance.simulate(d, 1, 1, 0);
+      assert(t.known && t.first === 3, "Réserve du foyer ignorée");
+      close(t.minimum, -4800);
+    });
+    test("Comparaison multiple", "Référence, sens des écarts, durée et non-mutation", () => {
+      const base = { price: 100000, equity: 100000, rent: 500, horizon: 10, sell: true };
+      const inputs = [base, { ...base, horizon: 5, rent: 600 }, { ...base, sell: false },
+        { ...base, afterTax: true, fiscal: { regime: "micro", tmi: 11 } }];
+      const original = JSON.stringify(inputs);
+      const m = LolaProjects.compareMany(inputs);
+      close(m.columns[1].delta, 12000);
+      assert(m.columns[1].durationChanged && m.columns[1].d.inputs.horizon === 10, "Horizon incohérent");
+      assert(m.columns[2].delta === null && m.columns[3].delta === null, "Écart trompeur");
+      assert(JSON.stringify(inputs) === original, "Modification d’un projet");
+    });
+    test("Comparaison multiple", "Foyers différents et seuil non atteint", () => {
+      const base = { price: 100000, rent: 0, horizon: 1, notary: 7, afterTax: true };
+      const m = LolaProjects.compareMany([11,30].map(tmi => ({ ...base, fiscal: { regime: "micro", tmi } })));
+      assert(m.columns[1].delta === null, "Tranches non comparables");
+      assert(m.rows[6].cells.every(v => v === "Non atteint"), "Seuil fictif");
+    });
+    test("Impayés", "Retard et perte, sans double comptage des mois vacants", () => {
+      const d = { inputs: { horizon: 1, salary: 2000, initial_liquidity: 1500 },
+        result: { rent_series: [0, ...Array(11).fill(1000)], cf: Array(12).fill(0) },
+        personal: { available_liquidity: 1500, savings_before: 0 } };
+      const t = LolaResistance.simulate(d, 1, 3, 1);
+      close(t.blocked, 2000);
+      close(t.minimum, -500);
+      close(t.first, 3);
+      close(t.recovery, 4);
+      d.result.cf[6] = -1400;
+      close(LolaResistance.simulate(d, 2, 1, 1).minimum, 100);
+      close(LolaResistance.simulate(d, 2, 1, 0).minimum, -900);
+    });
+    test("Impayés", "Sortie avant recouvrement et budget absent", () => {
+      const d = Finance.analyze({ price: 100000, equity: 100000, rent: 1000, horizon: 1 });
+      const t = LolaResistance.simulate(d, 1, 12, 1);
+      assert(!t.known && t.recovery > t.n, "Budget ou délai incorrect");
+      close(t.blocked, 12000);
+      close(t.minimum, 0);
+    });
+    test("Crédit", "Annuités sans intérêts et remboursement intégral", () => {
+      const d = Finance.analyze({ price: 120000, years: 10, horizon: 15, rate: 0 });
+      const [annual, monthly] = LolaCredit.schedule(d, true);
+      close(annual.rows[0][2], 12000);
+      close(monthly.rows[0][5], 1000);
+      close(monthly.totals[6], 0);
+      assert(monthly.rows.length === 120, "Mensualités fictives après extinction");
+    });
+    test("Crédit", "Sortie anticipée et assurance dégressive", () => {
+      const d = Finance.analyze({ price: 120000, years: 20, horizon: 10, rate: 3, insurance: .3, insurance_on_balance: true });
+      const [annual, monthly] = LolaCredit.schedule(d, true);
+      close(annual.totals[6], d.result.remaining);
+      close(annual.totals[2] + annual.totals[6], 120000);
+      close(monthly.rows[0][4], 30);
+      assert(monthly.rows[1][4] < 30, "Assurance constante inattendue");
+      close(annual.totals[5], Finance.sum(d.result.service_series.slice(0, 120)));
+    });
 
     const p = state?.inputs;
 

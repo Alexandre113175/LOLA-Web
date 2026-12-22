@@ -1,4 +1,4 @@
-/* LOLA — Graphiques patrimoniaux V10.0.0 */
+/* LOLA — Graphiques patrimoniaux V11.0.0 */
 (() => {
   "use strict";
   const palette = ["#263e3a", "#8b7656", "#65717b", "#397a68", "#a13e3a"];
@@ -184,23 +184,18 @@
     if (active === "svg") plot.focus({preventScroll: true});
     if (active === "SUMMARY") details.querySelector("summary").focus({preventScroll: true});
   }
-  function bars(id, title, note, items) {
+  // Les seuils de revente et les écarts de VAN ne constituent pas
+  // des parts d'un même total. Les montants restent directement comparables.
+  function comparisonRows(id, title, note, items) {
     const el = $(id);
     if (!el) return;
-    const valid = items.filter((i) => Number.isFinite(i.value));
-    const max = Math.max(1, ...valid.map((i) => Math.abs(i.value)));
-    const mixed = valid.some(item => item.value < 0);
-    const tracks = valid.map(({ name, value }) => {
-      const width = Math.abs(value) / max * (mixed ? 50 : 100);
-      const left = mixed ? 50 - (value < 0 ? width : 0) : 0;
-      const sign = mixed && value >= 0.5 ? "+" : "";
-      return `<div class="bar-measure"><div><span>${esc(name)}</span>
-        <strong>${sign}${money(value)}</strong></div>
-        <div aria-hidden="true" class="bar-line${mixed ? " diverging" : ""}">
-          <i style="width:${width}%;left:${left}%;background:${value < 0 ? palette[4] : palette[0]}"></i>
-        </div></div>`;
-    });
-    el.innerHTML = `<section class="lc"><h3>${esc(title)}</h3><p>${esc(note)}</p>${tracks.join("")}</section>`;
+    const rows = items.map(({ name, value }) => {
+      const positive = id === "optimization-chart" && value >= 0.5;
+      const amount = Number.isFinite(value) ? (positive ? "+" : "") + money(value) : "Indisponible";
+      return '<div><dt>' + esc(name) + '</dt><dd>' + amount + '</dd></div>';
+    }).join("");
+    el.innerHTML = '<section class="lc"><h3>' + esc(title) + '</h3><p>' + esc(note) +
+      '</p><dl class="amount-list">' + rows + '</dl></section>';
   }
   function summaryVisuals(a, p) {
     const el = $("financing-distribution");
@@ -208,17 +203,6 @@
       const total = a.equity + a.debt;
       const share = total > 0 ? (a.equity / total) * 100 : 0;
       el.innerHTML = `<section class="visual-block"><h3>Financement du projet</h3><div class="visual-total">${money(total)}</div><div class="contribution-bar" role="img" aria-label="Apport ${share.toFixed(1)} %"><div class="contribution-owner" style="width:${share}%"></div><div class="contribution-tenant" style="width:${100 - share}%"></div></div><div class="contribution-labels"><div><span>Apport · ${share.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</span><strong>${money(a.equity)}</strong></div><div><span>Crédit · ${(100 - share).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</span><strong>${money(a.debt)}</strong></div></div></section>`;
-    }
-    const cash = $("self-financing");
-    if (cash) {
-      const s = Finance.periodStatement(p, a, "monthly");
-      bars("self-financing", "Équilibre mensuel — année 1", `Cash-flow net : ${money(s.cash)} par mois`, [
-        { name: "Loyers encaissés", value: s.rent },
-        { name: "Charges et travaux exceptionnels", value: s.opex + s.capex },
-        { name: "IR et PS", value: s.incomeTax },
-        { name: "Capital remboursé", value: s.principal },
-        { name: "Intérêts et assurance", value: s.interest + s.insurance },
-      ]);
     }
   }
   function render(state) {
@@ -235,7 +219,6 @@
       for (const id of [
         "overview-trajectory",
         "financing-distribution",
-        "self-financing",
         "property-wealth-chart",
         "enrichment-chart",
         "cashflow-evolution-chart",
@@ -327,8 +310,8 @@
             ],
           );
       }
-      if (state.analysis === "risk" && d.resale)
-        bars(
+      if (state.analysis === "sale" && d.resale)
+        comparisonRows(
           "resale-risk-chart",
           "Seuils de valorisation à la sortie",
           "Valeurs immobilières nécessaires selon les objectifs.",
@@ -339,7 +322,7 @@
           ],
         );
       if (state.analysis === "optimization" && Array.isArray(state.optimizationResult))
-        bars(
+        comparisonRows(
           "optimization-chart",
           "Impact sur la VAN",
           "Écart avec la VAN du projet, toutes les autres hypothèses restant identiques.",
@@ -373,7 +356,7 @@
       console.warn("Graphique indisponible", error);
     }
   }
-  window.LolaCharts = { version: "10.0.0", render: safeRender };
+  window.LolaCharts = { version: "11.0.0", render: safeRender };
   window.addEventListener("resize", schedule);
   document.addEventListener(
     "toggle",

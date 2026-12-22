@@ -1,4 +1,4 @@
-/* LOLA V10 · Navigation, lecture de la projection et exemple volontaire.
+/* LOLA V11 · Navigation, lecture de la projection et exemple volontaire.
    Les montants, le seuil et les séries proviennent exclusivement de Finance. */
 "use strict";
 window.LolaStudio = (() => {
@@ -23,8 +23,9 @@ window.LolaStudio = (() => {
   };
   const icon = name => '<svg class="line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';
   const labels = {
-    performance: "Performance", scenarios: "Scénarios", risk: "Risques et revente",
-    accounts: "Flux et coûts", optimization: "Optimisation", strategy: "Résidence principale"
+    performance: "Rendement", scenarios: "Scénarios", risk: "Risques",
+    funding: "Achat et crédit", sale: "Revente",
+    accounts: "Trésorerie", optimization: "Optimisation", strategy: "Résidence principale"
   };
   function navigate(main, analysis) {
     document.body.dataset.view = main;
@@ -225,12 +226,15 @@ window.LolaStudio = (() => {
       ["Simuler une offre", "Prix · négociation", () => study("optimization", "offer-lab")],
       ["DPE et rénovation", "Travaux · bail", () => study("risk", "energy-lab")],
       ["Fiscalité et revenus", "Foyer · impôts", () => $("configure-tax").click()],
-      ["Comparer deux projets", "Simulations", () => $(app.state.page === "summary" ? "summary-compare" : "project-compare").click()],
+      ["Comparer des projets", "Deux à quatre simulations", () => $(app.state.page === "summary" ? "summary-compare" : "project-compare").click()],
       ["Mes simulations", "Enregistrer · portefeuille", () => $("open-library").click()],
       ["Fiche de décision", "PDF · dépenses", () => $("open-sheet").click()],
       ["TRI et valeur actuelle nette", "Diagnostic · VAN", () => study("performance", "investment-diagnostic")],
       ["Tester mes hypothèses", "Scénarios", () => study("scenarios", "scenarios-title")],
-      ["Flux et coûts", "Tableaux · amortissement", () => study("accounts", "analysis-accounts")],
+      ["Échéancier du crédit", "Amortissement · annuités · Excel et PDF", () => study("funding", "credit-plan")],
+      ["Impayés et réserve", "Retard de paiement", () => study("risk", "arrears")],
+      ["Valeur de sortie", "Revente · seuils", () => study("sale", "analysis-sale")],
+      ["Flux et coûts", "Trésorerie · comptes annuels", () => study("accounts", "analysis-accounts")],
       ["Coût du projet", "Synthèse · acquisition", () => summary("acquisition")],
       ["Effort mensuel", "Synthèse · trésorerie", () => summary("operating")],
       ["Gain à la revente", "Synthèse · patrimoine", () => summary("wealth")],

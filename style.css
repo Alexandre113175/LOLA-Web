@@ -1,4 +1,4 @@
-/* LOLA 10.0.0 · base commune */
+/* LOLA 11.0.0 · base commune */
 :root {
   --ink: #192a31;
   --muted: #53636a;
@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V10.0.0 · Décision et comparaison de simulations en lecture seule */
+/* V11.0.0 · Décision et comparaison de simulations en lecture seule */
 #decision {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2144,7 +2144,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V10.0.0 · bibliothèque locale et aperçu du document imprimé */
+/* V11.0.0 · bibliothèque locale et aperçu du document imprimé */
 .intro {
   gap: 12px;
   flex-wrap: wrap;
@@ -3942,3 +3942,103 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, :i
 #fiscal-bridge summary { min-height: 46px }
 #fiscal-bridge .ir-lines > :last-child { font-weight: 700 }
 @media print { .studio-kicker, .trend, #overview-curve, .line-icon { display: none !important } }
+
+/* V11 · Compte de trésorerie et lecture sur papier. */
+.flow-tools, .flow-controls, .flow-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.flow-tools { justify-content: space-between; margin-block: 20px 10px }
+.flow-tools h3 { font-size: 17px; margin: 0 }
+.flow-controls > div { background: #edf2ef; border-radius: 12px; padding: 4px; gap: 2px }
+.flow-controls button, .flow-controls select {
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: 9px;
+}
+.flow-controls select { width: auto; margin: 0; min-height: 46px; color: var(--ink) }
+.flow-controls select:disabled { opacity: 1; background: #f4f4ef }
+.flow-controls button { background: none; border: 0; color: var(--sage) }
+.flow-controls button[aria-pressed=true] { background: #183f37; color: white }
+.flow-dates, .flow-risk { color: var(--muted); font-size: 14px; margin-block: 14px }
+.flow-balance {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  background: #edf3ee;
+  border-radius: 15px;
+  overflow: hidden;
+  margin: 0;
+}
+.flow-balance > div { padding: clamp(16px,2vw,28px); align-content: center }
+.flow-balance > div:nth-child(2) { border-left: 1px solid #d5e0d9 }
+.flow-balance > div:last-child { background: #113b34; color: white }
+.flow-balance dt { font-weight: 600; font-size: 14px }
+.flow-balance dd { font: 470 clamp(24px,2.4vw,36px)/1.1 var(--serif); margin: 10px 0 0; text-align: left }
+#flow-detail { margin-top: 12px }
+#flow-detail > summary, #flow-history > summary { color: var(--sage); font-size: 14px }
+#flow-detail .statement-title { font-size: 16px }
+#flow-history:not([open]) { margin: 0 }
+.amount-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 11px 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.amount-list dd { font-weight: 700; text-align: right; flex-shrink: 0; max-width: 52% }
+@media screen and (max-width: 740px) {
+  .flow-controls { width: 100%; gap: 8px }
+  .flow-controls > div { flex: 1 1 245px; flex-wrap: nowrap }
+  .flow-controls button { flex: 1; padding-inline: 5px }
+  .flow-controls select { flex: 1 1 126px; font-size: 16px }
+  .flow-balance { display: block }
+  .flow-balance > div { display: flex; padding: 15px; gap: 6px; justify-content: space-between; align-items: baseline }
+  .flow-balance > div:nth-child(2) { border-top: 1px solid #d5e0d9; border-left: none }
+  .flow-balance dt { font-size: 13px }
+  .flow-balance dd { font-size: 21px; margin: 0; text-align: right; max-width: 60% }
+  .flow-balance > div:last-child dd { font-size: 25px }
+  .flow-dates, .flow-risk { font-size: 13px }
+}
+.sheet-page .sheet-brand { border-bottom: 1px solid #a49168; color: #355a50 }
+.sheet-page .sheet-brand strong { font-family: var(--serif); letter-spacing: .15em; color: #153e35 }
+.sheet-page .sheet-totals { background: #123b34 }
+.sheet-grid > section { display: flex; flex-direction: column }
+.sheet-grid > section > dl { flex: 1; display: flex; flex-direction: column }
+.sheet-grid > section > dl > div:last-child { margin-top: auto }
+.sheet-page .sheet-equation { background: #f4f2e9; border-left-color: #b59863 }
+.expense-table tbody tr.subtotal > * { background: #edf3ee; color: #1c473d }
+.expense-table tbody tr.total:last-child > * { background: #143b34; color: white }
+.expense-table tbody tr.expense-item th { color: #405954 }
+.expense-table tbody tr.expense-item td { font-weight: 500 }
+.expense-table thead th { background: #faf9f5; color: #29473f }
+@media print {
+  .flow-controls { display: none }
+  .flow-balance { break-inside: avoid; print-color-adjust: exact }
+  .sheet-page .sheet-brand strong { font-size: 17pt }
+  :is(#print-copy, #sheet-content) .sheet-page h2 { font: 400 21pt/1.08 var(--serif) }
+  .sheet-page .sheet-totals { padding: 11pt; border-radius: 5pt }
+  .sheet-page .sheet-totals dt { font-size: 9pt }
+  .sheet-page .sheet-totals dd { font-size: 13.5pt }
+  .sheet-page .sheet-grid > section { border-top: 1pt solid #b59863 }
+  .sheet-page .sheet-grid dl div { font-size: 9.2pt; padding-block: 2.9pt }
+  .sheet-page .sheet-grid dl div:last-child { padding-block: 4pt }
+  .sheet-page .sheet-terms { font-size: 8.6pt; line-height: 1.28 }
+  .expense-page .expense-table :is(th,td) { padding: 4.8pt 6pt }
+  .expense-page .expense-table:has(tbody tr:nth-child(17)) :is(th,td) { padding-block: 3.4pt }
+  .expense-page:has(.sheet-caution) .expense-table :is(th,td) { padding-block: 3.1pt }
+}
+
+/* Rapport multi-projets sans données du foyer */
+@media print {
+  #print-copy .multi-paper { font-size: 10pt; color: #163830; line-height: 1.32 }
+  #print-copy .multi-paper h2 { font: 21pt Georgia,serif; margin: 6pt 0 }
+  #print-copy .multi-paper p { font-size: 9pt; margin: 6pt 0 }
+  #print-copy .multi-paper table { width: 100%; min-width: 0; margin: 8pt 0; border-collapse: collapse; table-layout: fixed }
+  #print-copy .multi-paper :is(th,td) { font: 9pt/1.22 Arial,sans-serif; color: #163830; padding: 4pt 3pt; border-bottom: .5pt solid #c6d7cc; text-align: right; white-space: normal; overflow-wrap: anywhere }
+  #print-copy .multi-paper tr > :first-child { text-align: left; width: 28% }
+  #print-copy .multi-paper thead tr > *, #print-copy .multi-paper tbody tr:nth-child(-n+2) > * { background: #e4efe7; font-weight: bold }
+}

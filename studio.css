@@ -464,3 +464,198 @@ dialog::backdrop { background: #081e1bc2; backdrop-filter: blur(5px) }
   #rail-tools { padding-block: 12px }
   #rail-tools button, #spaces button { min-height: 42px }
 }
+
+/* Complète les 25 px de scroll-padding de la page. */
+#page-summary :is(#overview, .summary-stack > .financial-section) {
+  scroll-margin-top: var(--summary-offset, 52px);
+}
+
+/* Fiscalité. Une seule lecture pour le foyer, le projet et la synthèse. */
+#mode-help {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  background: #fffefaf2;
+  font: 700 17px Manrope, sans-serif;
+  border-color: #19393125;
+  color: var(--sage);
+}
+#mode-help:hover { background: #e3ebe5 }
+#mode-guide { padding: var(--pad); width: min(94vw, 590px); color: var(--ink) }
+#mode-guide .dialog-header { position: static; padding: 0 0 12px; margin: 0 }
+#mode-guide h2 { text-wrap: balance; font-size: clamp(25px, 3vw, 33px) }
+#mode-guide p, #tax-calculation p, #impact p { font-size: 14px; color: var(--muted); line-height: 1.55 }
+.mode-notes { display: grid; gap: 12px; margin-block: 18px }
+.mode-notes div { border-left: 2px solid #b99a60; padding-left: 14px }
+.mode-notes dt { font-size: 15px; font-weight: 750 }
+.mode-notes dd { text-align: left; font-weight: 470; font-size: 14px; color: var(--ink); margin: 3px 0 0 }
+#mode-configure { margin-top: 5px; width: 100% }
+#tax-dialog .dialog-header { padding-block: 14px }
+#tax-form #ir-property, #tax-form #ir-home { margin-top: 14px }
+#tax-form #ir-selected { padding-top: 0 }
+#tax-form #home-help, #tax-form #ir-property > p:first-of-type { font-size: 13px }
+#tax-dialog .ir-note { font-size: 12px; color: var(--muted) }
+#tax-dialog #ir-check:empty { display: none }
+#tax-dialog :is(#ir-check,#ir-result) .future-tax summary { font-size: 13px; font-weight: 550; min-height: 40px }
+#tax-dialog #ir-check .future-tax { border: none; margin-top: 6px }
+#tax-dialog #ir-check .future-tax p { margin-top: 0 }
+#tax-dialog #regime-options button { line-height: 1.45; padding: 17px 19px; text-align: start }
+#tax-dialog #regime-options strong { display: block; font-size: 23px }
+#tax-dialog #regime-options span { margin: 8px 0 4px }
+#tax-dialog #regime-guide { margin: 14px 0; padding-block: 4px }
+#tax-dialog #regime-terms { border-top: 0 }
+#tax-dialog #regime-terms > summary { min-height: 40px; padding: 6px 0 }
+#tax-dialog .ir-actions, #tax-dialog #to-home { margin-top: 9px }
+#tax-dialog #reuse-tax:not([hidden]) { margin-block: 9px 0 }
+#tax-dialog #home-only { margin-block: 0; font-size: 14px }
+#tax-dialog #ir-home h3 { margin-top: 0 }
+.tax-transition { margin: 12px 0; padding: 6px 16px; background: #f4f6f1; border-radius: 14px }
+.tax-transition table { width: 100%; min-width: 0; margin: 0; table-layout: fixed; border: none; font-variant-numeric: tabular-nums }
+.tax-transition table :is(th,td) {
+  background: none; border: 0; color: var(--ink);
+  padding: 10px; text-align: right; vertical-align: middle;
+  white-space: normal; overflow-wrap: anywhere; font: 550 13px/1.35 Manrope, sans-serif;
+}
+.tax-transition table th:first-child { width: 39%; padding-left: 0; text-align: left }
+.tax-transition table thead th { font-size: 12px; color: #465d56; font-weight: 650 }
+.tax-transition table tbody th { font-weight: 700 }
+.tax-transition table tbody tr > * { border-top: 1px solid #dce4dd }
+.tax-transition tbody th small { display: block; color: #4e635c; font-size: 12px; font-weight: 500; margin-top: 2px }
+.tax-transition table tbody td { font-size: clamp(14px, 1.6vw, 19px); font-weight: 530; letter-spacing: -.02em }
+.tax-transition table tr > :last-child { color: #15493c; font-weight: 800; background: #dfebe3 }
+.tax-transition thead tr > :last-child { border-radius: 10px 10px 0 0 }
+.tax-transition tbody tr:last-child td:last-child { border-radius: 0 0 10px 10px }
+#tax-context-title, #impact > details > summary, .tax-delta, .tax-breakdown {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 20px;
+}
+#tax-context-title { flex: 1; font-weight: 680 }
+#impact > details > summary { font-size: 15px; font-weight: 680; justify-content: start }
+#tax-context-title, #impact > details > summary > span:first-child { color: #1a473f }
+#impact > details { border-top: 0 }
+.tax-delta { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted) }
+#impact summary .tax-delta b, .tax-delta b { margin: 0; color: var(--ink); font-weight: 750 }
+#impact > details > summary::after { align-self: center }
+.tax-breakdown { color: var(--muted); font-size: 14px }
+.tax-breakdown strong { color: var(--ink); margin-left: 4px }
+#context-configure {
+  border: none; background: none; color: var(--sage);
+  min-height: 44px; font-size: 14px; padding: 5px 0 12px;
+}
+#tax-context[open] #tax-calculation { max-width: 680px; padding: 0 }
+#impact #fiscal-bridge p, #impact #fiscal-bridge .ir-lines { font-size: 14px }
+#impact #fiscal-bridge a { color: var(--sage); text-underline-offset: 3px }
+@media (max-width: 760px) {
+  #tax-context-title, #impact > details > summary { font-size: 14px }
+  #impact > details > summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px }
+  #impact > details > summary::after { grid-column: 2; grid-row: 1 / 3 }
+  .tax-delta { width: 100%; font-size: 12px; gap: 5px 14px; margin: 0 }
+  #tax-context > summary { gap: 5px }
+  .tax-transition { padding: 5px 8px }
+  .tax-transition table :is(td,th) { padding: 9px 6px }
+  .tax-transition table :is(th, th small) { font-size: 12px }
+  .tax-transition table tbody td { font-size: 14px }
+  .tax-transition table th:first-child { width: 35% }
+  #tax-dialog #regime-options button { padding: 13px 15px; font-size: 13px }
+  #tax-dialog #regime-options strong { font-size: 21px }
+  #tax-dialog #regime-options span { margin: 4px 0 }
+}
+@media (max-width: 410px) {
+  #main-content .utilities { gap: 5px }
+  #main-content .mode-switch button { padding-inline: 9px }
+  #configure-tax, #mode-help { width: 40px; min-height: 40px; height: 40px }
+}
+@media (max-width: 365px) {
+  #main-content .mode-switch button { padding-inline: 6px; font-size: 11.5px }
+  #main-content .utilities { flex-wrap: wrap }
+  .tax-transition table thead th { font-size: 11px }
+  .tax-transition table :is(th,td) { padding-inline: 3px }
+  .tax-transition table tbody td { font-size: 13px }
+}
+
+/* Échéancier et tableaux de décision */
+.decision-module { padding-block: 26px; border-top: 1px solid #d9e1dc; min-width: 0 }
+.decision-module h3 { font: 500 clamp(23px, 3vw, 32px)/1.2 Georgia,serif; letter-spacing: -.025em; margin: 0 0 16px; color: #193c35 }
+.decision-module p { font-size: 14px; line-height: 1.55; margin: 13px 0 }
+.decision-module p:empty { display:none }
+.plan-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px }
+.plan-tools label { display: grid; gap: 5px; font-size: 13px; font-weight: 650; flex: 1; min-width: min(150px,100%) }
+.plan-tools :is(button,select,input) { border-radius: 10px; font-size: 14px; min-height: 46px; padding: 9px 14px; width: 100%; min-width: 0 }
+.plan-tools button { width: auto; border: 1px solid #bdcec6; font-weight: 650 }
+.plan-tools button.button-primary { background: #174b40; color: white }
+.decision-grid { max-height: 444px; overflow: auto; overscroll-behavior-inline: contain; border-radius: 12px; background: #fff; isolation: isolate }
+.decision-grid table { min-width: 795px; width: 100%; font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0 }
+.decision-grid table :is(th,td) { text-align: right; padding: 11px 13px; border: none; border-bottom: 1px solid #dfe6e2; font: 540 14px/1.4 Manrope,sans-serif; color: #213f38; white-space: nowrap }
+.decision-grid table tr > :first-child { position: sticky; left: 0; z-index: 1; background: white; text-align: left; box-shadow: 1px 0 #dce4e1 }
+.decision-grid table thead th, .decision-grid table tfoot tr > * { position: sticky; z-index: 2; font-size: 13px; font-weight: 700 }
+.decision-grid table thead tr th { background: #1c3835; color: white; top: 0 }
+.decision-grid table tfoot tr > * { background: #e4ede6; bottom: 0 }
+.decision-grid table :is(thead,tfoot) tr > :first-child { z-index: 3 }
+.decision-grid table tbody tr:hover > * { background: #f6f5ed }
+#credit-rows table td:nth-child(6) { font-weight: 750 }
+#credit-total { font-weight: 660 }
+@media (max-width: 570px) {
+  .plan-tools button { flex: 1 0 100% }
+  .decision-grid table :is(th,td) { padding: 10px; font-size: 13px }
+}
+.decision-grid table thead tr th:first-child { background: #1c3835; color: white }
+.decision-grid table tfoot tr th:first-child { background: #e4ede6 }
+#credit-plan .plan-tools label:last-of-type { min-width: min(216px,100%) }
+
+#page-analysis nav.analysis-navigation { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 0 6px; position: static; padding: 5px 14px }
+#page-analysis .analysis-navigation button { padding: 7px 2px; min-height: 48px; white-space: normal; line-height: 1.3; font-size: 14px; text-align: center; overflow-wrap: anywhere }
+#page-analysis .analysis-navigation button.active { background: #edf3ef; color: #184e41; border-radius: 8px 8px 0 0 }
+#annual-cash .table-container { max-height: 460px; margin: 14px 0 26px }
+#annual-cash table thead th { position: sticky; top: 0; background: #1c3835; color: white; z-index: 2 }
+#annual-cash table tbody td:nth-child(2) { font-weight: 780; color: #193c35; background: #edf3ef }
+#annual-cash table tbody tr.total td { background: #ddeae2; color: #193c35 }
+#annual-cash table tbody td:first-child { min-width: 5em }
+#arrears .plan-tools label:last-of-type { min-width: min(248px,100%) }
+.liquidity-note { margin: 18px 0; background: #eef3ee; border-radius: 12px; padding: 18px 22px; color: #1c4339 }
+.liquidity-note strong { font: 500 clamp(21px, 2.1vw, 28px)/1.25 Georgia,serif }
+.liquidity-note small { font-size: 13px }
+@media (max-width: 1190px) {
+  #page-analysis nav.analysis-navigation { grid-template-columns: repeat(4,minmax(0,1fr)) }
+}
+@media (max-width: 680px) {
+  #page-analysis nav.analysis-navigation { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 5px 8px }
+  #page-analysis .analysis-navigation button { text-align: left; padding-inline: 7px; font-size: 13px }
+  #arrears .plan-tools label { flex-basis: 100% }
+}
+#annual-cash table thead th:first-child { left: 0; z-index: 3 }
+#annual-cash table tbody td:first-child { position: sticky; left: 0; background-color: #f4f6f1; color: #193c35; z-index: 1 }
+#analysis-accounts .cross-links { margin-top: 20px }
+
+#multi-mode, #multi-back { min-height: 44px; border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 650 }
+#multi-mode { background: #1d4d42; color: white; margin-right: auto }
+#multi-back { background: #eef3ef; color: #194a3b; margin-bottom: 14px }
+#multi-panel { color: #1b3330; min-width: 0 }
+#multi-panel .multi-pick { display: grid; font-size: 14px; gap: 6px; font-weight: 650 }
+#multi-reference { min-width: 0; width: 100%; height: 46px; font-size: 15px; color: #183b32 }
+#multi-panel summary { padding: 12px 0; font-weight: 650; font-size: 14px; min-height: 46px }
+#multi-options { margin-block: 10px; border-bottom: 1px solid #d6e2dc }
+#multi-options fieldset { border: none; padding: 0 0 12px; min-width: 0 }
+#multi-list { max-height: 215px; overflow: auto }
+#multi-list label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 5px; font-size: 14px; overflow-wrap: anywhere }
+#multi-list input { width: 18px; height: 18px; min-height: 0; flex: none; accent-color: #1d4d42 }
+#multi-note { padding: 8px 0 14px; font-weight: 660; font-size: 14px }
+#multi-glance { background: #fff; border-radius: 13px; overflow: hidden }
+.multi-line { display: grid; grid-template-columns: 1.6fr 1fr 1fr .9fr; gap: 8px 16px; padding: 15px 16px; border-bottom: 1px solid #d6e2dc; font-variant-numeric: tabular-nums }
+.multi-line:first-child { background: #e9f1ec }
+.multi-line > div { min-width: 0; overflow-wrap: anywhere; text-align: right }
+.multi-line > div:first-child { text-align: left }
+.multi-line :is(strong,small) { display: block }
+.multi-line strong { font-size: 16px; color: #123d32 }
+.multi-line small { font-size: 12px; color: #475f58 }
+.multi-line p { grid-column: 1/-1; margin: 0; color: #853d23; font-size: 13px; line-height: 1.5 }
+#multi-results .caption, #multi-detail :is(p, li) { margin: 10px 0; font-size: 13px; color: #4a5f59; line-height: 1.5 }
+#multi-detail .decision-grid table { min-width: 100%; width: max-content }
+#multi-detail .decision-grid table tr > :first-child { width: 185px; white-space: normal }
+#multi-detail .decision-grid table tr > :nth-child(2) { font-weight: 700 }
+@media (max-width: 720px) {
+  .multi-line { grid-template-columns: 1fr 1fr; padding: 13px 10px; gap: 8px }
+  .multi-line > div:nth-child(3) { text-align: left }
+  .multi-line strong { font-size: 14px }
+  #multi-detail .decision-grid table tr > :first-child { width: 106px; max-width: 106px; overflow-wrap: anywhere }
+  #multi-mode { margin-right: 0 }
+}

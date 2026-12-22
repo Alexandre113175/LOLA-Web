@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V10.0.0
+ Web V11.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     page: "project",
     analysis: "performance",
     period: "monthly",
+    periodYear: 1,
     buyLater: false,
     delay: 5,
     occupancyCosts: 0,
@@ -198,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "€",
         "Ne pas les ajouter s'ils sont déjà inclus dans le prix.",
       ),
-      field("dpe", "Classe énergétique (DPE)", "", "Vérifiez les échéances dans Risques et revente.", {
+      field("dpe", "Classe énergétique (DPE)", "", "Vérifiez les échéances dans Analyse → Risques.", {
         type: "select", choices: [["", "Non renseignée"], ..."ABCDEFG".split("").map(k => [k, k])],
       }),
       field("referenceSqm", "Ventes comparables vérifiées", "€/m²", "Facultatif · médiane de ventes DVF comparables.", { optional: true }),
@@ -897,6 +898,9 @@ document.addEventListener("DOMContentLoaded", () => {
     window.LolaTools?.resetOffer();
     window.LolaEnergy?.reset();
     $("field-return")?.remove();
+    // Les deux modules conservent leurs réglages uniquement dans le projet actif.
+    $("credit-plan").replaceChildren();
+    $("arrears").replaceChildren();
     // Un import ou une remise à zéro remplace aussi les saisies secondaires.
     document.querySelectorAll("[data-editing]").forEach((el) => delete el.dataset.editing);
     positions.clear();
@@ -1050,7 +1054,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // en cours de saisie lors d’un changement de données du projet.
   const positions = new Map(),
     rendered = new Map();
-  const sections = ["performance", "scenarios", "accounts", "risk", "optimization", "strategy"];
+  const sections = ["performance", "funding", "sale", "scenarios", "accounts", "risk", "optimization", "strategy"];
   const route = () => (state.page === "analysis" ? state.analysis : state.page);
   function showPage(page, scroll = true, analysis = state.analysis) {
     if (!["summary", "analysis", "strategy", "project"].includes(page) || !applySettings()) return;
@@ -1128,7 +1132,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   document.addEventListener("input", (e) => {
-    if (e.target.closest("#page-analysis,#page-strategy") && !e.target.closest("#offer-lab, #market-data"))
+    if (e.target.closest("#page-analysis,#page-strategy") && !e.target.closest("#offer-lab, #market-data, #credit-plan, #arrears"))
       e.target.dataset.editing = "true";
   });
   function row(label, value, type = "", metric = "") {
@@ -1841,8 +1845,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function liveHome() {
     const auto = control("method").value === "auto";
     if (!$("ir-save").hidden) text("home-help", "Impôt du foyer seul · barème 2026 sur les revenus 2025.");
-    else text("home-help", auto ? "Impôt avec et sans le bien · barème 2026 figé sur les revenus 2025."
-      : "Estimation à taux fixe. Le revenu du foyer n’est pas recalculé.");
+    else text("home-help", auto ? "Indiquez le net imposable de votre fiche de paie. LOLA calcule l’écart d’impôt avec et sans le bien."
+      : "Estimation simplifiée à taux fixe, sans recalcul de l’impôt du foyer.");
     for (const button of form.querySelectorAll("[data-method]"))
       button.setAttribute("aria-pressed", String(button.dataset.method === control("method").value));
     $("ir-auto").hidden = !auto;
@@ -1910,9 +1914,13 @@ document.addEventListener("DOMContentLoaded", () => {
       ? micro ? "Ajoutez les provisions récupérées dans les options. Le forfait porte sur les recettes charges comprises."
         : "Vérifiez le terrain, le mobilier et les frais comptables. L’amortissement peut aussi modifier l’impôt à la revente."
       : micro ? over ? "Ce seul bien dépasse le plafond du foyer dès l’an 1. Sélectionnez le réel foncier."
-        : "Le forfait remplace les charges déductibles. Vérifiez aussi vos autres loyers fonciers."
+        : "Pour 100 € de loyers, 70 € entrent dans la base imposable. Vérifiez aussi vos autres loyers fonciers."
         : "Vérifiez les travaux déductibles. Les intérêts peuvent réduire la base imposable, le capital remboursé reste à votre charge.";
-    text("regime-guide", (rent === null ? "" : money(rent) + " de loyers hors charges prévus en an 1. ") + lesson);
+    const example = regime === "micro" && !over && rent !== null
+      ? "Sur " + money(rent) + " de loyers prévus en an 1, " + money(rent * (1 - Fiscality.rules.bareAllowance)) +
+        " entrent dans la base imposable. Le plafond tient compte des autres loyers fonciers du foyer."
+      : lesson;
+    text("regime-guide", example);
     $("regime-guide").classList.toggle("over-limit", over);
     const label = furnished
       ? "Location meublée non professionnelle (LMNP) · bénéfices industriels et commerciaux (BIC)"
@@ -1960,6 +1968,62 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const [, key] of byRegime) if (!control(key).disabled) q[key] = amount(key);
     return Fiscality.config(q);
   }
+  // Les coûts d’exploitation (y compris CFE et comptabilité) restent identiques
+  // dans les deux modes. Inverser seulement les flux fiscaux du moteur évite
+  // une seconde projection et conserve le même bail et le même financement.
+  function taxReading(a) {
+    if (!a?.inputs?.afterTax || !a.inputs.price || !a.ledger?.rows?.length) return null;
+    const monthlyChange = -a.ledger.rows[0].total / 12;
+    return {
+      beforeMonth: a.cf_month - monthlyChange,
+      afterMonth: a.cf_month,
+      monthlyChange,
+      beforeGain: a.gain + a.taxTotal,
+      afterGain: a.gain,
+      rentChange: a.saleTax - a.taxTotal,
+      saleChange: a.inputs.sell ? -a.saleTax : null,
+      gainChange: -a.taxTotal,
+    };
+  }
+
+  function taxGlance(a) {
+    const t = taxReading(a);
+    if (!t) return "";
+    const durationLabel = duration(a.inputs.horizon * 12).replace(" ", " ");
+    const row = (title, basis, before, after) =>
+      `<tr><th scope="row">${title}<small>${basis}</small></th>
+        <td>${signed(before)}</td><td>${signed(after)}</td></tr>`;
+    return `<div class="tax-transition"><table aria-label="Effet estimé de la fiscalité du bien">
+      <thead><tr><th scope="col">Estimation</th><th scope="col">Avant impôt</th><th scope="col">Après impôt</th></tr></thead>
+      <tbody>
+      ${row("Solde par mois", "Moyenne · an 1", t.beforeMonth, t.afterMonth)}
+      ${row("Gain net", (a.inputs.sell ? "Revente à " : "Sans vente · ") + durationLabel, t.beforeGain, t.afterGain)}
+      </tbody></table></div>`;
+  }
+
+  function taxDelta(a) {
+    const t = taxReading(a);
+    if (!t) return "";
+    return `<span class="tax-delta"><span><b>${signed(t.monthlyChange)}</b> / mois en an 1</span>
+      <span><b>${signed(t.gainChange)}</b> sur ${duration(a.inputs.horizon * 12)}</span></span>`;
+  }
+
+  bind("mode-help", "click", () => {
+    if (!applySettings()) return;
+    const { inputs: p, result: a } = state.result;
+    const msg = fiscalWarning || (!p.price ? "Saisissez le prix pour estimer les effets sur votre projet."
+      : p.fiscal?.regime ? "Activez « Après fiscalité » pour mesurer l’effet de votre régime."
+      : "Choisissez le régime du bien et renseignez vos revenus ou votre tranche pour obtenir une estimation.");
+    html("mode-example", taxGlance(a) || "<p>" + escape(msg) + "</p>");
+    $("mode-guide").showModal();
+  });
+  bind("mode-guide", "close", () => text("mode-example", ""));
+  bind("mode-close", "click", () => $("mode-guide").close());
+  bind("mode-configure", "click", () => {
+    $("mode-guide").close();
+    configureTax();
+  });
+
   function rentalPreview() {
     if (!control("lease").value) {
       text("ir-check", "");
@@ -1973,22 +2037,17 @@ document.addEventListener("DOMContentLoaded", () => {
       if ($("ir-review").open) reviewTax(q, x);
       html(
         "ir-check",
-        (p.price ? `<div class="tax-transition">
-          <span>Trésorerie mensuelle du bien · an 1</span>
-          <div><strong class="${color(x.cf_month + y.total / 12)}">${signed(x.cf_month + y.total / 12)}<small>Avant impôt</small></strong>
-          <span aria-hidden="true">→</span><strong class="${color(x.cf_month)}">${signed(x.cf_month)}<small>Après impôt estimé</small></strong></div>
-          <span>Effet de l’impôt et des prélèvements sociaux · ${monthly(-y.total / 12)}</span></div>`
-          : "Renseignez le prix d’achat pour évaluer la fiscalité du bien.") +
+        (taxGlance(x) || "Renseignez le prix d’achat pour évaluer la fiscalité du bien.") +
           (["bic", "lmnp"].includes(q.regime) && Fiscality.exceeds(y.rent, Fiscality.rules.professional)
             ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
               money(q.professionalIncome) +
               "). LOLA bloque alors la simulation LMNP.</p>"
             : "") +
-          (x.limit < p.horizon
-            ? ""
-            : x.ledger.rows[x.limit]?.warning
-              ? "<p>" + escape(x.ledger.rows[x.limit].warning) + " Au-delà de l’an " + x.limit + ".</p>"
-              : ""),
+          (x.limit >= p.horizon && x.ledger.rows[x.limit]?.warning
+            ? '<details class="future-tax"><summary>Si vous prolongez la détention</summary><p>À partir de l’année ' +
+              (x.limit + 1) + ", hors durée choisie, le régime devra être revu. " +
+              escape(x.ledger.rows[x.limit].warning) + "</p></details>"
+            : ""),
       );
     } catch (e) {
       text("ir-result", e.message);
@@ -2060,7 +2119,7 @@ document.addEventListener("DOMContentLoaded", () => {
         lines([
           ["Recettes fiscales", money(y.rent)],
           ["Base locative imposable", money(y.base)],
-          ["Déficit imputé au revenu global", money(y.global)],
+          ...(y.global ? [["Déficit imputé au revenu global", money(y.global)]] : []),
           ...(b
             ? [
                 ["IR du foyer sans location", money(b.tax)],
@@ -2119,6 +2178,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("method-tabs").hidden = solo;
     if (solo) control("method").value = "auto";
     $("ir-personal-result").open = solo;
+    text("to-home", state.inputs.fiscal?.household ? "Vérifier mes revenus →" : "Estimer avec mes revenus →");
+    text("ir-next", state.inputs.price ? "Voir ma synthèse après fiscalité →" : "Enregistrer mes paramètres fiscaux");
     text("to-regime", solo ? "← Simuler une location" : "← Modifier le régime");
     clearTaxError();
     rentalFields();
@@ -2127,6 +2188,7 @@ document.addEventListener("DOMContentLoaded", () => {
       text("chosen-regime", "Impôt hors projet");
     }
     if (home) {
+      $("ir-review").open = false;
       liveHome();
       if (!solo) {
         rentalPreview();
@@ -2301,8 +2363,9 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(taxTimer);
     if ($("ir-next").hidden) return;
     // Écarter le résultat devenu caduc pendant la saisie.
+    text("ir-check", "");
+    text("ir-result", "");
     if (!$("period-check").hidden && control("method").value === "auto") {
-      text("ir-check", "");
       text("ir-result", "Confirmez la période pour recalculer.");
       return;
     }
@@ -2334,40 +2397,29 @@ document.addEventListener("DOMContentLoaded", () => {
       a = state.result.result;
     $("before").setAttribute("aria-pressed", String(!afterTax));
     $("after").setAttribute("aria-pressed", String(afterTax));
-    if (fiscalWarning) text("tax-calculation", "");
-    else text("tax-message", "");
     $("tax-context").hidden = !fiscal || !!fiscalWarning;
     $("tax-warning").hidden = !fiscalWarning;
-    text("tax-context-title", (fiscal?.regime ? Fiscality.regimes[fiscal.regime] : "Foyer fiscal") +
-      (afterTax
-        ? price ? " · Impact sur " + duration(horizon * 12) + " " + signed(-a.taxTotal) : " · En attente du projet"
-        : " · Avant fiscalité"));
-    $("tax-summary").hidden = !fiscal || (state.page === "summary" && afterTax && !fiscalWarning && price > 0);
+    const title = fiscal?.regime ? Fiscality.regimes[fiscal.regime] : "Foyer fiscal";
+    const effect = taxReading(a);
+    const method = fiscal?.household ? "Impôt calculé avec et sans le projet" :
+      fiscal ? "Estimation à tranche fixe de " + percent(fiscal.tmi) : "";
+    const status = !price ? "Projet à renseigner" : fiscal?.regime ? "Impôt du bien exclu" : "Location à configurer";
+    html("tax-context-title", effect
+      ? `<span>${escape(title)}</span>${taxDelta(a)}`
+      : escape(title + " · " + status));
+    $("tax-summary").hidden = !fiscalWarning && (!fiscal || (state.page === "summary" && !!effect));
     $("tax-summary").classList.toggle("tax-fallback", !!fiscalWarning);
-    const name =
-      fiscal?.household && !fiscal.regime
-        ? "IR du foyer " +
-          money(state.result.personal.tax_income * 12) +
-          "/an · TMI " +
-          percent(fiscal.tmi) +
-          " · Bien à configurer"
-        : fiscal
-          ? Fiscality.regimes[fiscal.regime] +
-            (fiscal.household
-              ? " · IR hors projet " + money(state.result.personal.tax_income * 12) + "/an · TMI calculée "
-              : " · TMI manuelle ") +
-            percent(fiscal.tmi)
-          : "Fiscalité à configurer";
-    text(
-      fiscalWarning ? "tax-message" : "tax-calculation",
-      fiscalWarning ||
-        name +
-          (afterTax
-            ? !price
-              ? " · En attente du projet"
-              : ` · IR et PS du bien en an 1 ${signed(a.ledger.rows[0].total)} · impact sur ${duration(horizon * 12)} ${signed(-a.taxTotal)} · placement à saisir net d’impôt`
-            : " · Hors fiscalité du projet"),
-    );
+    text("tax-message", fiscalWarning);
+    const info = fiscal?.household
+      ? "Impôt du foyer hors projet · " + money(state.result.personal.tax_income * 12) +
+        " par an. Tranche calculée " + percent(fiscal.tmi) + "."
+      : "";
+    html("tax-calculation", fiscal && !fiscalWarning ?
+      taxGlance(a) + "<p>" + escape([fiscal.regime ? method + "." : "", info,
+        effect ? "Montants déjà intégrés. Pour le placement alternatif, indiquez un rendement net d’impôt." :
+          "Les impôts sur les loyers et la vente sont exclus de la vue avant fiscalité."].filter(Boolean).join(" ")) +
+      '</p><button type="button" id="context-configure">Revoir mes paramètres fiscaux →</button>' : "");
+    if ($("context-configure")) $("context-configure").onclick = () => configureTax();
   }
   function expert(a, p) {
     if (!p.price) return html("expert", "Renseignez le prix dans Projet pour calculer les flux.");
@@ -2461,6 +2513,22 @@ document.addEventListener("DOMContentLoaded", () => {
         <p>Impact fiscal total du scénario retenu, sortie incluse si activée · ${signed(-a.taxTotal)}</p>`,
       );
     }
+    const low = years.reduce((x,y) => x.cashflow <= y.cashflow ? x : y);
+    const totalOf = key => money(Finance.sum(years.map(y => y[key])));
+    const out = y => y.operating_costs + y.exceptional + y.debt_service + y.incomeTax;
+    html("annual-cash", `<p>Solde annuel le plus bas · an ${low.year}, <b>${signed(low.cashflow)}</b>.
+      Hors apport et sortie. Les dépenses nettes incluent les échéances et les travaux${p.afterTax ? ", après effet fiscal estimé" : ""}.</p>` +
+      table(["An", "Solde", "Loyers", "Dépenses nettes", "Charges", "Crédit", "Travaux", "IR et PS", "Dette", "Valeur", "Enrichissement"],
+        [...years.map(y => [y.year, signed(y.cashflow), money(y.rent), money(out(y)),
+          money(y.operating_costs), money(y.debt_service), money(y.exceptional), p.afterTax ? money(y.incomeTax) : "—",
+          money(y.remaining), money(y.value), signed(y.gain)]),
+          { type: "total", cells: ["Cumul", signed(a.distributions - a.effort), totalOf("rent"), money(Finance.sum(years.map(out))),
+            totalOf("operating_costs"), totalOf("debt_service"), totalOf("exceptional"),
+            p.afterTax ? totalOf("incomeTax") : "—", "—", "—", "—"] }]));
+    const scroll = $("annual-cash").querySelector(".table-container");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role","region");
+    scroll.setAttribute("aria-label","Flux annuels et cumul, tableau défilant");
     const groups = Object.entries(a.groups)
       .map(([key, lines]) => {
         const entries = key === "Acquisition" ? [["Prix du bien", p.price], ...lines] : lines;
@@ -2518,34 +2586,6 @@ document.addEventListener("DOMContentLoaded", () => {
         detail(
           "Effort d’épargne et flux investisseur",
           effort +
-            table(
-              [
-                "An",
-                "Loyers",
-                "Charges",
-                "Crédit",
-                "Travaux",
-                "IR et PS",
-                "Cash-flow",
-                "Dette",
-                "Valeur",
-                "Enrichissement",
-              ],
-              years.map((y) => [
-                y.year,
-                ...[
-                  y.rent,
-                  y.operating_costs,
-                  y.debt_service,
-                  y.exceptional,
-                  y.incomeTax,
-                  y.cashflow,
-                  y.remaining,
-                  y.value,
-                  y.gain,
-                ].map(money),
-              ]),
-            ) +
             detail(
               "Flux mensuels du TRI",
               `<p>Apport au mois 0, valeur nette terminale intégrée au dernier mois. ${escape(a.irr_status)}</p>` +
@@ -2570,42 +2610,49 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("empty-project")) $("empty-project").hidden = p.price > 0;
     const bank = analysis.borrowing;
     const knowsBudget = p.salary > 0 || confirmed(p, "salary");
-    $("impact").hidden = !p.afterTax || !p.price;
-    if (p.afterTax && p.price) {
+    const effect = taxReading(a);
+    $("impact").hidden = !effect;
+    if (effect) {
       const y = a.ledger.rows[0];
       const fiscalYears = a.ledger.rows.slice(0, p.horizon);
       const totalIR = Finance.sum(fiscalYears.map(r => r.ir));
       const social = Finance.sum(fiscalYears.map(r => r.ps));
       const sale = a.finalSale;
       const check = [
-        ["Écart d’impôt sur le revenu", signed(totalIR)],
+        ["Variation de l’impôt sur le revenu", signed(totalIR)],
         ["Prélèvements sociaux sur les loyers", money(social)],
         ...(p.sell ? [
           ["Impôt et prélèvements sur la plus-value", money(sale.pv.total)],
-          ["Reprise d’avantage sur déficit foncier", money(sale.reversal)],
+          ...(sale.reversal ? [["Reprise d’avantage sur déficit foncier", money(sale.reversal)]] : []),
         ] : []),
         ["Coût fiscal net sur la durée", signed(a.taxTotal)],
       ];
-      html("impact", `<details><summary>${escape(Fiscality.regimes[p.fiscal.regime])} · impact fiscal sur ${duration(p.horizon * 12)} <b>${signed(-a.taxTotal)}</b></summary>
-        ${lines([
-          ["Enrichissement avant impôt", signed(a.gain + a.taxTotal)],
-          ["Impact de la location sur la durée", signed(a.saleTax - a.taxTotal)],
-          ["Impact de la cession", p.sell ? signed(-a.saleTax) : "Sans revente"],
-          ["Enrichissement après impôt", signed(a.gain)],
-        ])}<p>En an 1, la trésorerie mensuelle passe de ${signed(a.cf_month + y.total / 12)} à ${signed(a.cf_month)}. IR et prélèvements sociaux estimés. ${p.fiscal.household ? "Calcul différentiel du foyer" : "Tranche constante"} · barème 2026 figé. Ces impôts sont déjà inclus dans le résultat.</p>
+      const horizon = duration(p.horizon * 12);
+      const scope = p.sell ? "sur les loyers et la vente" : "sur les loyers, sans vente";
+      html("impact", `<details>
+        <summary><span>Effet fiscal · ${escape(Fiscality.regimes[p.fiscal.regime])}</span>${taxDelta(a)}</summary>
+        <div id="tax-glance">${taxGlance(a)}</div>
+        <div class="tax-breakdown">
+          <span>Location sur ${horizon} <strong>${signed(effect.rentChange)}</strong></span>
+          <span>${p.sell ? "Vente <strong>" + signed(effect.saleChange) + "</strong>" : "Sans revente"}</span>
+        </div>
+        <p>Ces montants sont déjà inclus dans le gain net. La moyenne mensuelle répartit l’impôt de l’an 1 sur douze mois.</p>
         <details id="fiscal-bridge"><summary>Comment retrouver ce montant ?</summary>
           <p>${y.baseline
-            ? "En an 1, l’IR du foyer passe de " + money(y.baseline.tax) + " hors projet à " +
+            ? "En an 1, l’impôt du foyer passe de " + money(y.baseline.tax) + " sans location à " +
               money(y.withProject.tax) + " avec le bien. Seul l’écart entre dans les flux locatifs."
-            : "Le calcul à TMI constante estime l’écart d’IR sans recalculer le barème du foyer."}</p>
-          <p>Sur ${duration(p.horizon * 12)}, une économie d’impôt apparaît en négatif dans le décompte des coûts.</p>
+            : "La tranche de " + percent(p.fiscal.tmi) + " reste fixe. Cette approximation ne recalcule pas l’impôt complet du foyer."}</p>
+          <p>Coûts estimés ${scope}. Un montant négatif dans ce décompte représente une économie.</p>
           ${lines(check)}
-          <p>${p.sell ? "La ligne de plus-value inclut la surtaxe éventuelle." : "Sans revente, aucun impôt de cession n’est retenu."}
-          Le coût total est retranché du gain avant impôt. Les arrondis d’affichage peuvent créer un écart d’un euro.</p>
+          <p>Enrichissement après impôt = ${signed(effect.beforeGain)} ${a.taxTotal < 0 ? "+" : "−"} ${money(Math.abs(a.taxTotal))} ≈ ${signed(a.gain)}.
+            Les arrondis peuvent créer un écart d’un euro.</p>
+          <p>Règles supposées constantes · barème 2026 sur les revenus 2025. ${p.sell ? "La plus-value inclut la surtaxe éventuelle." : "La valeur conservée ne déduit aucune fiscalité de vente."}</p>
+          <p><a href="https://www.impots.gouv.fr/particulier/${["bic", "lmnp"].includes(p.fiscal.regime) ? "location-meublee" : "location-vide-de-meubles"}" target="_blank" rel="noopener noreferrer">DGFiP · location</a>
+          ${p.sell ? ' · <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10864" target="_blank" rel="noopener noreferrer">Service Public · plus-value</a>' : ""}</p>
         </details>
-        <button type="button" id="change-regime">Revoir le régime et mon foyer →</button></details>`);
+        <button type="button" id="change-regime">Modifier le régime ou les revenus →</button></details>`);
       $("change-regime").onclick = () => configureTax();
-    }
+    } else $("impact").replaceChildren();
     LolaStudio.overview(analysis, { duration, signed, money, percent });
     const configured = p.price > 0;
     const pending = reviewFields(p, a);
@@ -2673,20 +2720,10 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
       <div class="reading-secondary">${secondary.map(([l, v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`,
       );
-    lead(
-      "operating",
-      a.cf_month < 0 ? "Effort mensuel" : "Excédent mensuel",
-      money(Math.abs(a.cf_month)),
-      "Moyenne mensuelle de la première année",
-      [
-        ["Pic d’effort, travaux compris", money(a.worst_effort)],
-        ["Couverture sur " + duration(p.horizon * 12), percent(a.self_financing)],
-      ],
-    );
     if (configured && window.LolaProjects) {
       const report = LolaProjects.expenseReport(state.result);
       text("expense-monthly", LolaProjects.precise(report.average) + "/mois");
-      text("expense-period", "Moyenne sur " + duration(report.months) + " · crédit inclus");
+      text("expense-period", "Sorties moyennes sur " + duration(report.months) + " · crédit inclus");
     }
     lead(
       "wealth",
@@ -2765,94 +2802,108 @@ document.addEventListener("DOMContentLoaded", () => {
       ]),
     );
   }
-  function renderOperating() {
-    const p = state.inputs;
-    const a = state.result.result;
-    const s = Finance.periodStatement(p, a, state.period);
-    const periodLabels = {
-      monthly: "Moyenne mensuelle — année 1",
-      annual: "Année 1",
-      cumulative: `Cumul sur ${duration(p.horizon * 12)}`,
-    };
-    const rows = [
-      { group: "Revenus locatifs" },
-      ["Loyers potentiels", money(s.potential)],
-      ["Vacance et délai de mise en location", signed(-s.vacancy)],
-      ["Loyers encaissés", money(s.rent), "subtotal"],
-      { group: "Charges d'exploitation" },
-    ];
-    if (state.showDetails) {
-      s.expenses.forEach(([label, amount]) => {
-        rows.push([label, signed(-amount), "indented"]);
-      });
+  // La période de lecture ne modifie ni l’horizon fiscal ni le calendrier du prêt.
+  // Les années suivantes utilisent les flux déjà projetés, sans relancer le moteur.
+  function cashStatement(p, a, period, year) {
+    if (period === "cumulative") return Finance.periodStatement(p, a, "cumulative");
+    if (year === 1) return Finance.periodStatement(p, a, period);
+    if (year === 0) {
+      const all = Finance.periodStatement(p, a, "cumulative");
+      const divisor = p.horizon * (period === "monthly" ? 12 : 1);
+      const result = { ...all, period };
+      for (const key of ["potential", "vacancy", "rent", "opex", "noi", "capex",
+        "principal", "interest", "insurance", "service", "incomeTax", "cash"]) {
+        result[key] /= divisor;
+      }
+      result.expenses = all.expenses.map(([name, v]) => [name, v / divisor]);
+      return result;
     }
-    rows.push(
-      ["Total des charges", signed(-s.opex)],
-      ["Revenu net d'exploitation (NOI)", signed(s.noi), "subtotal", "noi"],
-      { group: "Financement" },
-      ["Capital remboursé", signed(-s.principal)],
-      ["Intérêts bancaires", signed(-s.interest)],
-      ["Assurance emprunteur", signed(-s.insurance)],
-      ["Service de la dette", signed(-s.service), "subtotal"],
-      ["Travaux exceptionnels", signed(-s.capex)],
-      ["Cash-flow avant IR et PS", signed(s.cash + s.incomeTax)],
-      ["IR et PS estimés", signed(-s.incomeTax)],
-      ["Cash-flow net", signed(s.cash), "total", "cashflow"],
+    const slice = series => series.slice((year - 1) * 12, year * 12);
+    const windowed = {};
+    for (const key of ["potential_series", "rent_series", "opex_series", "capex_series",
+      "principal_series", "interest_series", "insurance_series", "taxes", "cf"]) {
+      windowed[key] = slice(a[key]);
+    }
+    windowed.operating_detail = Object.fromEntries(
+      Object.entries(a.operating_detail).map(([name, series]) => [name, slice(series)])
     );
-    html(
-      "operating-statement",
-      `
-      <div class="section-toolbar">
-        <div class="segmented-control">
-          ${[
-            ["monthly", "Mensuel"],
-            ["annual", "Annuel"],
-            ["cumulative", "Cumulé"],
-          ]
-            .map(
-              ([key, label]) => `
-            <button
-              type="button"
-              data-period="${key}"
-              class="${state.period === key ? "active" : ""}"
-            >
-              ${label}
-            </button>
-          `,
-            )
-            .join("")}
+    return Finance.periodStatement(p, windowed, period);
+  }
+
+  function renderOperating() {
+    const p = state.inputs, a = state.result.result;
+    if (state.periodYear > p.horizon) state.periodYear = 1;
+    const total = state.period === "cumulative";
+    const year = total ? 0 : state.periodYear;
+    const s = cashStatement(p, a, state.period, year);
+    const period = year ? "Année " + year : "Sur " + duration(p.horizon * 12);
+    const frequency = total ? "Cumul" : state.period === "monthly" ? "Moyenne mensuelle"
+      : year ? "Total annuel" : "Moyenne annuelle";
+    const fmt = window.LolaProjects?.precise || money;
+    const amount = n => (n >= .005 ? "+" : "") + fmt(n);
+    const out = s.opex + s.service + s.capex + s.incomeTax;
+    const mode = p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité";
+    const rows = [{ group: "Location" }, ["Loyers théoriques", fmt(s.potential)]];
+    if (s.vacancy > .00001) rows.push(["Vacance et mise en location", amount(-s.vacancy)]);
+    rows.push(["Loyers encaissés", fmt(s.rent), "subtotal"]);
+    for (const [label, value] of s.expenses) {
+      if (Math.abs(value) > .00001) rows.push([label, amount(-value), "indented"]);
+    }
+    if (s.opex) rows.push(["Charges d’exploitation", amount(-s.opex)]);
+    rows.push(["Revenu net d’exploitation", amount(s.noi), "subtotal", "noi"]);
+    if (s.service > .00001) {
+      rows.push({ group: "Crédit" }, ["Capital remboursé", amount(-s.principal)]);
+      if (s.interest) rows.push(["Intérêts", amount(-s.interest)]);
+      if (s.insurance) rows.push(["Assurance emprunteur", amount(-s.insurance)]);
+      rows.push(["Échéances du crédit", amount(-s.service), "subtotal"]);
+    }
+    if (s.capex) rows.push(["Travaux exceptionnels", amount(-s.capex)]);
+    if (p.afterTax) rows.push(["Flux avant impôt", amount(s.cash + s.incomeTax), "subtotal"],
+      [s.incomeTax < 0 ? "Économie fiscale estimée" : "IR et prélèvements sociaux", amount(-s.incomeTax)]);
+    rows.push(["Solde de trésorerie", amount(s.cash), "total"]);
+    const expanded = $("flow-detail")?.open;
+    const options = Array.from({ length: p.horizon + 1 }, (_, i) =>
+      `<option value="${i}" ${year === i ? "selected" : ""}>${i ? "Année " + i : "Sur " + duration(p.horizon * 12)}</option>`
+    ).join("");
+    const controls = [["monthly", "Par mois"], ["annual", "Par an"], ["cumulative", "Cumul"]]
+      .map(([key, label]) => `<button type="button" data-period="${key}" aria-pressed="${state.period === key}"
+        class="${state.period === key ? "active" : ""}">${label}</button>`).join("");
+    html("operating-statement", `
+      <div class="flow-tools">
+        <h3>Recettes et dépenses par période</h3>
+        <div class="flow-controls">
+          <div role="group" aria-label="Unité des flux">${controls}</div>
+          <select aria-label="Période des flux" id="flow-year" ${total ? "disabled" : ""}>${options}</select>
         </div>
-        <label class="checkbox-label">
-          <input
-            type="checkbox"
-            id="show-expense-details"
-            ${state.showDetails ? "checked" : ""}
-          >
-          Détailler les charges
-        </label>
       </div>
-      ${statement(periodLabels[state.period], rows)}
-      ${interpretation([
-        a.cf_month < 0
-          ? `Le projet nécessite en moyenne ${money(-a.cf_month)} par mois la première année.`
-          : `Le projet génère en moyenne ${money(a.cf_month)} par mois la première année.`,
-        a.post_cf !== null
-          ? `Après extinction du crédit, le cash-flow mensuel projeté est de ${signed(a.post_cf)}.`
-          : "Le cash-flow après remboursement du crédit n'est pas disponible sur la projection.",
-        "Le capital remboursé constitue une sortie de trésorerie mais pas une charge économique.",
-      ])}
-    `,
-    );
-    bind("show-expense-details", "change", (event) => {
-      state.showDetails = event.target.checked;
+      <div aria-live="polite" aria-atomic="true">
+        <p class="flow-dates">${frequency} · ${period} · ${mode}</p>
+        <dl class="flow-balance">
+          <div><dt>Loyers encaissés</dt><dd>${fmt(s.rent)}</dd></div>
+          <div><dt>${out < 0 ? "Crédit net hors loyers" : "Sorties nettes"}</dt><dd>${fmt(Math.abs(out))}</dd></div>
+          <div><dt>${s.cash < -.005 ? "Déficit à financer" : s.cash >= .005 ? "Excédent" : "Équilibre"}</dt>
+            <dd>${amount(s.cash)}</dd></div>
+        </dl>
+      </div>
+      <details class="detail-panel" id="flow-detail" ${expanded ? "open" : ""}>
+        <summary>Voir le détail des flux</summary>
+        ${statement(frequency + " · " + period, rows,
+          "Le capital remboursé réduit la dette. Le solde exclut l’apport et la revente. Arrondis au centime.")}
+      </details>
+      <p class="flow-risk">Sur ${duration(p.horizon * 12)} · ${a.worst_effort > 0
+        ? "Effort maximal sur un mois, travaux inclus <b>" + fmt(a.worst_effort) + "</b>"
+        : "Aucun déficit mensuel"} ${valid(a.self_financing) ? "· Couverture des sorties <b>" + percent(a.self_financing) + "</b>" : ""}</p>
+    `);
+    bind("flow-year", "change", event => {
+      state.periodYear = Number(event.target.value);
       renderOperating();
+      $("flow-year").focus({ preventScroll: true });
     });
   }
   function renderWealth() {
     const p = state.inputs;
     const a = state.result.result;
     const bridge = state.result.economic_bridge;
-    const maximum = Math.max(1, ...bridge.rows.map((r) => Math.abs(r[1])));
     html(
       "wealth-statement",
       `
@@ -2873,24 +2924,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <details class="detail-panel">
         <summary>Origine économique du gain</summary>
         <div>
-          ${bridge.rows
-            .map(
-              ([label, value]) => `
-            <div class="chart-row">
-              <span>${escape(label)}</span>
-              <div class="chart-track">
-                <div
-                  class="chart-fill ${value < 0 ? "negative-fill" : ""}"
-                  style="width:${(Math.abs(value) / maximum) * 100}%"
-                ></div>
-              </div>
-              <span class="chart-amount ${color(value)}">
-                ${signed(value)}
-              </span>
-            </div>
-          `,
-            )
-            .join("")}
+          <dl class="amount-list">${bridge.rows.filter(([, value]) => Math.abs(value) > 1e-8)
+            .map(([label, value]) => `<div><dt>${escape(label)}</dt><dd class="${color(value)}">${signed(value)}</dd></div>`).join("")}</dl>
           ${statement("", [
             ["Contributions positives", signed(bridge.positive)],
             ["Contributions négatives", signed(bridge.negative)],
@@ -3003,6 +3038,34 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderAnalysis() {
     if (!state.inputs.price) return;
     if (state.analysis === "scenarios") return window.LolaScenarios?.show(state.result);
+    const a = state.result.result, p = state.inputs;
+    if (state.analysis === "funding") {
+      html("funding-bridge", statement("Plan de financement", [
+        ["Prix d’achat", money(a.price)],
+        ["Frais d’acquisition et agence", money(a.notary + a.agency)],
+        ["Travaux et mobilier", money(a.works + a.furniture)],
+        ["Coût immobilier", money(a.acquisition_cost), "subtotal"],
+        ["Frais bancaires", money(a.bank)],
+        ["À financer", money(a.total), "total"],
+        ["Apport mobilisé", money(a.equity)],
+        ["Capital emprunté", money(a.debt), "subtotal"],
+      ]));
+      LolaCredit.render(state.result);
+      return;
+    }
+    if (state.analysis === "sale") {
+      html("exit-bridge", statement((p.sell ? "Revente à " : "Conservation sur ") + duration(12*p.horizon), [
+        ["Valeur projetée", money(a.value)],
+        ["Dette résiduelle", signed(-a.remaining)],
+        ...(p.sell ? [["Frais et indemnité de remboursement", signed(-a.sale_fee - a.ira)],
+          ...(p.afterTax ? [["Fiscalité de cession", signed(-a.saleTax)]] : [])] : []),
+        [p.sell ? "Produit net de cession" : "Valeur nette immobilière", signed(a.exit), "subtotal"],
+        ["Trésorerie cumulée hors sortie", signed(a.distributions - a.effort)],
+        ["Apport", signed(-a.equity)],
+        ["Enrichissement", signed(a.gain), "total", "gain"],
+      ]));
+      renderResale();
+    }
     if (state.analysis === "accounts") {
       expert(state.result.result, state.inputs);
       return;
@@ -3012,6 +3075,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderPerformance();
     }
     if (state.analysis === "risk") {
+      LolaResistance.render(state.result);
       renderRisk();
       LolaTools.market(state.result);
       LolaEnergy.bind(state.result);
@@ -3297,19 +3361,15 @@ document.addEventListener("DOMContentLoaded", () => {
       $("risk-scenarios").focus({ preventScroll: true });
       $("risk-scenarios").scrollIntoView({block:"start"});
     });
-    const maximum = Math.max(1, ...risk.sensitivity.map(r => Math.abs(r.delta_van)));
     const impacts = risk.sensitivity.map(r => {
       const flips = d.result.van >= 0 && r.van < 0 ? " · cible perdue" :
         d.result.gain >= 0 && d.result.gain + r.delta_gain < 0 ? " · perte nominale" : "";
-      return `<div class="chart-row"><span>${escape(r.label + flips)}</span>
-        <div class="chart-track"><div class="chart-fill ${r.delta_van < 0 ? "negative-fill" : ""}"
-          style="width:${Math.abs(r.delta_van) / maximum * 100}%"></div></div>
-        <span class="chart-amount">${signed(r.delta_van)}</span></div>`;
+      return `<div><dt>${escape(r.label + flips)}</dt><dd class="${color(r.delta_van)}">${signed(r.delta_van)}</dd></div>`;
     }).join("");
     html("risk-sensitivity", `<h3>Quel choc pèse le plus sur la VAN ?</h3>
       <p>${worst.delta_van < -0.005 ? escape(worst.label) + " · la valeur actuelle nette passe de " +
         signed(d.result.van) + " à " + signed(worst.van) + "." : "Aucun choc isolé ne réduit la VAN."}</p>
-      ${impacts}<small>Variation par rapport au projet au taux de ${percent(p.required_return)} par an.
+      <dl class="amount-list">${impacts}</dl><small>Variation par rapport au projet au taux de ${percent(p.required_return)} par an.
       Les effets isolés ne s’additionnent pas.</small>`);
     const line = (label, value, type = "") => ({ cells: [label, ...cases.map(value)], type });
     $("risk-scenarios").tabIndex = -1;
@@ -3341,7 +3401,6 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Marge de liquidité", signed(margin), "total"],
     ]) + "<p>Le calcul mobilise l’épargne du foyer chaque mois et provisionne séparément un éventuel solde négatif à la vente.</p>"
       : "<p>Complétez les revenus et les liquidités dans Projet pour vérifier la réserve.</p>");
-    renderResale();
   }
   function renderResale() {
     const s = state.result.resale;
@@ -3368,7 +3427,7 @@ document.addEventListener("DOMContentLoaded", () => {
           " Autres flux du projet inchangés.",
       ])}
     `;
-    const target = $("resale-statement") || ensureContainer("resale-statement", "analysis-risk");
+    const target = $("resale-statement") || ensureContainer("resale-statement", "analysis-sale");
     if (target) target.innerHTML = content;
   }
   /* =====================================================
@@ -4119,7 +4178,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activateProject(next, result);
   }
   function activateProject(next, result = Finance.analyze(next.inputs)) {
-    Object.assign(state, next, { result, strategyResult: null, riskResult: null, optimizationResult: null });
+    Object.assign(state, next, { periodYear: 1, period: "monthly", result, strategyResult: null, riskResult: null, optimizationResult: null });
     refreshDraft();
     syncBudget();
     showPage("project", false, "performance");
@@ -4267,6 +4326,8 @@ document.addEventListener("DOMContentLoaded", () => {
     showPage,
     applySettings,
     reviewFields,
+    cashStatement,
+    taxReading,
     showAnalysis,
     refreshDraft,
     persist,
@@ -4296,7 +4357,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V10.0.0");
+  text("app-version", "V11.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

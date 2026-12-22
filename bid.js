@@ -1,4 +1,4 @@
-/* LOLA V10.0.0 · Négociation. Les écarts portent sur deux analyses complètes.
+/* LOLA V11.0.0 · Négociation. Les écarts portent sur deux analyses complètes.
    La note partageable est reconstruite à partir d'une liste fermée de données. */
 (() => {
   "use strict";

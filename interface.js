@@ -1,4 +1,4 @@
-/* LOLA V10.0.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V11.0.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -84,6 +84,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!link) return;
     if (app.state.page !== "summary") app.showPage("summary", false);
     const section = $(link.dataset.scroll);
+    // Le sommaire de bureau peut occuper deux lignes. Mesurer sa vraie
+    // hauteur pour que le titre et la rubrique active correspondent.
+    alignSummary();
     reveal(section, "start");
     requestProgress();
   });
@@ -107,6 +110,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
   });
   const links = [...$("summary-navigation").querySelectorAll("button")];
+  const summaryMenu = document.querySelector(".dashboard-navigation");
+  function alignSummary() {
+    const sticky = getComputedStyle(summaryMenu).position === "sticky";
+    const offset = sticky ? summaryMenu.offsetHeight : 0;
+    $("page-summary").style.setProperty("--summary-offset", offset + "px");
+  }
+  if (window.ResizeObserver) new ResizeObserver(alignSummary).observe(summaryMenu);
   let pending = false;
   function requestProgress() {
     if (pending) return;
@@ -303,5 +313,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { projectNumber, version: "10.0.0" };
+  window.LolaInterface = { projectNumber, version: "11.0.0" };
 });
