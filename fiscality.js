@@ -2,7 +2,7 @@
 // Personne physique résidente, un logement ordinaire en direct, activité nouvelle
 // au 1er janvier. Les liens de contrôle figurent dans le panneau fiscal.
 // CGI 32, 31, 50-0, 39 C, 155 IV, 156 I, 150 U à VC, 1609 nonies G.
-// Aucun arrondi intermédiaire. IR estimé et provisions, pas une déclaration.
+// Les flux locatifs restent non arrondis. Le barème IR utilise des arrondis à l’euro. IR estimé et provisions, pas une déclaration.
 const Fiscality = (() => {
   const rules = Object.freeze({
     bareLimit: 15000,
@@ -216,6 +216,11 @@ const Fiscality = (() => {
       extra = surcharge(irBase);
     return { basis, gross, irBase, psBase, ir, ps, extra, total: ir + ps + extra, recapture };
   }
+  // Douze encaissements peuvent donner 15 000,000000000002 € pour 15 000 €.
+  // Neutraliser uniquement le bruit numérique, sans arrondir les flux fiscaux.
+  function exceeds(amount, limit) {
+    return amount - limit > 32 * Number.EPSILON * Math.max(1, Math.abs(limit));
+  }
   // Stocks séparés par millésime, les plus anciens sont consommés en premier.
   function ledger(q) {
     let globals = [],
@@ -229,13 +234,13 @@ const Fiscality = (() => {
     return function year({ year, rent, expenses, interest, assets = [0, 0, 0], works = 0 }) {
       const furnished = ["bic", "lmnp"].includes(q.regime);
       const warning =
-        furnished && rent > rules.professional && rent > q.professionalIncome
+        furnished && exceeds(rent, rules.professional) && exceeds(rent, q.professionalIncome)
           ? "LMP possible. Vérifiez les autres revenus professionnels du foyer. Le LMP est exclu."
-          : q.regime === "micro" && rent > rules.bareLimit
+          : q.regime === "micro" && exceeds(rent, rules.bareLimit)
             ? "Micro-foncier dépassé. Simulez le réel."
             : q.regime === "bic" &&
                 receipts.length >= 2 &&
-                receipts.slice(-2).every((r) => r > rules.furnishedLimit)
+                receipts.slice(-2).every((r) => exceeds(r, rules.furnishedLimit))
               ? "Deux dépassements du micro-BIC. Simulez le réel."
               : "";
       receipts.push(rent);
@@ -384,6 +389,6 @@ const Fiscality = (() => {
     }
     return { rows, taxes, recoveries, rebates, validYears };
   }
-  return { rules, scale, household, incomeTax, regimes, defaults, config, ledger, project, sale, surcharge };
+  return { exceeds, rules, scale, household, incomeTax, regimes, defaults, config, ledger, project, sale, surcharge };
 })();
 if (typeof module !== "undefined") module.exports = Fiscality;
