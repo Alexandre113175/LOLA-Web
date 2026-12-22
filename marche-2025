@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>LOLA</title>
+    <link rel="stylesheet" href="style.css?v=9.0.0" />
+    <script defer src="fiscality.js?v=9.0.0"></script>
+    <script defer src="finance.js?v=9.0.0"></script>
+    <script defer src="storage.js?v=9.0.0"></script>
+    <script defer src="charts.js?v=9.0.0"></script>
+    <script defer src="scenarios.js?v=9.0.0"></script>
+    <script defer src="market.js?v=9.0.0"></script>
+    <script defer src="bid.js?v=9.0.0"></script>
+    <script defer src="energy.js?v=9.0.0"></script>
+    <script defer src="tools.js?v=9.0.0"></script>
+    <script defer src="app.js?v=9.0.0"></script>
+    <script defer src="interface.js?v=9.0.0"></script>
+    <script defer src="portfolio.js?v=9.0.0"></script>
+    <script defer src="projects.js?v=9.0.0"></script>
+    <script defer src="tests.js?v=9.0.0"></script>
+    <script>
+      // Diagnostic visible si un fichier a été tronqué ou est manquant.
+      window.addEventListener("load", function () {
+        const missing = [];
+        if (typeof Fiscality === "undefined") missing.push("fiscality.js");
+        if (!window.Finance) missing.push("finance.js");
+        if (!window.LolaStorage) missing.push("storage.js");
+        if (!window.LolaCharts) missing.push("charts.js");
+        if (!window.LolaScenarios) missing.push("scenarios.js");
+        if (!window.LolaMarket) missing.push("market.js");
+        if (!window.LolaBid) missing.push("bid.js");
+        if (!window.LolaEnergy) missing.push("energy.js");
+        if (!window.LolaTools) missing.push("tools.js");
+        if (!window.LolaApp?.ready) missing.push("app.js");
+        if (!window.LolaPortfolio) missing.push("portfolio.js");
+        if (!window.LolaProjects) missing.push("projects.js");
+        if (!window.LolaInterface) missing.push("interface.js");
+        if (!missing.length) return;
+        const box = document.getElementById("startup-error");
+        box.hidden = false;
+        box.textContent =
+          "LOLA : chargement incomplet (" +
+          missing.join(", ") +
+          "). Vérifiez que les fichiers du site ont été copiés en entier, sans extension .txt, puis rechargez la page.";
+      });
+    </script>
+  </head>
+  <body data-theme="paris">
+    <div id="startup-error" role="alert" hidden></div>
+    <a class="skip" href="#main-content">Aller au contenu</a>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="wordmark">
+          <svg
+            width="31"
+            height="36"
+            viewBox="0 0 31 36"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8"
+            /></svg
+          >LOLA
+        </div>
+        <nav aria-label="Espaces" id="spaces">
+          <button data-page="project">Projet</button><button data-page="summary">Synthèse</button
+          ><button data-page="analysis">Analyse approfondie</button>
+        </nav>
+        <div class="utilities">
+          <div class="mode-switch" role="group" aria-label="Fiscalité du projet">
+            <button id="before" aria-pressed="true">Avant fiscalité</button
+            ><button id="after" aria-pressed="false">Après fiscalité</button>
+          </div>
+          <button
+            class="tool"
+            id="configure-tax"
+            title="Revenus et fiscalité"
+            aria-label="Revenus et fiscalité"
+            aria-haspopup="dialog"
+          >
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            >
+              <path
+                d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 7h8m-8 5h1m3 0h1m3 0h.1M8 16h1m3 0h1m3 0h.1"
+              />
+            </svg>
+          </button>
+          <details id="files">
+            <summary class="tool" aria-label="Gérer le projet" title="Gérer le projet">
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path
+                  d="M5 12h.1m6.9 0h.1m6.9 0h.1M6 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0m7 0a1 1 0 1 1-2 0 1 1 0 1 1 2 0m7 0a1 1 0 1 1-2 0 1 1 0 1 1 2 0"
+                />
+              </svg>
+            </summary>
+            <div>
+              <button id="menu-library" aria-haspopup="dialog">Mes simulations</button>
+              <button id="menu-sheet" aria-haspopup="dialog">Fiche de décision A4<small>Sans budget du foyer</small></button>
+              <button id="import-project-button">Importer un projet</button
+              ><button id="export-project">Exporter le projet<small>JSON privé · revenus inclus</small></button
+              ><button id="print-project">Imprimer la vue complète<small>Données personnelles visibles</small></button
+              ><button id="reset-project">Réinitialiser</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1">
+      <div id="tax-summary">
+        <details id="tax-context" hidden>
+          <summary><span id="tax-context-title"></span></summary>
+          <small id="tax-calculation"></small>
+        </details>
+        <div id="tax-warning" hidden>
+          <span id="tax-message" role="status"></span>
+          <button type="button" id="review-tax">Revoir mon régime →</button>
+        </div>
+      </div>
+      <section id="page-project" aria-labelledby="project-title">
+        <div class="intro">
+          <h1 id="project-title">Mon projet</h1>
+          <button class="project-action pair-start" id="project-compare" aria-haspopup="dialog">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2 6h15l-4-4M18 14H3l4 4" />
+            </svg>
+            Comparer
+          </button>
+          <button id="open-library" class="project-action" aria-haspopup="dialog">
+            <svg
+              width="19"
+              height="19"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20" />
+            </svg>
+            Mes simulations
+          </button>
+          <span id="settings-save-status" role="status">Enregistrement local automatique</span>
+        </div>
+        <div id="settings-panel">
+          <div class="paper basics">
+            <div class="quick-heading">
+              <h2>Les essentiels</h2>
+              <button type="button" id="jump-estimate">Estimation ↓</button>
+            </div>
+            <div id="quick-guide">
+              <p id="quick-start">Commencez par le prix et le loyer hors charges.</p>
+              <div id="quick-funding" hidden>
+                <div><span id="loan-label"></span><strong id="loan-value"></strong></div>
+                <div><span id="payment-label"></span><strong id="payment-value"></strong></div>
+              </div>
+            </div>
+            <div id="inputs-quick"></div>
+            <details id="rent-helper">
+              <summary id="rent-helper-label">Convertir un loyer charges comprises</summary>
+              <p class="caption">Retirez les charges payées par le locataire pour obtenir le loyer hors charges. Seul ce loyer entre dans la projection.</p>
+              <div class="rent-fields">
+                <label for="rent-all">Loyer mensuel charges comprises (€)
+                  <input id="rent-all" type="number" inputmode="decimal" min="0" step="0.01" autocomplete="off">
+                </label>
+                <label for="rent-included">Dont charges locatives par mois (€)
+                  <input id="rent-included" type="number" inputmode="decimal" min="0" step="0.01" autocomplete="off">
+                </label>
+              </div>
+              <div class="rent-apply">
+                <output id="rent-net" for="rent-all rent-included"></output>
+                <button type="button" id="use-net" disabled>Utiliser ce loyer</button>
+              </div>
+              <small>Les dépenses qui restent à votre charge se renseignent dans Exploitation.</small>
+            </details>
+            <p id="project-error" role="alert"></p>
+          </div>
+          <aside id="preview" class="paper" aria-label="Estimation du projet">
+            <div id="quick-preview" aria-live="polite"></div>
+            <button type="button" id="quick-apply" class="button-primary">
+              <span id="estimate-action">Saisir le prix d’achat</span>
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path d="M3 12h17m-7-7 7 7-7 7" />
+              </svg>
+            </button>
+          </aside>
+          <section class="options">
+            <h2>Préciser mes hypothèses</h2>
+            <details id="settings-acquisition">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path d="M3 10 12 3l9 7v11H3zM9 21v-8h6v8" /></svg
+                ><span>Acquisition<small>Bien, frais et mobilier</small></span>
+              </summary>
+              <div id="inputs-acquisition"></div>
+              <div class="acquisition-links">
+                <button id="open-market" type="button">Ventes et loyers du secteur →</button>
+                <button id="open-energy" type="button">DPE et rénovation →</button>
+              </div>
+            </details>
+            <details id="settings-financing">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path d="M2 9h20L12 3zM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20" /></svg
+                ><span>Financement<small>Assurance et frais bancaires</small></span>
+              </summary>
+              <div id="inputs-financing"></div>
+            </details>
+            <details id="settings-rental">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h3m3 0h2m-8 3h3" /></svg
+                ><span>Exploitation<small>Loyers, charges et travaux futurs</small></span>
+              </summary>
+              <div id="inputs-rental"></div>
+              <div id="inputs-expenses"></div>
+            </details>
+            <details id="settings-resale">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path d="m3 17 6-6 4 4 8-10m-6 0h6v6" /></svg
+                ><span>Revente<small>Horizon, valorisation et frais</small></span>
+              </summary>
+              <div id="inputs-resale"></div>
+            </details>
+            <details id="settings-personal">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0" /></svg
+                ><span>Situation personnelle<small>Revenus, dépenses et épargne</small></span>
+              </summary>
+              <div id="inputs-personal"></div>
+              <div id="inputs-savings"></div>
+            </details>
+            <details id="settings-objectives">
+              <summary>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                >
+                  <path
+                    d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 12h.1"
+                  /></svg
+                ><span>Objectifs<small>Seuils et rendement cible</small></span>
+              </summary>
+              <div id="inputs-objectives"></div>
+            </details>
+            <button id="tax-project" aria-haspopup="dialog">
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path
+                  d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 7h8m-8 5h1m3 0h1m3 0h.1M8 16h1m3 0h1m3 0h.1"
+                /></svg
+              ><span>Revenus et fiscalité<small>Impôt du foyer et régime locatif</small></span
+              >→
+            </button>
+          </section>
+        </div>
+      </section>
+      <dialog id="tax-dialog" aria-labelledby="tax-title" class="metric-dialog">
+        <div class="dialog-header">
+          <h2 id="tax-title">Revenus et fiscalité</h2>
+          <button type="button" class="icon-button" id="close-tax" aria-label="Fermer">×</button>
+        </div>
+        <form id="tax-form" novalidate>
+          <section id="ir-property">
+            <h3 tabindex="-1">Comment louez-vous le bien ?</h3>
+            <p>Location longue durée en direct, hors tourisme, SCI et LMP.</p>
+            <div class="lease-switch" role="group" aria-label="Type de location">
+              <button type="button" data-lease="bare">Location nue</button>
+              <button type="button" data-lease="furnished">Meublée · LMNP</button>
+            </div>
+            <div id="regime-options" role="group" aria-label="Régime locatif">
+              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Abattement de 30 %</span>Pour des recettes foncières du foyer jusqu’à 15 000 € par an, sauf exclusions.</button>
+              <button type="button" data-regime="real"><strong>Réel foncier</strong><span>Charges et intérêts déductibles</span>À étudier si les frais admis dépassent le forfait. Option en principe pour trois ans.</button>
+              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Abattement de 50 %</span>Longue durée · plafond 2026 de 83 600 € à vérifier sur les deux années précédentes.</button>
+              <button type="button" data-regime="lmnp"><strong>LMNP réel</strong><span>Charges et amortissements</span>Comptabilité à prévoir. Les amortissements peuvent augmenter la plus-value imposable.</button>
+            </div>
+            <div hidden>
+              <select name="lease" aria-label="Type de location"><option value=""></option><option value="bare">Nue</option><option value="furnished">Meublée</option></select>
+              <select name="regime" aria-label="Régime à simuler"></select>
+            </div>
+            <p id="regime-guide" aria-live="polite"></p>
+            <details id="regime-terms"><summary>Conditions, limites et revente</summary><div id="ir-lesson"></div></details>
+            <button type="button" class="button-primary" id="to-home">Estimer avec mes revenus →</button>
+            <button type="button" id="reuse-tax" hidden>Utiliser mon foyer enregistré et voir la synthèse →</button>
+            <button type="button" id="home-only">Calculer uniquement mon impôt sur le revenu</button>
+            <p class="caption">France métropolitaine · barème 2026 sur les revenus 2025, supposé constant.</p>
+          </section>
+          <div id="ir-selected" hidden><button type="button" id="to-regime">← Modifier le régime</button><span id="chosen-regime"></span></div>
+          <section id="ir-home">
+            <h3 tabindex="-1">Mon foyer</h3>
+            <p id="home-help">Utilisez le net imposable de votre fiche de paie. LOLA calcule le supplément d’impôt lié au bien.</p>
+            <div class="lease-switch" id="method-tabs" role="group" aria-label="Calcul de l’impôt">
+              <button type="button" data-method="auto">Mes revenus</button>
+              <button type="button" data-method="manual">Taux marginal connu</button>
+            </div>
+            <div class="tax-grid" hidden>
+              <label class="ir-full"
+                >Méthode de calcul
+                <select name="method">
+                  <option value="auto">À partir de mes revenus</option>
+                  <option value="manual">Tranche déjà connue</option>
+                </select>
+              </label>
+            </div>
+            <div id="ir-auto">
+              <div class="tax-grid">
+                <label
+                  >Déclaration de revenus<select name="family">
+                    <option value="single">Individuelle</option>
+                    <option value="couple">Commune · couple</option>
+                    <option value="isolated">Parent isolé · case T</option>
+                  </select></label
+                >
+                <label
+                  >Enfants à charge exclusive<input type="text" inputmode="numeric" name="children"
+                /></label>
+              </div>
+              <div class="tax-grid">
+                <label
+                  >Période des salaires<select name="period">
+                    <option value="annual">Année complète</option>
+                    <option value="monthly">Par mois × 12</option>
+                  </select></label
+                >
+                <label
+                  >Salaire net imposable (€)<input
+                    name="wage"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="À renseigner"
+                /></label>
+                <label data-couple
+                  >Salaire net imposable du conjoint (€)<input name="partner" type="text" inputmode="decimal"
+                /></label>
+              </div>
+              <p id="wage-guide"></p>
+              <div id="period-check" hidden>
+                <p id="period-question" role="status"></p>
+                <button type="button" id="period-accept">Confirmer la période</button>
+                <button type="button" id="period-back">Annuler le changement</button>
+              </div>
+              <details id="more-home">
+                <summary>Frais réels, autres revenus et budget</summary>
+                <details>
+                  <summary>Où trouver le net imposable ?</summary>
+                  <p>
+                    Sur le bulletin de décembre, regardez le cumul « net imposable » ou « net fiscal » de
+                    l’année. Vous pouvez aussi reprendre la case 1AJ, et 1BJ pour votre conjoint. Incluez les
+                    primes imposables. LOLA déduit automatiquement les frais professionnels.
+                  </p>
+                </details>
+                <details id="ir-advanced">
+                  <summary>Frais réels, autres revenus et avantages fiscaux</summary>
+                  <p>
+                    Tous ces montants sont annuels. Laissez les frais réels vides pour garder le forfait de 10 %
+                    par salarié. En cas d’option aux frais réels, ajoutez les remboursements imposables aux
+                    salaires.
+                  </p>
+                  <div class="tax-grid">
+                    <label
+                      >Mes frais réels (€)<input
+                        type="text"
+                        inputmode="decimal"
+                        name="actual"
+                        placeholder="Forfait de 10 %"
+                    /></label>
+                    <label data-couple
+                      >Frais réels du conjoint (€)<input
+                        type="text"
+                        inputmode="decimal"
+                        name="partnerActual"
+                        placeholder="Forfait de 10 %"
+                    /></label>
+                    <label
+                      >Autres revenus nets au barème (€)<input type="text" inputmode="decimal" name="other"
+                    /></label>
+                    <label
+                      >Charges déductibles du revenu global (€)<input
+                        type="text"
+                        inputmode="decimal"
+                        name="deductions"
+                    /></label>
+                    <label
+                      >Réductions d’impôt (€)<input type="text" inputmode="decimal" name="reductions"
+                    /></label>
+                    <label>Crédits d’impôt (€)<input type="text" inputmode="decimal" name="credits" /></label>
+                  </div>
+                  <small
+                    >Hors projet, autres locations, revenus à taux fixe et autres activités professionnelles.
+                    Saisissez les charges admises après plafonnement (ex. PER) et l’avantage fiscal déjà
+                    calculé, hors prélèvement à la source. Une réduction diminue l’impôt jusqu’à zéro. Un crédit
+                    peut donner lieu à un remboursement.</small
+                  >
+                </details>
+
+                <details>
+                  <summary>Budget mensuel et prélèvement à la source</summary>
+                  <label
+                    >Net à payer avant impôt du foyer (€/mois)<input
+                      name="cash"
+                      type="text"
+                      inputmode="decimal"
+                      placeholder="Facultatif" /></label
+                  ><small
+                    >Montant disponible avant prélèvement, distinct du net fiscal. L’IR du foyer remplace la
+                    saisie manuelle du budget dans les deux vues. Seul le supplément lié au bien entre dans le
+                    cash-flow après impôt.</small
+                  >
+                </details>
+                <details>
+                  <summary>Mariage, Pacs ou déclaration séparée ?</summary>
+                  <small
+                    >La déclaration commune concerne les couples mariés ou pacsés. En concubinage, renseignez
+                    uniquement votre déclaration. La case T suppose que vous viviez seul avec au moins un enfant
+                    à charge et remplissiez les conditions. Garde alternée, veuvage et demi-parts particulières
+                    hors périmètre.</small
+                  >
+                </details>
+              </details>
+              <details id="ir-personal-result">
+                <summary>Mon impôt hors projet et ma tranche</summary>
+                <div id="ir-live" aria-live="polite"></div>
+              </details>
+              <button id="ir-save" type="button">Enregistrer mes revenus sans choisir de bien</button>
+            </div>
+            <div id="ir-manual" hidden>
+              <label
+                >Tranche marginale d’imposition (TMI)<select name="tmi">
+                  <option value="">Choisir</option>
+                  <option value="0">0 %</option>
+                  <option value="11">11 %</option>
+                  <option value="30">30 %</option>
+                  <option value="41">41 %</option>
+                  <option value="45">45 %</option>
+                </select></label
+              >
+              <p>
+                Retrouvez le taux marginal sur votre avis d’impôt. C’est le taux de la dernière tranche de
+                revenu, distinct de votre taux moyen et du prélèvement à la source. Cette méthode rapide
+                applique ce taux à toute la base locative et conserve l’IR manuel du budget. Elle ignore les
+                changements de tranche et la décote.
+              </p>
+            </div>
+          </section>
+          <details id="regime-settings">
+            <summary id="regime-label">Options du régime</summary>
+            <div id="tax-fields"></div>
+          </details>
+          <div id="ir-check" aria-live="polite"></div>
+          <p id="tax-error" role="alert" tabindex="-1"></p>
+          <div class="ir-actions">
+            <button type="submit" class="tax-apply button-primary" id="ir-next">
+              Voir ma synthèse après fiscalité →
+            </button>
+          </div>
+          <details id="ir-review">
+            <summary>Comprendre l’écart et la revente</summary>
+            <div id="ir-result"></div>
+          </details>
+          <small class="ir-note"
+            >Vos revenus restent sur cet appareil et figurent dans l’export JSON. La fiche A4 les omet.</small
+          >
+        </form>
+
+        <details class="detail-panel">
+          <summary>Hypothèses et exclusions</summary>
+          <p>
+            Mode revenus · différence entre deux calculs du foyer à barème constant, avec quotient,
+            plafonnement, décote et seuil de recouvrement. Revenus et charges du foyer supposés constants.
+            Pour la CSG déductible sur la base locative, décalage conventionnel à l’année suivante (6,8 %),
+            hors effet après sortie. Mode TMI · approximation à taux constant sans CSG déductible. Hors IFI,
+            CEHR, CDHR, régimes spéciaux et calcul des plafonds de réductions ou crédits. Impôt de l’année
+            réparti sur ses douze mois, hors décalage de recouvrement. Taux du placement alternatif à saisir
+            net de frais et d’impôts en mode après fiscalité.
+          </p>
+          <p>
+            Nu ordinaire, hors dispositifs spéciaux. Micro jusqu’à 15 000 € de recettes hors charges,
+            abattement de 30 %. Réel sur toute la durée (option en principe pour trois ans). Charges courantes
+            supposées payées et justifiées, taxe foncière nette, gestion, forfait de 20 €, intérêts et
+            assurance, hors frais bancaires, charges complémentaires, vacance et travaux futurs. Seuls les
+            travaux initiaux éligibles renseignés sont déduits. Déficit hors intérêts imputé dans la limite
+            ordinaire de 10 700 € et du revenu déclaré ici. Maintien en location jusqu’à fin N+3, sinon
+            reprise prudente de l’avantage sans recalcul des reports. Pas de plafond énergétique majoré.
+            Reports catégoriels sur dix ans.
+          </p>
+          <p>
+            Meublé classique hors tourisme, services, cotisations professionnelles et LMP. Micro-BIC 83 600 €
+            en 2026, contrôle des deux années précédentes, abattement 50 % (minimum 305 € limité aux
+            recettes). Réel simplifié pour la simulation, mêmes charges courantes justifiées hors forfait de
+            20 €. Terrain exclu, amortissement linéaire des constructions, du mobilier et des travaux initiaux
+            supposés immobilisables. Annuités courantes plafonnées, puis déficits sur dix ans et
+            amortissements différés sans limite pendant l’activité. Ni composants détaillés ni frais
+            d’acquisition amortis. PS de 17,2 % en nu et 18,6 % en meublé.
+          </p>
+          <p>
+            Revente par un seul cédant. Frais justifiés, forfaits d’acquisition de 7,5 % et de travaux de 15 %
+            après cinq ans, sans cumul avec le réel. Plus-value à 19 % et PS à 17,2 %, exonération après 22 et
+            30 ans respectivement, surtaxe au-delà de 50 000 € de base IR. Franchise de cession jusqu’à 15 000
+            €. Depuis le 15 février 2025, réintégration des amortissements immobiliers déduits en LMNP réel,
+            hors meubles. Résidences dérogatoires et cas particuliers de travaux exclus. Sorties
+            intermédiaires au prorata des provisions et amortissements annuels. Résidence principale supposée
+            exonérée. Hors SCI, indivision, démembrement et non-résidents.
+          </p>
+        </details>
+        <details class="detail-panel">
+          <summary>Références · 17 décembre 2026</summary>
+          <p>
+            CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
+            l’éligibilité avant décision.
+          </p>
+          <ul>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1419"
+                >Service Public · Barème de l’IR</a
+              >
+            </li>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"
+                >Service Public · Frais professionnels</a
+              >
+            </li>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F34328"
+                >Service Public · Quotient, décote et calcul</a
+              >
+            </li>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2705"
+                >Service Public · Couples et enfants</a
+              >
+            </li>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35120"
+                >Service Public · Parent isolé</a
+              >
+            </li>
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2329"
+                >Service Public · CSG déductible</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.impots.gouv.fr/particulier/location-vide-de-meubles"
+                target="_blank"
+                rel="noopener"
+                >DGFiP · Location nue et déficits</a
+              >
+            </li>
+            <li>
+              <a href="https://www.impots.gouv.fr/particulier/location-meublee" target="_blank" rel="noopener"
+                >DGFiP · Meublé et statut professionnel</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F32744"
+                target="_blank"
+                rel="noopener"
+                >Service Public · Meublé, recettes 2025 déclarées en 2026</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://entreprendre.service-public.gouv.fr/vosdroits/F23267"
+                target="_blank"
+                rel="noopener"
+                >Service Public Entreprendre · Plafond micro-BIC des recettes 2026</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux"
+                target="_blank"
+                rel="noopener"
+                >DGFiP · Prélèvements sociaux</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"
+                target="_blank"
+                rel="noopener"
+                >Service Public · Cession immobilière</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.impots.gouv.fr/particulier/questions/je-vends-un-bien-immobilier-donne-en-location-meublee-comment-se-calcule-la"
+                target="_blank"
+                rel="noopener"
+                >DGFiP · Réintégration LMNP</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://www.economie.gouv.fr/hcsf/mesures/mesure-relative-loctroi-de-credits-immobiliers"
+                target="_blank"
+                rel="noopener"
+                >HCSF · Octroi de crédits</a
+              >
+            </li>
+          </ul>
+        </details>
+      </dialog>
+      <section id="page-summary" hidden>
+        <div class="intro">
+          <h1>Ma synthèse</h1>
+          <button class="project-action pair-start" id="summary-compare" aria-haspopup="dialog">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2 6h15l-4-4M18 14H3l4 4" />
+            </svg>
+            Comparer
+          </button>
+          <button class="project-action" id="open-sheet" aria-haspopup="dialog">
+            <svg
+              width="19"
+              height="19"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" />
+            </svg>
+            Fiche A4
+          </button>
+        </div>
+        <div id="provisional"></div>
+        <div class="dashboard-navigation">
+          <nav class="section-navigation" id="summary-navigation" aria-label="Sommaire de la synthèse">
+            <button data-scroll="overview">Vue d’ensemble</button
+            ><button data-scroll="section-acquisition">Acquisition</button
+            ><button data-scroll="section-operating">Trésorerie</button
+            ><button data-scroll="section-wealth">Patrimoine</button
+            ><button data-scroll="section-personal">Budget<span class="wide-label"> personnel</span></button>
+          </nav>
+          <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
+        </div>
+
+        <div id="overview">
+          <div class="overview-heading">
+            <div>
+              <small class="eyebrow">Vue d’ensemble</small>
+              <h2>Votre investissement</h2>
+            </div>
+            <div id="project-identity"></div>
+          </div>
+          <div id="empty-project" hidden>
+            <button id="start-project" data-edit="price">Renseigner le prix d’achat →</button>
+          </div>
+          <div class="overview-metrics">
+            <div class="overview-primary">
+              <div class="overview-metric overview-gain">
+                <div class="overview-metric-label">
+                  <span>Enrichissement net</span
+                  ><button
+                    type="button"
+                    class="metric-help overview-help"
+                    data-metric="gain"
+                    aria-label="Comprendre : Enrichissement net"
+                  >
+                    ?
+                  </button>
+                </div>
+                <strong id="kpi-net-wealth">—</strong>
+                <small id="kpi-gain-note">Sur la durée de détention</small>
+              </div>
+              <div class="overview-metric overview-break-even">
+                <div class="overview-metric-label">
+                  <span>Seuil de rentabilité</span
+                  ><button
+                    type="button"
+                    class="metric-help overview-help"
+                    data-metric="breakeven"
+                    aria-label="Comprendre : Seuil de rentabilité"
+                  >
+                    ?
+                  </button>
+                </div>
+                <strong id="kpi-break-even">—</strong>
+                <small id="kpi-break-even-note">Premier mois sans perte nominale</small>
+              </div>
+            </div>
+            <section id="decision" aria-labelledby="decision-title" hidden>
+              <div class="decision-reading">
+                <h3 id="decision-title"></h3>
+                <p id="decision-note"></p>
+              </div>
+              <details id="decision-more">
+                <summary>Comprendre le bilan</summary>
+                <dl id="decision-criteria"></dl>
+              </details>
+              <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
+            </section>
+            <div class="overview-detail">
+              <section class="overview-group" aria-label="Trésorerie et rendement">
+                <h3>Trésorerie et rendement</h3>
+                <div class="overview-pair">
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Cash-flow mensuel</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="cashflow"
+                        aria-label="Comprendre : Cash-flow mensuel"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-cashflow">—</strong>
+                    <small>Moyenne de l’an 1</small>
+                  </div>
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Apport personnel</span
+                      ><button
+                        class="metric-help overview-help"
+                        data-metric="equity"
+                        aria-label="Comprendre l’apport"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-equity">—</strong><small>À l’acquisition</small>
+                  </div>
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>TRI investisseur</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="irr"
+                        aria-label="Comprendre : TRI investisseur"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-irr">—</strong>
+                    <small id="kpi-irr-note">Annualisé sur les flux investis</small>
+                  </div>
+                </div>
+              </section>
+            </div>
+            <div id="impact" hidden></div>
+            <div class="overview-detail">
+              <section class="overview-group" aria-label="Rentabilité et patrimoine">
+                <h3>Rentabilité et patrimoine</h3>
+                <div class="overview-trio">
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Rentabilité brute</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="grossyield"
+                        aria-label="Comprendre : Rentabilité brute"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-gross-yield">—</strong>
+                    <small id="kpi-gross-note">Sur coût immobilier hors banque</small>
+                  </div>
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Taux d’endettement</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="debtratio"
+                        aria-label="Comprendre : Taux d’endettement"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-debt-ratio">—</strong>
+                    <small id="kpi-debt-note">Après projet · indicatif</small>
+                  </div>
+                  <div class="overview-metric">
+                    <div class="overview-metric-label">
+                      <span>Valeur nette immobilière</span
+                      ><button
+                        type="button"
+                        class="metric-help overview-help"
+                        data-metric="propertynet"
+                        aria-label="Comprendre : Valeur nette immobilière"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <strong id="kpi-property-net">—</strong>
+                    <small id="kpi-property-note">À l’horizon de détention</small>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div id="overview-trajectory" class="overview-trajectory"></div>
+          <button type="button" class="to-ledger" id="show-ledger">Consulter les flux annuels et le détail des coûts →</button>
+        </div>
+        <div class="summary-stack">
+          <section id="section-acquisition" class="financial-section">
+            <div class="section-tools">
+              <button data-contents="section-acquisition">↑ Sommaire</button>
+              <button data-edit="price">Modifier · Prix d’achat →</button>
+            </div>
+            <div class="section-heading">
+              <span class="section-number">01</span>
+              <div>
+                <h2>Combien coûte mon projet ?</h2>
+                <p>Acquisition et structure du financement</p>
+              </div>
+            </div>
+            <div id="financing-distribution"></div>
+            <details class="detail-panel unpack">
+              <summary>Détail des frais, de l’apport et du crédit</summary>
+              <div id="acquisition-statement"></div>
+
+            <div id="financing-statement" class="chart-container"></div>
+            </details>
+          </section>
+          <section id="section-operating" class="financial-section">
+            <div class="section-tools">
+              <button data-contents="section-operating">↑ Sommaire</button>
+              <button data-edit="rent">Modifier · Loyer →</button>
+            </div>
+            <div class="section-heading">
+              <span class="section-number">02</span>
+              <div>
+                <h2>Quel effort mensuel prévoir ?</h2>
+                <p>Trésorerie locative après charges et crédit</p>
+              </div>
+            </div>
+            <div id="lead-operating" class="reading-lead"></div>
+            <button type="button" class="expense-access" id="open-expenses" aria-haspopup="dialog">
+              <span>Sorties mensuelles <small id="expense-period"></small></span>
+              <strong id="expense-monthly"></strong>
+              <span class="expense-link">Détail A4 →</span>
+            </button>
+            <div id="self-financing"></div>
+            <details class="detail-panel unpack">
+              <summary>Recettes et dépenses par période</summary>
+              <div id="operating-statement"></div>
+
+            <div id="cashflow-reading"></div>
+            </details>
+            <details class="detail-panel">
+              <summary>Évolution de la trésorerie</summary>
+              <div id="cashflow-evolution-chart" class="chart-container"></div>
+            </details>
+          </section>
+          <section id="section-wealth" class="financial-section">
+            <div class="section-tools">
+              <button data-contents="section-wealth">↑ Sommaire</button>
+              <button data-edit="horizon">Modifier · Horizon →</button>
+            </div>
+            <div class="section-heading">
+              <span class="section-number">03</span>
+              <div>
+                <h2>Combien vais-je réellement gagner ?</h2>
+                <p>Enrichissement et constitution du patrimoine</p>
+              </div>
+            </div>
+            <div id="lead-wealth" class="reading-lead"></div>
+            <details class="detail-panel unpack">
+              <summary>Enrichissement annuel et seuil durable</summary>
+              <div id="enrichment-chart" class="chart-container"></div>
+            <div id="break-even-reading"></div>
+            </details>
+            <div id="funding-statement"></div>
+            <details class="detail-panel unpack">
+              <summary>Valeur du bien et capital restant dû</summary>
+              <div id="property-wealth-chart" class="chart-container"></div>
+            </details>
+            <details class="detail-panel financial-detail">
+              <summary>Détail du bilan patrimonial</summary>
+              <div id="wealth-statement"></div>
+            </details>
+            <div id="economic-bridge"></div>
+            <div id="economic-bridge-total"></div>
+          </section>
+          <section id="section-personal" class="financial-section">
+            <div class="section-tools">
+              <button data-contents="section-personal">↑ Sommaire</button>
+              <button data-edit="salary">Modifier · Revenus →</button>
+            </div>
+            <div class="section-heading">
+              <span class="section-number">04</span>
+              <div>
+                <h2>Quel impact sur mon budget ?</h2>
+                <p>Épargne et liquidités après investissement</p>
+              </div>
+            </div>
+            <button type="button" id="missing-budget" data-edit="salary">Renseigner mes revenus pour évaluer mon budget →</button>
+            <div id="lead-personal" class="reading-lead"></div>
+            <details class="detail-panel unpack">
+              <summary>Budget, liquidités et capacité bancaire</summary>
+              <div id="personal-statement"></div>
+            <div id="personal-budget"></div>
+            <div id="personal-liquidity"></div>
+            <div id="personal-reading"></div>
+            </details>
+          </section>
+        </div>
+      </section>
+      <section id="page-analysis" hidden>
+        <h1>Analyse approfondie</h1>
+        <p id="analysis-context" class="caption" hidden></p>
+        <div id="empty-analysis">
+          <p>Indiquez le prix du bien pour commencer l’analyse.</p>
+          <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
+        </div>
+        <nav class="analysis-navigation" aria-label="Analyses">
+          <button data-analysis="performance">Performance</button
+          ><button data-analysis="scenarios">Scénarios</button
+          ><button data-analysis="accounts">Flux et coûts</button
+          ><button data-analysis="risk">Risques et revente</button
+          ><button data-analysis="optimization">Optimisation</button
+          ><button data-analysis="strategy">Résidence principale</button>
+        </nav>
+        <section id="analysis-scenarios" hidden aria-labelledby="scenarios-title" class="financial-section">
+          <div class="scenario-head">
+            <h2 id="scenarios-title" tabindex="-1">Sensibilité du projet</h2>
+            <button id="scenario-return" type="button">← Synthèse</button>
+          </div>
+          <div id="scenario-content">
+            <p id="scenario-context"></p>
+            <div class="scenario-layout">
+              <div>
+                <h3>Hypothèses à tester</h3>
+                <p class="caption">
+                  Modifiez une valeur pour actualiser la comparaison. Votre projet enregistré reste intact.
+                </p>
+                <div id="scenario-fields">
+                  <label
+                    >Évolution du prix (% par an)
+                    <input
+                      id="variant-growth"
+                      type="text"
+                      inputmode="text"
+                      autocomplete="off"
+                      aria-describedby="base-growth"
+                    />
+                    <small id="base-growth"></small>
+                  </label>
+                  <label
+                    >Taux du crédit (% par an)
+                    <input
+                      id="variant-rate"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      aria-describedby="base-rate"
+                    />
+                    <small id="base-rate"></small>
+                  </label>
+                  <label
+                    >Vacance (mois par an)
+                    <input
+                      id="variant-vacancy"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      aria-describedby="base-vacancy"
+                    />
+                    <small id="base-vacancy"></small>
+                  </label>
+                </div>
+                <button id="reset-variants" type="button">Rétablir les exemples</button>
+                <div id="scenario-error" role="alert"></div>
+                <div id="scenario-choices">
+                  <h3>Écart d’enrichissement</h3>
+                  <p class="caption">Choisissez une ligne pour consulter son bilan.</p>
+                  <div id="scenario-list" role="group" aria-label="Scénarios à comparer"></div>
+                </div>
+              </div>
+              <div id="scenario-report" tabindex="-1">
+                <h3 id="variant-title"></h3>
+                <p id="variant-conclusion" role="status"></p>
+                <div id="variant-results"></div>
+                <button id="variant-edit" type="button">↑ Modifier les hypothèses</button>
+              </div>
+            </div>
+            <details class="scenario-method">
+              <summary>Comment interpréter les écarts ?</summary>
+              <p>
+                Les exemples testent un prix stable, un taux supérieur d’un point en cas de crédit et un mois
+                de vacance supplémentaire, dans la limite de douze mois. Chaque ligne isole un seul
+                changement. Le scénario combiné recalcule le projet avec toutes les modifications, car leurs
+                effets peuvent se recouper.
+              </p>
+              <p>
+                Le gain nominal tient compte de l’apport et des flux successifs. La valeur actuelle nette
+                (VAN) actualise ces flux au rendement exigé. Un gain positif peut rester insuffisant pour
+                atteindre cet objectif. Le TRI peut être indéterminé. Le seuil suppose une vente hypothétique
+                chaque mois, même en cas de conservation du bien.
+              </p>
+              <p>
+                L’effort de l’année 1 correspond au déficit mensuel moyen, le pic au mois le plus coûteux,
+                travaux compris. La marge tient compte des liquidités, de l’apport, de la réserve souhaitée,
+                des déficits de trésorerie non couverts par l’épargne et, en cas de vente, d’un éventuel solde
+                de cession négatif. Les repères bancaires sont indicatifs.
+              </p>
+              <p>
+                Les valeurs d’essai sont temporaires et exclues de l’export du projet. Elles restent
+                disponibles en changeant d’onglet ou de mode fiscal et sont réinitialisées au chargement d’un
+                projet.
+              </p>
+            </details>
+          </div>
+        </section>
+        <section id="analysis-accounts" hidden class="financial-section">
+          <h2>Comptes du projet</h2>
+          <nav class="cross-links" aria-label="Accéder aux tableaux de synthèse">
+            <button data-scroll="section-acquisition">Acquisition et crédit →</button
+            ><button data-scroll="section-operating">Exploitation →</button
+            ><button data-scroll="section-wealth">Revente et patrimoine →</button
+            ><button data-scroll="section-personal">Budget →</button>
+          </nav>
+          <div id="ledger-host"><div id="expert"></div></div>
+        </section>
+        <section id="investment-diagnostic" class="financial-section">
+          <div class="section-heading">
+            <span class="section-number">01</span>
+            <div>
+              <h2>Diagnostic</h2>
+              <p>Analyse de l’investissement</p>
+            </div>
+          </div>
+          <div id="analysis-diagnostic"></div>
+          <div id="diagnostic-reading"></div>
+        </section>
+        <div id="analysis-performance">
+          <section id="performance" class="financial-section">
+            <div class="section-heading">
+              <span class="section-number">02</span>
+              <div>
+                <h2>Performance financière</h2>
+                <p>Rendement et levier</p>
+              </div>
+            </div>
+            <div id="performance-visual"></div>
+            <div id="performance-statement"></div>
+            <details class="detail-panel unpack">
+              <summary>Comprendre le levier et les rendements</summary>
+              <div id="leverage-statement"></div>
+            <div id="performance-reading"></div>
+            <div id="leverage-reading"></div>
+            <div id="technical-indicators"></div>
+            </details>
+            <details class="detail-panel">
+              <summary>Amortissement du crédit</summary>
+              <div id="loan-amortization-chart" class="chart-container"></div>
+            </details>
+            <div id="loan-statement"></div>
+          </section>
+          <section id="alternative-investment" class="financial-section">
+            <div class="section-heading">
+              <span class="section-number">03</span>
+              <div>
+                <h2>Placement alternatif</h2>
+                <p>Comparaison patrimoniale</p>
+              </div>
+            </div>
+            <div id="alternative-statement"></div>
+            <div id="alternative-wealth-chart"></div>
+            <div id="alternative-reading"></div>
+          </section>
+        </div>
+        <div id="analysis-risk" hidden>
+          <section id="risk" class="financial-section">
+            <div class="section-heading">
+              <span class="section-number">01</span>
+              <div>
+                <h2>Risques</h2>
+                <p>Sensibilité et scénarios</p>
+              </div>
+            </div>
+            <details class="detail-panel" id="local-check">
+              <summary>Marché local · ventes et loyers</summary>
+              <div id="market-data"></div>
+            </details>
+            <details class="detail-panel" id="energy-lab">
+              <summary id="energy-title">DPE · bail et rénovation</summary>
+              <div id="energy-content"></div>
+            </details>
+            <div id="risk-controls"></div>
+            <div id="risk-outlook"></div>
+            <div id="risk-sensitivity"></div>
+            <div id="risk-reading"></div>
+            <div id="risk-scenarios"></div>
+            <div id="scenario-reading"></div>
+            <div id="risk-reserve"></div>
+            <div id="liquidity-reading"></div>
+            <div id="resale-statement"></div>
+            <div id="resale-risk-chart"></div>
+          </section>
+        </div>
+        <div id="analysis-optimization" hidden>
+          <section id="optimization" class="financial-section">
+            <div class="section-heading">
+              <span class="section-number">01</span>
+              <div>
+                <h2>Optimisation</h2>
+                <p>Leviers financiers</p>
+              </div>
+            </div>
+            <div id="offer-lab"></div>
+            <div id="optimization-statement"></div>
+            <div id="optimization-chart"></div>
+          </section>
+        </div>
+      </section>
+      <section id="page-strategy" hidden>
+        <section id="residence" class="financial-section">
+          <div class="section-heading">
+            <span class="section-number">01</span>
+            <div>
+              <h2>Stratégie patrimoniale</h2>
+              <p>Résidence principale et investissement locatif</p>
+            </div>
+          </div>
+          <div id="residence-settings"></div>
+          <div id="strategy-options"></div>
+        </section>
+        <div id="strategy-results"></div>
+      </section>
+      <footer class="site-footer">
+        <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
+        <span id="app-version">V9.0.0</span>
+        <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
+      </footer>
+    </main>
+    <dialog id="library" aria-labelledby="library-title">
+      <div class="dialog-header">
+        <h2 id="library-title">Mes simulations</h2>
+        <button id="close-library" class="icon-button" aria-label="Fermer les simulations" autofocus>
+          ×
+        </button>
+      </div>
+      <p id="library-alert" role="alert"></p>
+      <p id="library-status" role="status"></p>
+      <div id="library-main">
+        <div id="library-switch">
+          <button type="button" id="open-holdings" hidden>Portefeuille</button>
+          <button type="button" id="pair-mode">Comparer les projets</button>
+        </div>
+        <p id="pair-start-guide" hidden>Donnez un nom au projet pour le garder comme référence A. Vous pourrez ensuite tester une variante B.</p>
+        <form id="snapshot">
+          <label id="snapshot-label" for="snapshot-name">Enregistrer le projet en cours</label>
+          <div class="library-input">
+            <input
+              id="snapshot-name"
+              type="text"
+              maxlength="100"
+              placeholder="Nom de la simulation"
+              required
+              autocomplete="off"
+            />
+            <button class="button-primary" id="save-copy">Enregistrer</button>
+            <button type="button" id="cancel-copy" hidden>Annuler</button>
+          </div>
+        </form>
+        <p class="caption" id="library-hint">
+          Copies locales · Les fichiers JSON contiennent vos revenus.
+        </p>
+        <div id="transfer-actions">
+          <button type="button" id="import-copies">Ajouter un fichier</button>
+          <button type="button" id="export-copies">Exporter des copies</button>
+          <input type="file" id="transfer-file" accept=".json,application/json" hidden>
+        </div>
+        <section id="saved-projects" hidden>
+          <div class="library-select">
+            <label>A · Référence<select id="saved-left"></select></label>
+            <label>B · Alternative<select id="saved-right"></select></label>
+          </div>
+          <div id="saved-actions" role="group" aria-label="Actions sur la première simulation">
+            <button id="load-saved">Ouvrir une copie</button>
+            <button id="export-saved">Exporter A · JSON</button>
+            <button id="copy-saved">Dupliquer</button>
+            <button id="rename-saved">Renommer</button>
+            <button id="delete-saved">Supprimer</button>
+          </div>
+          <details id="pair-edit" hidden>
+            <summary>Tester une variante de B</summary>
+            <form id="pair-trial">
+              <p class="caption">Seule la comparaison change. La variante reprend la durée de A et les autres paramètres de B.</p>
+              <div class="trial-grid">
+                <label>Loyer HC · €/mois<input name="rent" inputmode="decimal" required></label>
+                <label>Vacance · mois/an<input name="vacancy" inputmode="decimal" required></label>
+                <label>Taux du prêt · %<input name="rate" inputmode="decimal" required></label>
+                <label>Évolution du prix · %/an<input name="growth" inputmode="decimal" required></label>
+              </div>
+              <div class="trial-actions">
+                <button class="button-primary" id="trial-run">Calculer la variante</button>
+                <button type="button" id="trial-reset">Rétablir B</button>
+              </div>
+            </form>
+            <form id="trial-keep" class="library-input" hidden>
+              <input id="trial-name" maxlength="100" placeholder="Nom de la variante" aria-label="Nom de la variante" required>
+              <button class="button-primary">Enregistrer une copie</button>
+            </form>
+            <p id="trial-status" role="status"></p>
+          </details>
+          <div id="saved-report"></div>
+        </section>
+      </div>
+      <section id="holdings" aria-label="Biens détenus" hidden></section>
+      <section id="transfer" hidden aria-label="Transfert de simulations">
+        <button type="button" id="transfer-back">← Mes simulations</button>
+        <p id="transfer-note"></p>
+        <fieldset id="transfer-options">
+          <legend>Choisir les simulations</legend>
+          <div class="transfer-bar">
+            <label><input type="checkbox" id="transfer-all">Tout sélectionner</label>
+            <span id="transfer-count" role="status"></span>
+          </div>
+          <p id="transfer-capacity" class="caption" role="status"></p>
+          <div id="transfer-list"></div>
+        </fieldset>
+        <button type="button" class="button-primary" id="transfer-submit"></button>
+      </section>
+    </dialog>
+    <dialog id="sheet" aria-labelledby="sheet-title">
+      <div class="dialog-header">
+        <h2 id="sheet-title">Fiche de décision</h2>
+        <button id="close-sheet" class="icon-button" aria-label="Fermer la fiche">×</button>
+      </div>
+      <div class="sheet-tools">
+        <p>
+          Cette fiche exclut le nom du projet, les revenus et le budget du foyer. Les estimations fiscales du
+          bien restent visibles.
+        </p>
+        <button id="print-sheet" class="button-primary">Imprimer / PDF</button>
+      </div>
+      <div class="sheet-preferences">
+        <label class="checkbox-label">
+          <input type="checkbox" id="sheet-detail" checked />
+          Inclure la page 2 · Dépenses mensuelles
+        </label>
+        <label>Référence imprimée · facultative
+          <input id="sheet-reference" type="text" maxlength="28" placeholder="Ex. Variante B" autocomplete="off" />
+        </label>
+      </div>
+      <button id="show-expenses" type="button" aria-controls="expense-page">
+        Voir la page 2 · Dépenses mensuelles ↓
+      </button>
+      <article id="sheet-content"></article>
+      <div class="sheet-actions">
+        <button id="sheet-top" type="button">↑ Options et synthèse</button>
+        <button id="sheet-print-end" type="button" class="button-primary">Imprimer / PDF</button>
+      </div>
+    </dialog>
+    <article id="print-copy"></article>
+    <input type="file" id="import-project" accept=".json,application/json" hidden />
+  </body>
+</html>
