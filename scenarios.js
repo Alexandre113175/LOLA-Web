@@ -1,4 +1,4 @@
-/* LOLA V8.0.0 — Bilan et comparaisons temporaires. Le projet de référence reste en lecture seule. */
+/* LOLA V9.0.0 — Bilan et comparaisons temporaires. Le projet de référence reste en lecture seule. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -93,6 +93,57 @@
 
   // La rentabilité, la trésorerie et la capacité d'emprunt restent trois
   // questions distinctes. Les conclusions reprennent les sorties du moteur.
+  // Point mort du compte locatif de première année, avant impôt locatif.
+  // On conserve le calendrier réel du moteur (délai, vacance, travaux et dette).
+  // La gestion et la GLI varient avec le loyer, même si le loyer saisi est nul.
+  function rentalBenchmark(d) {
+    const { inputs: p, result: a } = d;
+    if (!(p.price > 0 && a.acquisition_cost > 0)) return null;
+    const annual = xs => xs.slice(0, 12).reduce((sum, value) => sum + value, 0);
+    const months = annual(a.occupancy_series);
+    const share = (p.management + p.gli) / 100;
+    const fixed = Math.max(0, annual(a.opex_series) - share * annual(a.rent_series));
+    const works = annual(a.capex_series);
+    const out = fixed + works + a.first_service;
+    const capacity = months * (1 - share);
+    // Sans capacité d'encaissement, pas de seuil de loyer significatif,
+    // même si le bilan est nul en l'absence de toutes dépenses.
+    const rent = capacity > 0 ? out / capacity : null;
+    const rate = rent === null ? null : rent * 1200 / a.acquisition_cost;
+    const balance = (a.noi - works - a.first_service) / 12;
+    const target = p.gross_yield_target || null;
+    return { months, share, fixed, works, out, rent, rate, balance, target,
+      gap: target === null ? null : a.gross_yield - target };
+  }
+
+  function rentalReading(d) {
+    const b = rentalBenchmark(d);
+    if (!b) return null;
+    const { inputs: p, result: a } = d;
+    const { percent, number, money } = format();
+    const gap = b.gap;
+    const relative = gap === null ? "" : Math.abs(gap) < 1e-8 ? "Cible personnelle atteinte."
+      : (Math.abs(gap) < 0.005 ? "Moins de 0,01" : number(Math.abs(gap))) +
+        (Math.abs(gap) >= 2 ? " points" : " point") +
+        (gap < 0 ? " sous" : " au-dessus de") + " votre cible de " + percent(b.target) + ".";
+    const cost = Math.abs(b.balance) < 0.5 ? "moins de 1 €" : money(Math.abs(b.balance));
+    const outcome = Math.abs(b.balance) < 1e-7 ? "Équilibre en moyenne."
+      : (b.balance < 0 ? "Il manque " : "Il reste ") + cost + " par mois en moyenne.";
+    const reason = !b.months ? "Aucun mois loué en an 1. Vérifiez la vacance et le délai de location."
+      : "La gestion et la garantie absorbent tout le loyer. Vérifiez leurs taux.";
+    const limit = b.rate === null ? reason
+      : b.out < 1e-7 ? "Aucune sortie de trésorerie prévue. Vérifiez les charges saisies."
+      : "Pour couvrir les sorties en an 1 avant impôt locatif, il faut " + percent(b.rate) +
+        " brut sur coût, soit environ " + money(b.rent) + " de loyer mensuel hors charges.";
+    const note = b.target ? "Sur coût · cible " + percent(b.target) + (gap < -1e-8 ? " non atteinte" : " atteinte")
+      : b.rate === null ? "Sur coût · seuil indisponible"
+      : b.out < 1e-7 ? "Sur coût · vérifier les charges"
+      : "Sur coût · équilibre an 1 avant impôt à " + percent(b.rate);
+    return { ...b, note, explanation: [relative, limit, b.rate !== null && b.out >= 1e-7 ? outcome : "",
+      p.afterTax ? "Après impôt estimé, le flux mensuel de l’an 1 est de " + format().signed(a.cf_month) + "." : ""]
+      .filter(Boolean).join(" ") };
+  }
+
   function reading(d, incomplete = false) {
     const { inputs: p, result: a, personal, borrowing, flat } = d;
     const { money, signed, percent } = format();
@@ -138,13 +189,19 @@
     const long = a.debt > 0 && p.years > 25;
     if (a.debt > 0) {
       const rate = !knownIncome || borrowing.debt_ratio == null ? "Taux d’endettement à vérifier."
-        : "Endettement estimé à " + percent(borrowing.debt_ratio) + " pour un repère de " + percent(verdict.bankLimit) + ".";
+        : "Endettement estimé à " + percent(borrowing.debt_ratio) + ". Repère HCSF de 35 %." +
+          (p.max_debt_ratio !== 35 ? " Limite choisie de " + percent(p.max_debt_ratio) + "." : "");
       rows.push(["Financement", rate + (long ? " Le prêt dépasse 25 ans." : "") +
         " Seule la banque peut confirmer le financement.", "years", "Revoir le crédit"]);
     }
     const stable = p.growth === 0 ? "La valeur du bien est déjà supposée stable."
       : "À prix stable, le résultat serait de " + signed(flat.gain) + " sur la même durée.";
     rows.push(["Valeur du bien", stable, "growth", "Revoir l’évolution du prix"]);
+    const rent = rentalReading(d);
+    if (rent) rows.push(["Rentabilité brute", rent.explanation,
+      rent.months ? "rent" : "vacancy", rent.months ? "Vérifier le loyer" : "Vérifier la vacance"]);
+    if (/^[EFG]$/.test(p.dpe)) rows.push(["Location et DPE",
+      "Classe " + p.dpe + " · vérifiez la date du bail et le territoire avant de retenir les loyers et leur évolution.", "energy", "Vérifier le bail"]);
     const optional = d.objectives.checks.slice(2).filter(c => !c.passed).map(c => c.label);
     if (optional.length) rows.push(["Autres objectifs à revoir", optional.join(" · ")]);
     const note = incomplete ? "Des montants sont encore à zéro. Vérifiez-les avant de conclure."
@@ -166,7 +223,8 @@
     $("decision-note").textContent = note;
     $("decision-criteria").innerHTML = rows.map(([label, message, key, action]) =>
       '<div><dt>' + escape(label) + '</dt><dd>' + escape(message) +
-      (key ? ' <button type="button" data-edit="' + key + '">' + escape(action) + ' →</button>' : '') +
+      (key === "energy" ? ' <button type="button" data-review-energy>Vérifier le bail →</button>' :
+        key ? ' <button type="button" data-edit="' + key + '">' + escape(action) + ' →</button>' : '') +
       '</dd></div>').join("");
   }
 
@@ -417,5 +475,5 @@
     state.selected = "growth";
     show(state.base);
   });
-  window.LolaScenarios = Object.freeze({ summary, show, reset, compare, assess, defaults, reading, stressRows, changes });
+  window.LolaScenarios = Object.freeze({ rentalBenchmark, rentalReading, summary, show, reset, compare, assess, defaults, reading, stressRows, changes });
 })();
