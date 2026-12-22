@@ -1,4 +1,4 @@
-/* LOLA V9.0.0 · Repères de décence et variante de rénovation.
+/* LOLA V10.0.0 · Repères de décence et variante de rénovation.
    Service Public F2042, F16096 et F13723, ministère de la Transition écologique,
    consultés le 21/12/2026. Ces vérifications ne valent pas attestation.
    Le bail et les travaux testés restent indépendants du brouillon enregistré. */

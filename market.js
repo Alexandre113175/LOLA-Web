@@ -1,4 +1,4 @@
-/* LOLA V9.0.0 · Ventes et loyers. Aucune adresse envoyée ou conservée.
+/* LOLA V10.0.0 · Ventes et loyers. Aucune adresse envoyée ou conservée.
    DVF géolocalisées, livraison du 20/10/2026 sur data.gouv.fr.
    Le fichier préagrégé et l’import appliquent les mêmes exclusions. */
 (() => {
@@ -143,7 +143,7 @@
   let dataset;
   async function load() {
     if (location.protocol === "file:") throw Error("Fichier local");
-    if (!dataset) dataset = fetch("./marche-2025.json?v=9.0.0").then(response => {
+    if (!dataset) dataset = fetch("./marche-2025.json?v=10.0.0").then(response => {
       if (!response.ok) throw Error("Fichier absent");
       return response.json();
     }).then(data => {

@@ -1,4 +1,4 @@
-/* LOLA 9.0.0 · base commune */
+/* LOLA 10.0.0 · base commune */
 :root {
   --ink: #192a31;
   --muted: #53636a;
@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V9.0.0 · Décision et comparaison de simulations en lecture seule */
+/* V10.0.0 · Décision et comparaison de simulations en lecture seule */
 #decision {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2144,7 +2144,7 @@ body:has(dialog[open]) {
   }
 }
 
-/* V9.0.0 · bibliothèque locale et aperçu du document imprimé */
+/* V10.0.0 · bibliothèque locale et aperçu du document imprimé */
 .intro {
   gap: 12px;
   flex-wrap: wrap;
@@ -2556,9 +2556,6 @@ body:has(dialog[open]) {
   }
 }
 @media screen and (max-width: 370px) {
-  .project-action svg {
-    display: none;
-  }
   .project-action {
     padding: 6px;
     font-size: 12px;
@@ -3944,3 +3941,4 @@ input, .overview-metric, .reading-lead, .analysis-lead, table, .estimate-row, :i
 #impact #fiscal-bridge[open] { border: none; padding-bottom: 6px }
 #fiscal-bridge summary { min-height: 46px }
 #fiscal-bridge .ir-lines > :last-child { font-weight: 700 }
+@media print { .studio-kicker, .trend, #overview-curve, .line-icon { display: none !important } }

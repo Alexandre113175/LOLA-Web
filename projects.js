@@ -1,4 +1,4 @@
-/* LOLA V9.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V10.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -971,7 +971,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V9.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V10.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1079,7 +1079,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V9.0.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V10.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;

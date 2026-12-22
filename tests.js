@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V9.0.0
+   Web V10.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "9.0.0";
+  const VERSION = "10.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V9.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V10.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     check("Fiscalité · salaires mensuels et annuels équivalents", () => {
       const month = Fiscality.household({ period: "monthly", wage: 3000.5 });
@@ -2506,6 +2506,33 @@
        12 — EXÉCUTION DES TESTS
        ===================================================== */
 
+  // L'axe du graphique va du mois d'achat à l'horizon choisi.
+  function testStudio() {
+    if (!window.LolaStudio) return;
+    for (const sell of [true, false]) {
+      test("Projection interactive", sell ? "Cession nette de frais" : "Conservation hors frais de vente", () => {
+        const a = Finance.projection({
+          price: 100000, equity: 100000, rent: 500, years: 10, horizon: 2,
+          sale_fee: 5, sell, growth: 0, notary: 0, rate: 0
+        });
+        const points = LolaStudio.seriesOf(a);
+        assert(points.length === 25, "Achat ou dernière mensualité absente");
+        close(points[0], sell ? -5000 : 0);
+        close(points[12], sell ? 1000 : 6000);
+        close(points[24], sell ? 7000 : 12000);
+        close(points[24], a.gain);
+      });
+    }
+    test("Projection interactive", "Travaux à la fin de la première année sans loyer", () => {
+      const a = Finance.projection({ price: 100000, equity: 100000, rent: 0, horizon: 1,
+        sale_fee: 0, sell: true, growth: 0, notary: 0, capex_events: [[1, 1500]] });
+      const points = LolaStudio.seriesOf(a);
+      close(points[11], 0);
+      close(points[12], -1500);
+      close(points[12], a.gain);
+    });
+  }
+
   function run(state = window.LolaApp?.state) {
     results = [];
 
@@ -2520,6 +2547,7 @@
     testLibrary();
     testIntegratedProjects();
     testSimplification();
+    testStudio();
 
     const p = state?.inputs;
 

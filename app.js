@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V9.0.0
+ Web V10.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -742,13 +742,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const p = state.inputs,
       a = state.result.result,
       ready = p.price > 0;
-    const period = duration(p.horizon * 12);
     describeSettings(p, a);
     // Même convention que la fiche A4. Le coût de la première échéance
     // peut différer de la moyenne si l'assurance est calculée sur le solde.
     $("quick-start").hidden = ready;
     $("quick-funding").hidden = !ready;
-    text("quick-start", "Commencez par le prix et le loyer hors charges.");
+    text("quick-start", "Commencez par le prix et le loyer.");
     text("estimate-action", ready ? "Voir ma synthèse" : "Saisir le prix d’achat");
     if (ready) {
       text("loan-label", a.debt ? "Emprunt estimé" : "Apport mobilisé");
@@ -763,18 +762,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const open = $("quick-preview").querySelector(".review[open]");
     const indicator = (key, label, value) =>
       `<button data-metric="${key}" class="estimate-row"><span>${label} <i aria-hidden="true">?</i></span><b>${ready ? value : "—"}</b></button>`;
-    const horizonNote = a.be > p.horizon * 12 ? " · hors horizon" : "";
+    const preview = LolaStudio.preview(state.result, { duration, signed, money, percent, fiscalWarning, incomplete });
     html(
       "quick-preview",
-      `
-      <div class="panorama"><div>${p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité"} · <button type="button" class="edit-period" data-edit="horizon" aria-label="Modifier la durée de détention, ${period}">${period}</button></div>
-      <button data-metric="gain">Enrichissement net <i aria-hidden="true">?</i></button>
-      <strong>${ready ? signed(a.gain) : "—"}</strong>
-      <small>${fiscalWarning ? "Fiscalité suspendue · " : ""}${ready && incomplete ? "Provisoire · " : ""}${ready ? (p.sell ? "Revente simulée incluse" : "Sans revente") : "Saisissez le prix d’achat pour démarrer."}</small></div>
-      <div class="estimate">
-      ${indicator("cashflow", "Cash-flow / mois · an 1", signed(a.cf_month))}
-      ${indicator("irr", "TRI investisseur", percent(a.irr))}
-      ${indicator("breakeven", "Seuil de rentabilité", duration(a.be) + horizonNote)}
+      preview + `
+      <div class="estimate" ${ready ? "" : "hidden"}>
       ${ready ? '<small class="quick-note">' +
         (incomplete ? "Objectif à vérifier · " : LolaScenarios.assess(state.result).objective ? "Cible atteinte · " : "Sous la cible de ") +
         percent(p.required_return) + " par an</small>" : ""}
@@ -791,6 +783,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ${ready && a.equity < p.equity ? "<p>Sur l’apport saisi, seuls " + money(a.equity) + " sont mobilisés pour l’achat.</p>" : ""}
       </div>`,
     );
+    LolaStudio.bindProjection($("quick-preview"));
   }
   function renderCapexEvents() {
     const parent = $("inputs-expenses").querySelector("details");
@@ -1076,6 +1069,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("empty-analysis").hidden = !!state.inputs.price || page === "strategy";
     $("analysis-context").hidden = !state.inputs.price || analysis === "strategy" || analysis === "scenarios";
     const main = page === "strategy" ? "analysis" : page;
+    LolaStudio.navigate(main, analysis);
     for (const key of ["summary", "analysis", "strategy", "project"])
       $("page-" + key).hidden = key !== page && key !== main;
     for (const key of sections) if (key !== "strategy") $("analysis-" + key).hidden = !state.inputs.price || analysis !== key;
@@ -2612,6 +2606,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <button type="button" id="change-regime">Revoir le régime et mon foyer →</button></details>`);
       $("change-regime").onclick = () => configureTax();
     }
+    LolaStudio.overview(analysis, { duration, signed, money, percent });
     const configured = p.price > 0;
     const pending = reviewFields(p, a);
     window.LolaScenarios?.summary(analysis, pending.some(([key]) => key !== "salary"));
@@ -4062,7 +4057,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("settings-save-status").dataset.status = saved ? "saved" : "error";
     text(
       "settings-save-status",
-      saved ? "Enregistré sur cet appareil" : "Stockage indisponible · exportez le projet",
+      saved ? "Enregistré localement" : "Stockage indisponible · exportez le projet",
     );
     return saved;
   }
@@ -4301,7 +4296,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V9.0.0");
+  text("app-version", "V10.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
+  LolaStudio.start();
 });
