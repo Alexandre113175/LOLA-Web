@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V12.0.0
+   Web V13.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "12.0.0";
+  const VERSION = "13.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V12.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V13.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);

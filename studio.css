@@ -133,7 +133,7 @@ button:focus-visible, summary:focus-visible, .trend:focus-within {
   z-index: -1;
   inset: 0 calc((100% - (100vw - var(--rail))) / 2) -54px;
   background: linear-gradient(90deg, var(--ivory) 0 25%, #f7f6f1e8 34%, #f7f6f100 64%),
-    url("assets/paris.webp") right 42% / 74% auto no-repeat;
+    var(--bay) right 42% / 74% auto no-repeat;
 }
 #main-content .intro:after {
   content: "";
@@ -334,7 +334,7 @@ dialog::backdrop { background: #081e1bc2; backdrop-filter: blur(5px) }
   .studio-kicker { font-size: 9px; gap: 9px; letter-spacing: .14em }
   .studio-kicker:before { width: 20px }
   #main-content .intro:before {
-    background: linear-gradient(90deg, var(--ivory), #f7f6f1e0 32%, transparent 85%), url("assets/paris.webp") right 42% / auto 100% no-repeat;
+    background: linear-gradient(90deg, var(--ivory), #f7f6f1e0 32%, transparent 85%), var(--bay) right 42% / auto 100% no-repeat;
   }
   #main-content .intro h1 { font-size: 42px; margin: 14px 0 13px; max-width: 85% }
   #main-content .utilities { gap: 7px }
@@ -406,7 +406,7 @@ dialog::backdrop { background: #081e1bc2; backdrop-filter: blur(5px) }
 }
 @media (max-width: 650px) {
   #main-content .intro:before {
-    background-image: linear-gradient(90deg, var(--ivory) 0%, #f7f6f1f0 31%, #f7f6f1ac 52%, transparent 92%), url("assets/paris.webp");
+    background-image: linear-gradient(90deg, var(--ivory) 0%, #f7f6f1f0 31%, #f7f6f1ac 52%, transparent 92%), var(--bay);
   }
   #main-content .intro h1 { font-size: clamp(36px,10.6vw,46px); text-shadow: 0 1px 5px #f7f6f199 }
   #main-content #page-analysis .intro h1 { font-size: clamp(32px,8.7vw,41px); max-width: 68% }

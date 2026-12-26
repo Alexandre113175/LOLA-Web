@@ -1,4 +1,4 @@
-/* LOLA — Graphiques patrimoniaux V12.0.0 */
+/* LOLA — Graphiques patrimoniaux V13.0.0 */
 (() => {
   "use strict";
   const palette = ["#263e3a", "#8b7656", "#65717b", "#397a68", "#a13e3a"];
@@ -356,7 +356,7 @@
       console.warn("Graphique indisponible", error);
     }
   }
-  window.LolaCharts = { version: "12.0.0", render: safeRender };
+  window.LolaCharts = { version: "13.0.0", render: safeRender };
   window.addEventListener("resize", schedule);
   document.addEventListener(
     "toggle",

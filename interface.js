@@ -1,4 +1,4 @@
-/* LOLA V12.0.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V13.0.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const contents = e.target.closest("[data-contents]");
     if (contents) {
       const current = links.find((el) => el.dataset.scroll === contents.dataset.contents);
-      if (current) reveal(current);
+      if (current) { $("chapters").open = true; reveal(current); }
       return;
     }
     const link = e.target.closest("[data-scroll]");
@@ -125,9 +125,10 @@ document.addEventListener("DOMContentLoaded", () => {
       pending = false;
       if (app.state.page !== "summary") return;
       const nav = document.querySelector(".dashboard-navigation");
-      const top = getComputedStyle(nav).position === "sticky" ? nav.getBoundingClientRect().bottom + 30 : 30;
+      const top = getComputedStyle(nav).position === "sticky" ? nav.getBoundingClientRect().bottom + 30 : 30 + mast.getBoundingClientRect().bottom;
       const current =
         links.filter((b) => $(b.dataset.scroll).getBoundingClientRect().top <= top).pop() || links[0];
+      $("current-chapter").textContent = current.textContent.trim();
       for (const b of links) {
         b.classList.toggle("active", b === current);
         if (b === current) b.setAttribute("aria-current", "location");
@@ -208,12 +209,18 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       const area = node.closest(tableAreas);
       if (!area) continue;
-      if (area.clientWidth && area.scrollWidth > area.clientWidth + 1) {
+      // Sur grand écran les 11 colonnes peuvent tenir, mais les années
+      // restent à faire défiler. Garder la zone accessible au clavier.
+      const horizontal = area.scrollWidth > area.clientWidth + 1;
+      const vertical = area.scrollHeight > area.clientHeight + 1 &&
+        /auto|scroll/.test(getComputedStyle(area).overflowY);
+      if (area.clientWidth && (horizontal || vertical)) {
         const title = area.querySelector("h3, caption")?.textContent.trim() ||
           [...area.querySelectorAll("thead th")].slice(0, 3).map(th => th.textContent.trim()).join(", ");
         area.tabIndex = 0;
         area.setAttribute("role", "region");
-        area.setAttribute("aria-label", "Tableau à faire défiler horizontalement" + (title ? " · " + title : ""));
+        const axis = horizontal && vertical ? "dans les deux sens" : horizontal ? "horizontalement" : "verticalement";
+        area.setAttribute("aria-label", "Tableau à faire défiler " + axis + (title ? " · " + title : ""));
       } else if (area.hasAttribute("data-scroll-table")) {
         area.removeAttribute("tabindex");
         area.removeAttribute("role");
@@ -313,5 +320,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { projectNumber, version: "12.0.0" };
+  window.LolaInterface = { projectNumber, version: "13.0.0" };
 });

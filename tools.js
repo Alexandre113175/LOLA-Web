@@ -407,7 +407,7 @@
   async function localIndex() {
     if (!rents) {
       if (location.protocol === "file:") throw Error("Fichier local");
-      rents = fetch("./loyers-2025.json?v=12.0.0").then(r => {
+      rents = fetch("./loyers-2025.json?v=13.0.0").then(r => {
         if (!r.ok) throw Error("Référentiel indisponible");
         return r.json();
       }).then(rentIndex).catch(error => {

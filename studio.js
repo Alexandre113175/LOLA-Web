@@ -1,4 +1,4 @@
-/* LOLA V11 · Navigation, lecture de la projection et exemple volontaire.
+/* LOLA V13 · Navigation, lecture de la projection et exemple volontaire.
    Les montants, le seuil et les séries proviennent exclusivement de Finance. */
 "use strict";
 window.LolaStudio = (() => {
@@ -31,6 +31,7 @@ window.LolaStudio = (() => {
     document.body.dataset.view = main;
     $("analysis-title").textContent = labels[analysis] || "Performance";
     $("project-compare").hidden = main === "summary";
+    for (const id of ["chapters", "topics", "files"]) $(id).open = false;
     $("summary-compare").hidden = main !== "summary";
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
@@ -139,30 +140,30 @@ window.LolaStudio = (() => {
 
   function preview(d, f) {
     const sample = pristine(d.inputs);
-    if (!d.inputs.price && !sample) return '<div class="panorama waiting">' + icon("project") +
-      '<strong>Votre estimation</strong><p>Indiquez le prix du bien pour calculer les flux et la valeur de sortie.</p></div>';
-    if (sample) exampleResult ??= Finance.projection(example);
-    const a = sample ? exampleResult : d.result;
-    const p = a.inputs;
+    if (!d.inputs.price) {
+      return `<div class="panorama blank">
+        <span class="blank-label">Votre estimation</span>
+        <strong>Que vous restera-t-il<br> après la revente ?</strong>
+        <p>Indiquez le prix et le loyer pour estimer votre gain, votre effort mensuel et le délai pour rentrer dans vos frais.</p>
+        ${sample ? '<button id="sample-open" type="button" aria-haspopup="dialog">Découvrir un exemple ' + icon("arrow") + '</button>' : ""}
+      </div>`;
+    }
+    const a = d.result, p = a.inputs;
     const info = '<i aria-hidden="true">?</i>';
-    const metric = (key, label, value) => {
-      const inner = '<span>' + label + (sample ? "" : info) + '</span><b>' + value + '</b>';
-      return sample ? '<div>' + inner + '</div>' : '<button type="button" data-metric="' + key + '">' + inner + '</button>';
-    };
+    const metric = (key, label, value) =>
+      `<button type="button" data-metric="${key}"><span>${label}${info}</span><b>${value}</b></button>`;
     const mode = p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité";
     const term = icon("clock") + f.duration(p.horizon * 12);
     const note = p.sell ? "Revente incluse" : "Sans revente";
-    return `<div class="panorama ${sample ? "sample" : ""}">
+    return `<div class="panorama">
       <div class="preview-caption">
-        ${sample ? '<button id="sample-open" type="button" aria-haspopup="dialog">Exemple chiffré ' + icon("arrow") + '</button>' :
-          '<span class="live-state">' + (f.incomplete ? 'Estimation provisoire' : 'Estimation') + '</span>'}
-        ${sample ? '<span>' + term + '</span>' : '<button type="button" class="edit-period" data-edit="horizon" aria-label="Modifier la durée de détention">' + term + icon("down") + '</button>'}
+        <span class="live-state">${f.incomplete ? 'Estimation provisoire' : 'Estimation'}</span>
+        <button type="button" class="edit-period" data-edit="horizon" aria-label="Modifier la durée de détention">${term}${icon("down")}</button>
       </div>
-      ${sample ? '<span class="example-context">Achat à ' + f.money(p.price) + ' · loyer de ' + f.money(p.rent) + '/mois</span>' : ""}
-      ${sample ? '<span class="trend-name">Enrichissement net</span>' : '<button class="trend-name" type="button" data-metric="gain">Enrichissement net ' + info + '</button>'}
+      <button class="trend-name" type="button" data-metric="gain">Enrichissement net ${info}</button>
       <strong>${f.signed(a.gain)}</strong>
       <small>${f.fiscalWarning ? 'Fiscalité suspendue · ' : ''}${mode} · ${note.toLowerCase()}</small>
-      ${chart(a, sample ? 'sample' : 'project', f)}
+      ${chart(a, 'project', f)}
       <div class="preview-grid">
         ${metric("cashflow", "Flux / mois · an 1", f.signed(a.cf_month))}
         ${metric("irr", "TRI annuel", f.percent(a.irr))}
@@ -323,6 +324,7 @@ window.LolaStudio = (() => {
     $("quick-preview").addEventListener("click", e => {
       if (!e.target.closest("#sample-open") || !app.applySettings() || !pristine(app.state.inputs)) return;
       const { money, percent, duration } = app.format;
+      exampleResult ??= Finance.projection(example);
       const p = exampleResult.inputs;
       $("demo-values").innerHTML = '<dl class="ir-lines">' + [
         ["Prix et frais d’achat", money(p.price) + " + " + percent(p.notary)],
@@ -350,6 +352,38 @@ window.LolaStudio = (() => {
       }
     };
     setupFinder(app);
+    // Les actions d’édition restent dans le menu. L’impression et la comparaison
+    // ont également leur place à côté de la synthèse qu’elles utilisent.
+    const reports = document.querySelector(".report-tools");
+    reports.append($("summary-compare"), $("open-sheet"));
+    const topics = $("topics");
+    const captions = {
+      performance: "Rendement et création de valeur", funding: "Acquisition et crédit",
+      accounts: "Revenus et dépenses par période", sale: "Revente et capital restant",
+      risk: "Risques et impayés", scenarios: "Scénarios et sensibilité",
+      optimization: "Prix et loyer à viser", strategy: "Achat de la résidence principale",
+    };
+    for (const button of topics.querySelectorAll("button")) button.textContent = captions[button.dataset.analysis];
+    for (const menu of [topics, $("chapters")]) {
+      const trigger = menu.querySelector("summary");
+      document.addEventListener("click", e => {
+        if (!menu.open || e.target.closest("[data-contents]")) return;
+        if (!menu.contains(e.target) || e.target.closest("button")) menu.open = false;
+      });
+      menu.addEventListener("toggle", () => {
+        if (menu.open && menu.querySelector("nav").getBoundingClientRect().bottom > innerHeight)
+          trigger.scrollIntoView({block:"start",behavior:"instant"});
+      });
+      menu.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+          menu.open = false;
+          trigger.focus();
+        }
+      });
+      menu.addEventListener("focusout", e => {
+        if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
+      });
+    }
   }
   return Object.freeze({ start, navigate, preview, bindProjection, overview, seriesOf });
 })();

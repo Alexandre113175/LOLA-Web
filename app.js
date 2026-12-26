@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V12.0.0
+ Web V13.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -3143,7 +3143,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const {inputs:p, result:a} = d;
     const durationLabel = duration(p.horizon * 12);
     const sections = {
-      performance: ["Écart à la cible de " + percent(p.required_return) + " par an", signed(a.van), "Valeur actuelle nette sur " + durationLabel],
+
       funding: ["Apport mobilisé", money(a.equity), a.debt ? "Emprunt de " + money(a.debt) : "Achat sans crédit"],
       accounts: ["Solde mensuel moyen · an 1", signed(a.cf_month), "Pic d’effort sur " + durationLabel + " · " + money(a.worst_effort)],
       sale: [p.sell ? "Produit net de cession" : "Valeur nette conservée", signed(a.exit), "Dette restante à " + durationLabel + " · " + money(a.remaining)],
@@ -3250,12 +3250,16 @@ document.addEventListener("DOMContentLoaded", () => {
       items.push("À prix stable, le gain devient une perte. Vérifiez votre hypothèse de valorisation.");
     if (p.initial_liquidity && a.equity > p.initial_liquidity - p.minimum_reserve)
       items.push("Dès l’achat, les liquidités restantes ne permettent pas de préserver la réserve choisie.");
+    const objective = Math.abs(a.van) < 0.005 ? "Objectif atteint à l’équilibre." :
+      a.van < 0 ? "Il manque " + money(-a.van) + " en valeur actuelle pour atteindre votre cible." :
+        "Votre cible est dépassée de " + money(a.van) + " en valeur actuelle.";
+    text("objective-reading", valid(a.van) ? objective : "La valeur actuelle nette est indisponible.");
     html(
       "analysis-diagnostic",
       `
       <div class="analysis-lead">
-        <div class="analysis-lead-main"><span class="caption">TRI investisseur</span><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr - p.required_return)} pts` : ""}</span></div>
-        <div class="analysis-lead-secondary"><span class="caption">Valeur actuelle nette</span><strong>${signed(a.van)}</strong><span class="caption">Actualisée à ${percent(p.required_return)} par an</span></div>
+        <div class="analysis-lead-main"><button type="button" class="explain-lead" data-metric="irr">TRI investisseur <i aria-hidden="true">?</i></button><strong>${percent(a.irr)}</strong><span class="caption">Rendement exigé : ${percent(p.required_return)}${valid(a.irr) ? ` · Écart : ${number(a.irr - p.required_return)} pts` : ""}</span></div>
+        <div class="analysis-lead-secondary"><button type="button" class="explain-lead" data-metric="van">Valeur actuelle nette <i aria-hidden="true">?</i></button><strong>${signed(a.van)}</strong><span class="caption">Actualisée à ${percent(p.required_return)} par an</span></div>
       </div>
       <div class="diagnostic-grid">
         ${[
@@ -4406,6 +4410,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $$("[data-analysis]").forEach((button) => {
     button.addEventListener("click", () => {
       showAnalysis(button.dataset.analysis);
+      if (state.analysis === button.dataset.analysis) $("topics").querySelector("summary").focus({preventScroll:true});
     });
   });
   document.addEventListener("click", (event) => {
@@ -4504,7 +4509,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V12.0.0");
+  text("app-version", "V13.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

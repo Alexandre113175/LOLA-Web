@@ -3,19 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#103832" />
+    <meta name="theme-color" content="#14171c" />
+    <link rel="prefetch" href="./simulateur.html?parcours=achat" as="document" />
     <meta name="description" content="Simulez votre achat immobilier locatif. Estimez votre effort mensuel, l’effet de la fiscalité et le gain à la revente." />
     <title>LOLA</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./accueil.css?v=12.0.0" />
-    <script defer src="./storage.js?v=12.0.0"></script>
-    <script defer src="./accueil.js?v=12.0.0"></script>
+    <link rel="stylesheet" href="./rivage.css?v=13.0.0" />
+    <link rel="stylesheet" href="./accueil.css?v=13.0.0" />
+    <script defer src="./storage.js?v=13.0.0"></script>
+    <script defer src="./accueil.js?v=13.0.0"></script>
   </head>
   <body>
     <main>
       <!-- Un point d’entrée par simulateur disponible. Les liens directs restent utilisables sans le script d’accueil. -->
       <section class="cover" data-simulator="achat" aria-labelledby="title">
-        <img class="coast" src="./assets/cadaques.webp" width="1672" height="941" fetchpriority="high" alt="" />
+        <div class="coast" aria-hidden="true"></div>
         <header class="wrap">
           <div class="brand">
             <svg width="32" height="37" viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -24,7 +26,8 @@
             LOLA
           </div>
           <nav aria-label="Accueil">
-            <a href="#parcours" class="how">Comment ça marche ?</a>
+            <a href="#parcours" class="how">Le parcours</a>
+            <a href="#prepare" class="how">Questions fréquentes</a>
             <a class="library" href="./simulateur.html?ouvrir=bibliotheque">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20" />
@@ -34,18 +37,18 @@
           </nav>
         </header>
         <div class="message wrap">
-          <p class="eyebrow">Simulateur d’achat immobilier</p>
-          <h1 id="title">Acheter pour louer,<br /><em>est-ce rentable&nbsp;?</em></h1>
-          <p class="lead">Estimez votre effort mensuel, l’impact des impôts et ce qu’il vous restera après la revente.</p>
+          <p class="eyebrow">Investissement locatif</p>
+          <h1 id="title">Acheter pour louer.<br /><em>Est-ce rentable&nbsp;?</em></h1>
+          <p class="lead">Estimez votre effort mensuel et ce que vous gagnerez à la revente, fiscalité comprise.</p>
           <a class="start" data-start="achat" href="./simulateur.html?parcours=achat">
-            <span>Simuler mon achat</span>
+            <span>Simuler mon projet</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg>
           </a>
         </div>
         <div class="foot wrap">
           <a href="#parcours" class="explore">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg>
-            Le parcours
+            Découvrir le parcours
           </a>
           <span class="place" aria-label="Illustration inspirée de Cadaqués, Costa Brava">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -85,7 +88,7 @@
         <div>
           <h2 id="prepare">Avant de commencer</h2>
           <a class="start" data-start="achat" href="./simulateur.html?parcours=achat">
-            <span>Simuler mon achat</span>
+            <span>Simuler mon projet</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg>
           </a>
         </div>

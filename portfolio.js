@@ -1,4 +1,4 @@
-/* LOLA V12.0.0 · Consolidation de biens détenus, sans nouvelle convention fiscale. */
+/* LOLA V13.0.0 · Consolidation de biens détenus, sans nouvelle convention fiscale. */
 "use strict";
 window.LolaPortfolio = (() => {
   const sum = Finance.sum;

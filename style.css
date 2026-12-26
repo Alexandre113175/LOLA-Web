@@ -547,7 +547,7 @@ input[type="checkbox"] {
   background:
     linear-gradient(95deg, #13242cef 3%, #152832c9 46%, #17283336),
     linear-gradient(0deg, #16283278, transparent),
-    url("paris.jpg") center top/cover;
+    var(--bay) center top/cover;
   color: #fff;
 }
 .panorama > div {

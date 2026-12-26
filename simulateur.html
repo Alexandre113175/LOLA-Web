@@ -5,29 +5,31 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA</title>
-    <link rel="stylesheet" href="style.css?v=12.0.0" />
-    <link rel="stylesheet" href="studio.css?v=12.0.0" media="screen" />
-    <link rel="stylesheet" href="parcours.css?v=12.0.0" media="screen" />
-    <link rel="preload" href="assets/paris.webp" as="image" />
-    <script defer src="fiscality.js?v=12.0.0"></script>
-    <script defer src="finance.js?v=12.0.0"></script>
-    <script defer src="storage.js?v=12.0.0"></script>
-    <script defer src="charts.js?v=12.0.0"></script>
-    <script defer src="scenarios.js?v=12.0.0"></script>
-    <script defer src="market.js?v=12.0.0"></script>
-    <script defer src="bid.js?v=12.0.0"></script>
-    <script defer src="energy.js?v=12.0.0"></script>
-    <script defer src="tools.js?v=12.0.0"></script>
-    <script defer src="studio.js?v=12.0.0"></script>
-    <script defer src="workbook.js?v=12.0.0"></script>
-    <script defer src="credit.js?v=12.0.0"></script>
-    <script defer src="resistance.js?v=12.0.0"></script>
-    <script defer src="parcours.js?v=12.0.0"></script>
-    <script defer src="app.js?v=12.0.0"></script>
-    <script defer src="interface.js?v=12.0.0"></script>
-    <script defer src="portfolio.js?v=12.0.0"></script>
-    <script defer src="projects.js?v=12.0.0"></script>
-    <script defer src="tests.js?v=12.0.0"></script>
+    <link rel="stylesheet" href="style.css?v=13.0.0" />
+    <link rel="stylesheet" href="studio.css?v=13.0.0" media="screen" />
+    <link rel="stylesheet" href="parcours.css?v=13.0.0" media="screen" />
+    <link rel="stylesheet" href="rivage.css?v=13.0.0" />
+    <link rel="stylesheet" href="atelier.css?v=13.0.0" media="screen" />
+    <meta name="theme-color" content="#14171c" />
+    <script defer src="fiscality.js?v=13.0.0"></script>
+    <script defer src="finance.js?v=13.0.0"></script>
+    <script defer src="storage.js?v=13.0.0"></script>
+    <script defer src="charts.js?v=13.0.0"></script>
+    <script defer src="scenarios.js?v=13.0.0"></script>
+    <script defer src="market.js?v=13.0.0"></script>
+    <script defer src="bid.js?v=13.0.0"></script>
+    <script defer src="energy.js?v=13.0.0"></script>
+    <script defer src="tools.js?v=13.0.0"></script>
+    <script defer src="studio.js?v=13.0.0"></script>
+    <script defer src="workbook.js?v=13.0.0"></script>
+    <script defer src="credit.js?v=13.0.0"></script>
+    <script defer src="resistance.js?v=13.0.0"></script>
+    <script defer src="parcours.js?v=13.0.0"></script>
+    <script defer src="app.js?v=13.0.0"></script>
+    <script defer src="interface.js?v=13.0.0"></script>
+    <script defer src="portfolio.js?v=13.0.0"></script>
+    <script defer src="projects.js?v=13.0.0"></script>
+    <script defer src="tests.js?v=13.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -57,7 +59,13 @@
       });
     </script>
   </head>
-  <body data-theme="paris">
+  <body data-theme="cadaques">
+    <script>
+      if (new URLSearchParams(location.search).get("parcours") === "achat") {
+        document.body.classList.add("entering");
+        document.addEventListener("DOMContentLoaded", () => document.body.classList.remove("entering"), {once: true});
+      }
+    </script>
     <div id="startup-error" role="alert" hidden></div>
     <a class="skip" href="#main-content">Aller au contenu</a>
     <header class="mast">
@@ -83,12 +91,6 @@
         </nav>
         <div id="rail-tools">
           <div class="rail-hint">Outils</div>
-          <button class="project-action pair-start" id="project-compare" aria-haspopup="dialog">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <path d="M2 6h15l-4-4M18 14H3l4 4" />
-            </svg>
-            Comparer
-          </button>
           <button class="project-action pair-start" id="summary-compare" aria-haspopup="dialog">
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M2 6h15l-4-4M18 14H3l4 4" />
@@ -147,6 +149,7 @@
               </svg>
             </summary>
             <div>
+              <button class="pair-start" id="project-compare" aria-haspopup="dialog">Comparer deux projets</button>
               <button id="menu-library" aria-haspopup="dialog">Mes simulations</button>
               <button id="menu-sheet" aria-haspopup="dialog">Fiche de décision A4<small>Sans budget du foyer</small></button>
               <button id="import-project-button">Importer un projet</button
@@ -175,8 +178,8 @@
           <h1 id="project-title">Mon projet</h1>
           <div class="utilities">
             <div class="mode-switch" role="group" aria-label="Fiscalité du projet">
-              <button id="before" aria-pressed="true">Avant fiscalité</button
-              ><button id="after" aria-pressed="false">Après fiscalité</button>
+              <button id="before" aria-pressed="true">Avant impôt</button
+              ><button id="after" aria-pressed="false">Après impôt</button>
             </div>
             <button
               class="tool"
@@ -244,7 +247,7 @@
               </div>
               <small>Les dépenses qui restent à votre charge se renseignent dans Exploitation.</small>
             </details>
-            <button type="button" class="step-next" data-step="acquisition">Préciser le bien et son marché <span aria-hidden="true">↓</span></button>
+            <button type="button" class="step-next" data-step="acquisition">Continuer avec le bien <span aria-hidden="true">↓</span></button>
             <p id="project-error" role="alert"></p>
           </div>
           <aside id="preview" class="paper" aria-label="Estimation du projet">
@@ -267,7 +270,7 @@
             </button>
           </aside>
           <section class="options" id="hypotheses">
-            <h2>Affiner mon projet</h2>
+            <h2>Les détails du projet</h2>
             <details id="settings-acquisition">
               <summary>
                 <svg
@@ -789,13 +792,17 @@
         </div>
         <div id="provisional"></div>
         <div class="dashboard-navigation">
-          <nav class="section-navigation" id="summary-navigation" aria-label="Sommaire de la synthèse">
+          <details id="chapters" class="picker">
+            <summary><span id="current-chapter">Vue d’ensemble</span></summary>
+            <nav class="section-navigation" id="summary-navigation" aria-label="Sommaire de la synthèse">
             <button data-scroll="overview">Vue d’ensemble</button
             ><button data-scroll="section-acquisition">Acquisition</button
             ><button data-scroll="section-operating">Trésorerie</button
             ><button data-scroll="section-wealth">Patrimoine</button
             ><button data-scroll="section-personal">Budget<span class="wide-label"> personnel</span></button>
           </nav>
+          </details>
+          <div class="report-tools"></div>
           <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
         </div>
 
@@ -1065,12 +1072,15 @@
           <div class="studio-kicker">Analyse approfondie</div>
           <h1 id="analysis-title">Performance</h1>
         </div>
-        <p id="analysis-context" class="caption" hidden></p>
+
         <div id="empty-analysis">
           <p>Indiquez le prix du bien pour commencer l’analyse.</p>
           <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
         </div>
-        <nav class="analysis-navigation" aria-label="Analyses">
+        <div class="topic-line">
+        <details id="topics" class="picker">
+          <summary>Choisir une analyse</summary>
+          <nav class="analysis-navigation" aria-label="Analyses">
           <button data-analysis="performance">Rendement</button>
           <button data-analysis="funding">Achat et crédit</button>
           <button data-analysis="accounts">Trésorerie</button>
@@ -1080,6 +1090,9 @@
           <button data-analysis="optimization">Optimisation</button>
           <button data-analysis="strategy">Résidence principale</button>
         </nav>
+        </details>
+        <p id="analysis-context" class="caption" hidden></p>
+        </div>
         <div id="analysis-focus" hidden></div>
         <section id="analysis-funding" hidden class="financial-section">
           <h2>Comment couvrir le coût initial ?</h2>
@@ -1200,8 +1213,8 @@
           <div class="section-heading">
             <span class="section-number">01</span>
             <div>
-              <h2>Diagnostic</h2>
-              <p>Analyse de l’investissement</p>
+              <h2>Le rendement atteint-il mon objectif ?</h2>
+              <p id="objective-reading"></p>
             </div>
           </div>
           <div id="analysis-diagnostic"></div>
@@ -1305,7 +1318,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V12.0.0</span>
+        <span id="app-version">V13.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>

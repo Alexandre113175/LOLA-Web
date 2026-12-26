@@ -1,4 +1,4 @@
-/* LOLA V12.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V13.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -745,8 +745,9 @@ document.addEventListener("DOMContentLoaded", () => {
   for (const button of document.querySelectorAll(".pair-start")) {
     button.onclick = () => {
       if (!app.applySettings()) return;
-      origin = button;
-      button.focus({ preventScroll: true });
+      origin = button.closest("#files") ? $("files").querySelector("summary") : button;
+      $("files").open = false;
+      origin.focus({ preventScroll: true });
       guard(() => openLibrary(null, true))();
     };
   }
@@ -1191,7 +1192,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V12.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V13.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1304,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V12.0.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V13.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;
@@ -1366,7 +1367,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const trigger = $(prefix + "-" + key);
       trigger.onclick = () => {
         if (!app.applySettings()) return;
-        origin = prefix === "open" ? trigger : $("files").querySelector("summary");
+        origin = prefix === "open" && trigger.getClientRects().length ? trigger : $("files").querySelector("summary");
         $("files").open = false;
         // La boîte de dialogue native restaure l’élément actif. Le bouton du
         // menu vient de disparaître, son résumé est la cible visible.
