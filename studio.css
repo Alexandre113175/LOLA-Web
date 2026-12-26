@@ -659,3 +659,53 @@ dialog::backdrop { background: #081e1bc2; backdrop-filter: blur(5px) }
   #multi-detail .decision-grid table tr > :first-child { width: 106px; max-width: 106px; overflow-wrap: anywhere }
   #multi-mode { margin-right: 0 }
 }
+
+/* Repères locaux consultables sans quitter les caractéristiques du bien. */
+#nearby { border: 0; background: var(--surface-soft); border-radius: 12px; margin-block: 12px; min-width: 0 }
+#nearby > summary { padding: 14px 16px; min-height: 46px; color: var(--sage) }
+#nearby > div { padding: 0 16px 14px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere }
+#nearby label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+#nearby select { min-width: 0; width: auto; max-width: 100%; font-size: 16px; min-height: 44px; margin: 4px 0; text-overflow: ellipsis }
+#nearby-values { margin-top: 12px }
+#nearby-values dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 10px 0; align-items: baseline }
+#nearby-values dd { text-align: right; margin: 0; font-weight: 650; font-variant-numeric: tabular-nums }
+#nearby-values p, #nearby small { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 6px 0 }
+.mast a.wordmark { text-decoration: none; min-height: 44px }
+.mast a.wordmark:focus-visible { outline: 3px solid var(--sand); outline-offset: 2px }
+
+/* Projet · progression libre, sans imposer de passage dans Analyse. */
+.step-next, .jump-rent, #decision-next {
+  border: none;
+  background: transparent;
+  color: var(--sage);
+  font-weight: 720;
+  text-align: left;
+  min-height: 44px;
+  padding: 9px 0;
+}
+.step-next { margin: 10px 0 0; display: flex; justify-content: space-between; gap: .75rem; width: 100% }
+.step-next:hover, .jump-rent:hover, #decision-next:hover { text-decoration: underline; text-underline-offset: 4px }
+#hypotheses .step-next { padding: 12px 16px; border-radius: 10px; background: #e9f1eb; width: auto; margin-inline: var(--inset) }
+#hypotheses > details { scroll-margin-block-start: 20px }
+#energy-brief { padding: 12px 16px; font-size: 14px; border-left: 3px solid #518171; background: #f0f5f1; margin: 12px 0 }
+#energy-brief.attention { background: #fcf3e7; border-color: #aa642d }
+#energy-brief p { margin: 0; line-height: 1.55 }
+#energy-brief :is(label, small, a) { display: block; margin-block: 9px; color: var(--ink); font-size: 14px }
+#energy-brief input { min-width: 0; max-width: 100%; padding: 8px; min-height: 44px; font-size: 16px }
+#analysis-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 20px var(--pad);
+  margin: 16px 0;
+  background: var(--forest);
+  color: white;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#analysis-focus span { font-size: 14px; color: #efdbb6 }
+#analysis-focus strong { display: block; font: 480 clamp(30px,3vw,44px)/1.08 var(--serif); margin-top: 8px; overflow-wrap: anywhere }
+#analysis-focus p { color: #f7faf6; margin: 0; font-size: 15px }
+#decision-next { color: #19493d; padding: 8px 0; font-size: 14px }

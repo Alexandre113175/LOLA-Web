@@ -1,4 +1,4 @@
-/* LOLA V11.0.0 — Bilan et comparaisons temporaires. Le projet de référence reste en lecture seule. */
+/* LOLA V12.0.0 — Bilan et comparaisons temporaires. Le projet de référence reste en lecture seule. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);

@@ -407,7 +407,7 @@
   async function localIndex() {
     if (!rents) {
       if (location.protocol === "file:") throw Error("Fichier local");
-      rents = fetch("./loyers-2025.json?v=11.0.0").then(r => {
+      rents = fetch("./loyers-2025.json?v=12.0.0").then(r => {
         if (!r.ok) throw Error("Référentiel indisponible");
         return r.json();
       }).then(rentIndex).catch(error => {
@@ -417,6 +417,74 @@
     }
     return rents;
   }
+  function bindNearby(box) {
+    const type = $("nearby-type"), choices = $("nearby-choices"), out = $("nearby-values");
+    let lastCity, lastType, sequence = 0;
+    async function refresh(p) {
+      const current = ++sequence;
+      if (!box.open || !box.isConnected) return;
+      if (lastType !== p.propertyType) {
+        type.value = p.propertyType === "M" ? "M" : "A";
+        lastType = p.propertyType;
+      }
+      const city = (p.city || "").trim();
+      const changed = city !== lastCity;
+      if (changed) {
+        choices.replaceChildren();
+        choices.hidden = true;
+        lastCity = city;
+      }
+      out.textContent = "Recherche des repères…";
+      if (!city) {
+        out.textContent = "Indiquez la commune ou son code INSEE juste au-dessus.";
+        return;
+      }
+      try {
+        const index = await localIndex();
+        if (current !== sequence || !box.isConnected) return;
+        const matches = rentMatches(index, city);
+        if (!matches.length) {
+          out.textContent = "Commune introuvable. Essayez le nom sans adresse ou le code INSEE.";
+          return;
+        }
+        if (matches.length > 1 && choices.hidden) {
+          choices.add(new Option("Préciser la commune ou l’arrondissement", ""));
+          for (const [town, code] of matches) choices.add(new Option(town + " · " + code, code));
+          choices.hidden = false;
+        }
+        const row = matches.length === 1 ? matches[0] : matches.find(match => match[1] === choices.value);
+        if (!row) {
+          out.textContent = "Plusieurs secteurs correspondent. Sélectionnez-en un pour voir ses repères.";
+          return;
+        }
+        const archive = await LolaMarket.load().catch(() => null);
+        if (current !== sequence || !box.isConnected) return;
+        const {title, lines, notes} = LolaMarket.nearby(row, type.value, p, archive);
+        const heading = document.createElement("strong"), list = document.createElement("dl");
+        heading.textContent = title;
+        out.replaceChildren(heading);
+        if (/^\d{5}$/.test(city)) notes.unshift("Vérifiez la commune. Le code INSEE et le code postal peuvent différer.");
+        for (const [label, value] of lines) {
+          const term = document.createElement("dt"), amount = document.createElement("dd");
+          term.textContent = label;
+          amount.textContent = value;
+          list.append(term, amount);
+        }
+        if (lines.length) out.append(list);
+        for (const note of notes) {
+          const text = document.createElement("p");
+          text.textContent = note;
+          out.append(text);
+        }
+      } catch {
+        if (current === sequence && box.isConnected)
+          out.textContent = "Repères indisponibles. Vous pouvez poursuivre la saisie sans les données locales.";
+      }
+    }
+    box.ontoggle = type.onchange = choices.onchange = () => refresh(LolaApp.state.inputs);
+    return refresh;
+  }
+
   function bindMarket(box, p) {
     const field = $("rent-city"), out = $("rent-local"), choices = $("rent-choices");
     const fallback = $("rent-fallback"), file = $("rent-file");
@@ -525,5 +593,5 @@
     };
     bindMarket(box, p);
   }
-  window.LolaTools = Object.freeze({ negotiation, resetOffer, refreshBidMarket, offer, market, splitRent, rentIndex, rentMatches });
+  window.LolaTools = Object.freeze({ negotiation, resetOffer, refreshBidMarket, offer, market, bindNearby, splitRent, rentIndex, rentMatches });
 })();

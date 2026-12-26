@@ -1,4 +1,4 @@
-/* LOLA V11.0.0 · Ventes et loyers. Aucune adresse envoyée ou conservée.
+/* LOLA V12.0.0 · Ventes et loyers. Aucune adresse envoyée ou conservée.
    DVF géolocalisées, livraison du 20/10/2026 sur data.gouv.fr.
    Le fichier préagrégé et l’import appliquent les mêmes exclusions. */
 (() => {
@@ -143,7 +143,7 @@
   let dataset;
   async function load() {
     if (location.protocol === "file:") throw Error("Fichier local");
-    if (!dataset) dataset = fetch("./marche-2025.json?v=11.0.0").then(response => {
+    if (!dataset) dataset = fetch("./marche-2025.json?v=12.0.0").then(response => {
       if (!response.ok) throw Error("Fichier absent");
       return response.json();
     }).then(data => {
@@ -152,6 +152,49 @@
       return data;
     }).catch(error => { dataset = null; throw error; });
     return dataset;
+  }
+
+  // La saisie et l'étude DVF partagent les mêmes contrôles et les mêmes données.
+  function validSales(stats) {
+    return Array.isArray(stats) && stats.length === 4 && stats.every(Number.isFinite) &&
+      Number.isInteger(stats[0]) && stats[0] >= minimum && 0 < stats[1] &&
+      stats[1] <= stats[2] && stats[2] <= stats[3];
+  }
+  function validRent(data) {
+    return Array.isArray(data) && data.length === 7 && data.every(Number.isFinite) &&
+      data[0] > 0 && data[2] <= data[0] && data[0] <= data[3] && data[4] >= 0;
+  }
+
+  // Consultation en place, sans modifier la commune, le loyer ni la référence de négociation.
+  function nearby(row, type, p, archive) {
+    const [city, code, fallback, zone] = row;
+    const { number } = LolaApp.format;
+    const group = band(p.surface);
+    const sales = archive?.sales[segment(code, type, p.surface)];
+    const house = type === "M", size = house ? 92 : 52;
+    const data = archive?.rents[code]?.[house ? 1 : 0];
+    const valid = validRent(data);
+    const rent = valid ? data[0] : house ? null : fallback;
+    const expanded = valid ? data[1] : zone;
+    const lines = [], notes = [];
+    if (group < 0) {
+      notes.push(p.surface ? "Surface hors des tranches DVF étudiées." : "Indiquez la surface pour voir les prix de vente.");
+    } else if (validSales(sales)) {
+      lines.push(["Vente médiane · " + number(sales[0]) + " ventes", number(sales[2]) + " €/m²"]);
+      if (p.price > 0) lines.push(["Votre prix d’achat", number(p.price / p.surface) + " €/m²"]);
+      notes.push("DVF 2025 · " + limits(group) + ". L’état du bien et le quartier peuvent expliquer un écart.");
+    } else {
+      notes.push(archive ? "Moins de dix ventes retenues ou secteur non couvert." : "Données DVF indisponibles.");
+    }
+    if (rent) {
+      lines.push(["Loyer mensuel charges comprises", number(rent) + " €/m²"]);
+      notes.push("ANIL 2025 · " + (house ? "maison vide" : "appartement vide") + " de " + size +
+        " m²" + (expanded ? ", zone élargie" : "") + ". Ce loyer d’annonce ne fixe pas le loyer hors charges.");
+      if (LolaEntry.read(p).lease === "furnished")
+        notes.push("Projet meublé · le repère de location vide n’est pas directement comparable.");
+      if (!valid || data[4] < 30 || data[6]) notes.push("Fiabilité du repère de loyer à vérifier.");
+    } else notes.push("Loyer de référence indisponible pour les maisons.");
+    return { title: city + " · INSEE " + code, lines, notes };
   }
 
   const markup = `
@@ -189,6 +232,7 @@
     const panel = $("dvf-panel"), out = $("dvf-results"), rent = $("rent-local");
     const file = $("dvf-file"), reset = $("dvf-reset"), status = $("dvf-status"), type = $("market-type");
     const { number, percent } = LolaApp.format;
+    type.value = p.propertyType === "M" ? "M" : "A";
     let selected, version = 0, imported, archive, exact;
     function clear() {
       version++;
@@ -219,8 +263,7 @@
         (imported ? " · import " + imported.year : " · 2025");
       out.append(scope);
       const stats = imported ? imported.stats : archive?.sales[segment(code, key, p.surface)];
-      if (!stats || stats.length !== 4 || !stats.every(Number.isFinite) ||
-          !Number.isInteger(stats[0]) || stats[0] < minimum || !(0 < stats[1] && stats[1] <= stats[2] && stats[2] <= stats[3])) {
+      if (!validSales(stats)) {
         const missing = document.createElement("p");
         missing.textContent = !archive && !imported
           ? "Données intégrées indisponibles. Importez un CSV ou vérifiez les ventes manuellement."
@@ -252,8 +295,7 @@
       const [city, code, fallback, zone] = selected;
       const isHouse = type.value === "M";
       const data = archive?.rents[code]?.[isHouse ? 1 : 0];
-      const valid = Array.isArray(data) && data.length === 7 && data.every(Number.isFinite) &&
-        data[0] > 0 && data[2] <= data[0] && data[0] <= data[3] && data[4] >= 0;
+      const valid = validRent(data);
       if (!valid && isHouse) {
         rent.textContent = "Repère maison indisponible. Vérifiez le fichier marche-2025.json.";
         return;
@@ -274,7 +316,7 @@
       }
       line("Repère mensuel CC", price);
       const size = isHouse ? 92 : 52;
-      const furnished = ["lmnp", "bic"].includes(p.fiscal?.regime);
+      const furnished = LolaEntry.read(p).lease === "furnished";
       if (p.surface > 0 && p.rent > 0 && Number.isFinite(p.rentProvision)) {
         const actual = (p.rent + p.rentProvision) / p.surface;
         line("Projet mensuel CC", actual);
@@ -363,5 +405,5 @@
     return { select, clear };
   }
 
-  window.LolaMarket = Object.freeze({ bind, markup, segment, distribution, collector, readFile, reference });
+  window.LolaMarket = Object.freeze({ bind, markup, nearby, load, segment, distribution, collector, readFile, reference });
 })();

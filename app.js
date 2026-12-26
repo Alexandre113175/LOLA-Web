@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V11.0.0
+ Web V12.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -177,7 +177,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const FIELDS = {
     acquisition: [
       group("Identification du bien"),
-      field("city", "Ville ou localisation", "", "", {
+      field("propertyType", "Type de bien", "", "", { type: "select", choices: [["", "À préciser"], ["A", "Appartement"], ["M", "Maison"]] }),
+      field("city", "Commune ou code INSEE", "", "", {
         type: "text",
       }),
       group("Acquisition"),
@@ -199,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "€",
         "Ne pas les ajouter s'ils sont déjà inclus dans le prix.",
       ),
-      field("dpe", "Classe énergétique (DPE)", "", "Vérifiez les échéances dans Analyse → Risques.", {
+      field("dpe", "Classe énergétique (DPE)", "", "Consultez le diagnostic du vendeur.", {
         type: "select", choices: [["", "Non renseignée"], ..."ABCDEFG".split("").map(k => [k, k])],
       }),
       field("referenceSqm", "Ventes comparables vérifiées", "€/m²", "Facultatif · médiane de ventes DVF comparables.", { optional: true }),
@@ -572,6 +573,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // pour que le message d’erreur et le focus reviennent au bon endroit.
   const editedViews = new Map();
   const essentials = ["price", "rent", "equity", "works", "years", "rate"];
+  let refreshNearby;
   function renderSettings() {
     const fields = Object.values(FIELDS).flat();
     editedViews.clear();
@@ -582,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
     html("inputs-quick", grid(essentials.map((key) => fields.find((f) => f.key === key))));
     // Garder tous les champs montés et une seule clé par hypothèse.
     const priorities = {
-      acquisition: ["price", "notary", "works", "furniture", "city", "surface"],
+      acquisition: ["city", "propertyType", "surface", "dpe", "price", "notary", "works", "furniture"],
       financing: ["equity", "bank", "years", "rate", "insurance"],
       rental: ["rent", "vacancy"],
       expenses: ["charges", "tax", "pno", "upkeep"],
@@ -591,7 +593,7 @@ document.addEventListener("DOMContentLoaded", () => {
       objectives: ["required_return", "effort_target"],
     };
     const labels = {
-      acquisition: "Frais exacts, agence, DPE et valeur de marché",
+      acquisition: "Frais exacts, agence et valeur de marché",
       financing: "Assurance sur solde et remboursement anticipé",
       rental: "Indexation, délai et calendrier de vacance",
       expenses: "Gestion, charges complémentaires et travaux futurs",
@@ -610,10 +612,41 @@ document.addEventListener("DOMContentLoaded", () => {
       const extra = defs.filter(f => f.key && !keys.includes(f.key));
       const expanded = extra.some(f => (draft[f.key] ?? "") !== (defaults[f.key] ?? "")) ||
         (section === "expenses" && draft.capex_events.length);
-      html("inputs-" + section, grid(main, true) +
+      const first = section === "acquisition" ? grid(main.slice(0, 4), true) + grid(main.slice(4), true) : grid(main, true);
+      html("inputs-" + section, first +
         '<details class="fine-tune" ' + (expanded ? "open" : "") + '><summary>' +
         labels[section] + '</summary>' + grid(extra, true) + '</details>');
     }
+    $("inputs-acquisition").querySelector(".form-grid").insertAdjacentHTML("afterend", `
+      <div id="energy-brief" hidden>
+        <p id="energy-note" role="status"></p>
+        <details class="fine-tune"><summary>Vérifier la date du bail</summary>
+          <label for="lease-check-date">Signature, renouvellement ou reconduction</label>
+          <input id="lease-check-date" type="date" min="2025-01-01" value="${LolaEnergy.parisDate()}">
+          <small>Test temporaire en métropole pour la résidence principale du locataire. Vérifiez la validité du diagnostic. La projection des loyers reste inchangée.</small>
+          <a target="_blank" rel="noopener noreferrer" href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2042">Service Public · Logement décent</a>
+        </details>
+      </div>
+      <details class="fine-tune" id="nearby">
+        <summary id="open-market">Ventes et loyers du secteur</summary>
+        <div>
+          <label>Comparer avec des
+            <select id="nearby-type"><option value="A">appartements</option><option value="M">maisons</option></select>
+          </label>
+          <select id="nearby-choices" hidden aria-label="Commune ou arrondissement à comparer"></select>
+          <div id="nearby-values" role="status" aria-atomic="true"></div>
+          <small>Ces repères ne changent pas votre projet.</small>
+        </div>
+      </details>`);
+    refreshNearby = LolaTools.bindNearby($("nearby"));
+    $("lease-check-date").oninput = () => energyNote(state.inputs);
+    $("inputs-rental").querySelector(".form-grid").insertAdjacentHTML("afterend",
+      '<button class="jump-rent" type="button">Convertir le loyer de l’annonce →</button>');
+    $("inputs-rental").querySelector(".jump-rent").onclick = () => {
+      rentHelper.open = true;
+      adRent.focus();
+      adRent.scrollIntoView({ block: "center" });
+    };
     const rateHelp = $("project-notary").closest(".form-field").querySelector(".field-help");
     rateHelp.id = "fee-mode";
     $("project-notary").setAttribute("aria-describedby", rateHelp.id);
@@ -739,11 +772,27 @@ document.addEventListener("DOMContentLoaded", () => {
       ? Fiscality.regimes[p.fiscal.regime] + (p.afterTax ? " · appliqué" : " · hors calcul")
       : "Impôt du foyer et régime locatif");
   }
+  function energyNote(p) {
+    const label = p.dpe;
+    $("energy-brief").hidden = !/^[A-G]$/.test(label);
+    if ($("energy-brief").hidden) return;
+    const event = $("lease-check-date").value;
+    const info = LolaEnergy.assess({ label, zone: "metro", lease: "home", event });
+    const date = event ? event.split("-").reverse().join("/") : "date à préciser";
+    const note = info.blocked ? " Vérifiez les travaux avant de retenir les loyers." :
+      info.next ? " Classe insuffisante pour un nouveau bail à partir de " + info.next + "." : "";
+    text("energy-note", "Bail en métropole · " + date + " · " + LolaEnergy.heading(info, label) + "." +
+      note + (info.freeze ? " Révision annuelle du loyer gelée." : ""));
+    $("energy-brief").classList.toggle("attention", !!info.blocked || !!info.freeze);
+  }
   function renderProject() {
     const p = state.inputs,
       a = state.result.result,
       ready = p.price > 0;
     describeSettings(p, a);
+    LolaEntry.describe(p);
+    refreshNearby?.(p);
+    energyNote(p);
     // Même convention que la fiche A4. Le coût de la première échéance
     // peut différer de la moyenne si l'assurance est calculée sur le solde.
     $("quick-start").hidden = ready;
@@ -921,7 +970,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   panel.addEventListener("input", (event) => {
     const field = event.target;
-    if (rentHelper.contains(field)) return;
+    if (rentHelper.contains(field) || field.closest("#nearby, #energy-brief")) return;
     const key = field.dataset.field;
     if (key === "rent") {
       delete draft.rentProvision;
@@ -1074,6 +1123,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("analysis-context").hidden = !state.inputs.price || analysis === "strategy" || analysis === "scenarios";
     const main = page === "strategy" ? "analysis" : page;
     LolaStudio.navigate(main, analysis);
+    renderFocus();
     for (const key of ["summary", "analysis", "strategy", "project"])
       $("page-" + key).hidden = key !== page && key !== main;
     for (const key of sections) if (key !== "strategy") $("analysis-" + key).hidden = !state.inputs.price || analysis !== key;
@@ -1903,8 +1953,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     $("ir-amort").hidden = regime !== "lmnp";
     $("ir-rent-costs").hidden = !furnished;
-    $("ir-lesson").hidden = !lease;
-    if (!lease) return;
+    $("ir-lesson").hidden = $("regime-terms").hidden = !regime;
+    $("to-home").disabled = $("reuse-tax").disabled = !regime;
+    if (!regime) {
+      text("regime-guide", "Choisissez le régime à étudier pour passer au calcul de l’impôt.");
+      $("regime-guide").classList.remove("over-limit");
+      return;
+    }
     const micro = ["micro", "bic"].includes(regime);
     const projected = state.result?.result;
     const rent = projected && state.inputs.price && state.inputs.rent
@@ -1953,6 +2008,8 @@ document.addEventListener("DOMContentLoaded", () => {
       .map((k) => '<option value="' + k + '">' + Fiscality.regimes[k] + "</option>")
       .join("");
     if (keys.includes(selected)) control("regime").value = selected;
+    // Un régime reporté explicitement ne doit pas devenir le premier de la liste.
+    if (selected === null) control("regime").selectedIndex = -1;
     control("regime").disabled = !lease;
     rentalFields();
   }
@@ -2223,7 +2280,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("to-regime").onclick = () => taxScreen(false);
   $("home-only").onclick = () => taxScreen(true, true);
 
-  function configureTax(error = "", solo = false) {
+  function configureTax(error = "", solo = false, review = false) {
     if (!applySettings()) return;
     clearTimeout(taxTimer);
     const q = state.inputs.fiscal || Fiscality.defaults;
@@ -2256,7 +2313,8 @@ document.addEventListener("DOMContentLoaded", () => {
       control(key).value = h[key] ?? "";
     acceptedPeriod = control("period").value;
     control("cash").value = state.inputs.salary || "";
-    control("lease").value = !q.regime ? "bare" : ["micro", "real"].includes(q.regime) ? "bare" : "furnished";
+    const entry = LolaEntry.read(state.inputs);
+    control("lease").value = entry.lease || "bare";
     const label = ([types, key, name, hint]) =>
       '<label data-regimes="' +
       types +
@@ -2278,9 +2336,9 @@ document.addEventListener("DOMContentLoaded", () => {
         "</div></details>",
     );
     $("reuse-tax").hidden = !q.household || !state.inputs.price;
-    rentalOptions(q.regime);
+    rentalOptions(entry.regime || (entry.lease ? null : undefined));
     $("tax-dialog").showModal();
-    taxScreen(solo, solo);
+    taxScreen(solo || (review && !!entry.regime), solo);
     text("tax-error", error);
     if (error) $("tax-error").focus();
   }
@@ -2304,12 +2362,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (afterTax && !fiscal?.regime) return configureTax();
     try {
       const next = Finance.normalize({ ...state.inputs, fiscal, afterTax, salary });
+      if (next.entry && next.fiscal?.regime)
+        next.entry = { building: LolaEntry.read(next).building };
       const analysis = Finance.analyze(next);
       const changed = salary !== state.inputs.salary;
       state.inputs = next;
       state.result = analysis;
       fiscalWarning = "";
       Object.assign(draft, { afterTax, fiscal: next.fiscal });
+      if (next.entry) draft.entry = next.entry;
       if (changed) {
         if (Array.isArray(draft.confirmedZeros))
           next.confirmedZeros = draft.confirmedZeros = draft.confirmedZeros.filter(key => key !== "salary");
@@ -2329,6 +2390,29 @@ document.addEventListener("DOMContentLoaded", () => {
         $("tax-error").focus();
       }
     }
+  }
+  // Un choix initial reste une intention tant que le foyer ou la TMI manque.
+  // Si un régime était déjà configuré, conserver les paramètres et le foyer,
+  // puis suspendre l’impôt lors d’un changement de régime jusqu’à confirmation.
+  function saveEntry({ building, lease, regime }) {
+    const p = state.inputs;
+    const configured = !!p.fiscal?.regime;
+    if (configured && !regime) throw Error("Choisissez un régime ou annulez pour conserver votre configuration.");
+    const changed = configured && p.fiscal.regime !== regime;
+    const entry = configured ? { building } : { building, lease, regime };
+    const next = Finance.normalize({
+      ...p, entry,
+      afterTax: changed ? false : p.afterTax,
+      fiscal: changed ? { ...p.fiscal, regime } : p.fiscal,
+    });
+    const result = Finance.analyze(next);
+    state.inputs = next;
+    state.result = result;
+    if (changed) fiscalWarning = "";
+    Object.assign(draft, { entry, afterTax: next.afterTax, fiscal: next.fiscal });
+    syncBudget();
+    renderCurrentPage();
+    persist();
   }
   bind("before", "click", () => {
     if (applySettings() && state.inputs.afterTax) setTax(false);
@@ -2657,6 +2741,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const configured = p.price > 0;
     const pending = reviewFields(p, a);
     window.LolaScenarios?.summary(analysis, pending.some(([key]) => key !== "salary"));
+    const action = $("decision-next");
+    const missing = pending.find(([key]) => key !== "salary");
+    const priority = missing || (p.dpe === "G" ? ["dpe", "DPE et location à vérifier"] :
+      !knowsBudget ? ["salary", "Vérifier le budget du foyer"] :
+      !p.initial_liquidity || LolaScenarios.assess(analysis).margin < 0 ? ["initial_liquidity", "Vérifier la réserve disponible"] :
+      personal.savings_after < 0 ? ["living", "Revoir les dépenses du foyer"] :
+      a.worst_effort > p.effort_target ? ["effort_target", "Vérifier le plafond mensuel"] :
+      a.debt && bank.debt_ratio > 35 ? ["years", "Revoir le financement"] :
+      p.growth && analysis.flat.gain < 0 && a.gain >= 0 ? ["growth", "Tester une valeur stable"] :
+      a.van < 0 ? ["price", "Revoir le prix d’achat"] : null);
+    action.hidden = !priority;
+    if (priority) {
+      action.dataset.edit = priority[0];
+      action.textContent = (missing ? "À vérifier · " : "") + priority[1] + " →";
+    } else action.removeAttribute("data-edit");
     html(
       "provisional",
       configured ? reviewHtml(pending, !!$("provisional").querySelector(".review[open]")) : "",
@@ -3035,6 +3134,28 @@ document.addEventListener("DOMContentLoaded", () => {
   /* =====================================================
    10 — ANALYSE FINANCIÈRE
    ===================================================== */
+  // Lecture du projet de référence, avant les variantes temporaires.
+  function renderFocus() {
+    const box = $("analysis-focus");
+    const d = state.result;
+    box.hidden = !d || !state.inputs.price || state.page !== "analysis";
+    if (box.hidden) return;
+    const {inputs:p, result:a} = d;
+    const durationLabel = duration(p.horizon * 12);
+    const sections = {
+      performance: ["Écart à la cible de " + percent(p.required_return) + " par an", signed(a.van), "Valeur actuelle nette sur " + durationLabel],
+      funding: ["Apport mobilisé", money(a.equity), a.debt ? "Emprunt de " + money(a.debt) : "Achat sans crédit"],
+      accounts: ["Solde mensuel moyen · an 1", signed(a.cf_month), "Pic d’effort sur " + durationLabel + " · " + money(a.worst_effort)],
+      sale: [p.sell ? "Produit net de cession" : "Valeur nette conservée", signed(a.exit), "Dette restante à " + durationLabel + " · " + money(a.remaining)],
+      risk: ["Mois le plus coûteux", money(a.worst_effort), "Plafond choisi · " + money(p.effort_target) + " travaux inclus"],
+      scenarios: ["Enrichissement à prix stable", signed(d.flat.gain), "Projet de référence · " + signed(a.gain) + " sur " + durationLabel],
+      optimization: ["Prix d’achat de référence", money(p.price), "Loyer hors charges · " + money(p.rent) + " par mois"]
+    };
+    const row = sections[state.analysis];
+    if (!row) { box.hidden = true; return; }
+    box.innerHTML = "<div><span>" + escape(row[0]) + "</span><strong>" + escape(row[1]) +
+      "</strong></div><p>" + escape(row[2]) + "</p>";
+  }
   function renderAnalysis() {
     if (!state.inputs.price) return;
     if (state.analysis === "scenarios") return window.LolaScenarios?.show(state.result);
@@ -4192,6 +4313,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!state.result) return;
     try {
       taxSummary();
+      renderFocus();
       const empty = !state.inputs.price;
       const project = state.inputs;
       text("analysis-context", [
@@ -4268,6 +4390,13 @@ document.addEventListener("DOMContentLoaded", () => {
     positions.set("summary", 0);
     showPage("summary");
   });
+  // Valider également la frappe encore en attente quand on quitte le simulateur.
+  bind("home-link", "click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!applySettings() || ($("settings-save-status").dataset.status === "error" &&
+      !confirm("La sauvegarde locale a échoué. Quitter sans exporter cette simulation ?")))
+      event.preventDefault();
+  });
   bind("reset-project", "click", resetProject);
   $$("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -4315,8 +4444,26 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.querySelector("summary").focus({ preventScroll: true });
     panel.scrollIntoView({ block: "start", behavior: "instant" });
   }
-  bind("open-market", "click", () => openStudy("local-check"));
-  bind("open-energy", "click", () => openStudy("energy-lab"));
+  // Les rubriques restent indépendantes. Le bouton suivant est facultatif.
+  const path = [...document.querySelectorAll(".options > details")];
+  path.forEach((section, index) => {
+    const next = path[index + 1];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "step-next";
+    button.dataset.step = next ? next.id.slice(9) : "summary";
+    button.textContent = next ? "Continuer · " + next.querySelector("summary span").firstChild.textContent.trim() + " →" : "Voir ma synthèse →";
+    section.append(button);
+  });
+  panel.addEventListener("click", event => {
+    const link = event.target.closest("[data-step]");
+    if (!link || !applySettings()) return;
+    if (link.dataset.step === "summary") return $("quick-apply").click();
+    const next = $("settings-" + link.dataset.step);
+    next.open = true;
+    next.querySelector("summary").focus({preventScroll:true});
+    next.scrollIntoView({block:"start", behavior:"instant"});
+  });
   bind("decision-criteria", "click", e => {
     if (e.target.closest("[data-review-energy]")) openStudy("energy-lab");
   });
@@ -4357,8 +4504,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V11.0.0");
+  text("app-version", "V12.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();
+  LolaEntry.bind({
+    inputs: () => state.inputs,
+    apply: applySettings,
+    save: saveEntry,
+    tax: () => configureTax("", false, true),
+  });
+
+  // Le lien depuis l’accueil s’appuie sur la bibliothèque existante. Pas de
+  // réouverture de la boîte de dialogue lors d’une actualisation du projet.
+  const routeUrl = new URL(location.href);
+  if (routeUrl.searchParams.get("ouvrir") === "bibliotheque") {
+    window.addEventListener("load", () => {
+      $("open-library").click();
+      routeUrl.searchParams.delete("ouvrir");
+      if (location.protocol !== "file:") history.replaceState(history.state, "", routeUrl);
+    }, { once: true });
+  }
 });

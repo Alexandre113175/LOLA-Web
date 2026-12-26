@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V11.0.0
+   Web V12.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "11.0.0";
+  const VERSION = "12.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,8 +1967,35 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V11.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V12.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
+    test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
+      const base = Finance.projection(sample.inputs);
+      for (const [lease, regime] of [["bare", "micro"], ["bare", "real"], ["furnished", "lmnp"], ["furnished", "bic"]]) {
+        const entry = { building: "new", lease, regime };
+        const result = Finance.projection({ ...sample.inputs, entry });
+        assert(!result.inputs.afterTax && !result.ledger && !result.inputs.fiscal, "Impôt activé sans foyer");
+        close(result.notary, base.notary, 1e-6);
+        close(result.gain, base.gain, 1e-6);
+        const file = LolaStorage.createExport({ inputs: result.inputs });
+        const [project] = LolaStorage.parseTransfer(JSON.stringify(file));
+        const restored = LolaEntry.read(project.data.inputs);
+        assert(restored.regime === regime && restored.building === "new" && restored.lease === lease, "Choix perdu");
+      }
+    });
+    test("Parcours V12", "Le régime validé prime sur les préférences et les clés inconnues sont ignorées", () => {
+      const entry = { building: "unknown", lease: "furnished", regime: "real" };
+      const pending = LolaEntry.read({ entry });
+      assert(!pending.building && !pending.regime, "Préférence incohérente retenue");
+      const old = LolaEntry.read({ entry, fiscal: { regime: "micro" } });
+      assert(old.lease === "bare" && old.regime === "micro", "Configuration masquée");
+    });
+    test("Parcours V12", "Loyer meublé et référence vide distingués avant saisie des revenus", () => {
+      const result = LolaMarket.nearby(["Ville", "12345", 15, 0], "A", {
+        surface: 52, price: 150000, entry: { lease: "furnished" },
+      }, null);
+      assert(result.notes.some(line => line.includes("meublé")), "Bail du projet ignoré");
+    });
     check("Fiscalité · salaires mensuels et annuels équivalents", () => {
       const month = Fiscality.household({ period: "monthly", wage: 3000.5 });
       const year = Fiscality.household({ period: "annual", wage: 36006 });
@@ -2278,6 +2305,23 @@
         try { read([row(2), invalid]); } catch { rejected = true; }
         assert(rejected, "Fichier douteux accepté");
       }
+    });
+    dvf("Saisie · médiane sous condition et absence de prix fictif", () => {
+      const row = ["Commune test", "12345", 13, 0];
+      const p = { surface: 52, price: 0 };
+      const sales = { "12345A3": [10, 1000, 2000, 3000] };
+      const view = () => LolaMarket.nearby(row, "A", p, { sales, rents: {} });
+      assert(view().lines.length === 2 && view().lines[0][0].includes("10 ventes"), "Achat à zéro affiché");
+      sales["12345A3"][0] = 9;
+      assert(view().lines.length === 1, "Médiane sur un groupe trop petit");
+      sales["12345A3"] = [20, 2500, 2000, 3000];
+      assert(view().lines.length === 1, "Quartiles incohérents");
+    });
+    dvf("Saisie · le loyer de repli des appartements ne vaut pas pour une maison", () => {
+      const row = ["Commune test", "12345", 13, 0];
+      const p = { surface: 0, price: 200000 };
+      assert(!LolaMarket.nearby(row, "M", p, null).lines.length, "Loyer non comparable");
+      assert(LolaMarket.nearby(row, "A", p, null).lines.length === 1, "Loyer de repli absent");
     });
     dvf("Bornes des surfaces et code INSEE corse", () => {
       const id = LolaMarket.segment;

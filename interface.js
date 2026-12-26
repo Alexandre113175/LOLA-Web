@@ -1,4 +1,4 @@
-/* LOLA V11.0.0 — ergonomie et échanges locaux, sans calcul financier. */
+/* LOLA V12.0.0 — ergonomie et échanges locaux, sans calcul financier. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp;
@@ -313,5 +313,5 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
-  window.LolaInterface = { projectNumber, version: "11.0.0" };
+  window.LolaInterface = { projectNumber, version: "12.0.0" };
 });
