@@ -1,4 +1,4 @@
-/* LOLA V14.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V15.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -53,10 +53,10 @@ document.addEventListener("DOMContentLoaded", () => {
     return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]));
   }
 
+  const budgetFields = ["salary", "living", "other_loans", "initial_liquidity", "minimum_reserve",
+      "housing_rent", "housing_charges", "housing_energy", "housing_insurance", "tax_income"];
   function sameBudget(x,y) {
-    return ["salary", "living", "other_loans", "initial_liquidity", "minimum_reserve",
-      "housing_rent", "housing_charges", "housing_energy", "housing_insurance", "tax_income"]
-      .every(k => x[k] === y[k]);
+    return budgetFields.every(k => x[k] === y[k]);
   }
 
   // B est recalculé à la date de sortie de A, avec son propre crédit.
@@ -404,6 +404,33 @@ document.addEventListener("DOMContentLoaded", () => {
     multi.replaceChildren();
     $("library-main").hidden = false;
   }
+  // Ne modifier ni les enregistrements ni le régime fiscal pour homogénéiser
+  // des hypothèses. Les foyers incompatibles restent signalés par compare().
+  function alignInputs(inputs) {
+    const a = Finance.normalize(inputs[0]);
+    const keys = [...budgetFields, "required_return", "effort_target",
+      "max_debt_ratio", "bank_rent_share", "growth", "sell", "savings_rate"];
+    const values = Object.fromEntries(keys.map(key => [key, a[key]]));
+    return inputs.map((p,i) => i ? { ...p, ...values } : p);
+  }
+
+  function matrixReading(m) {
+    if (m.columns.some(c => !c.comparable || c.provisional)) {
+      return "Vérifiez les hypothèses, le mode de sortie et le cadre fiscal avant de rapprocher les résultats.";
+    }
+    const leaders = (index, label, best) => {
+      const row = m.rows[index];
+      if (!row.values.every(Number.isFinite)) return "";
+      const value = best(...row.values);
+      const formatted = row.cells[row.values.indexOf(value)];
+      const tags = m.columns.filter((c,i) => row.cells[i] === formatted).map(c => c.label);
+      return label + " · <strong>" + tags.join(" et ") + " (" + formatted + ")</strong>";
+    };
+    return [leaders(3, "Effort moyen le plus faible", Math.min),
+      leaders(5, "TRI le plus élevé", Math.max), leaders(0, "Gain le plus élevé", Math.max)]
+      .filter(Boolean).join(" &nbsp; / &nbsp; ") + "<br>Vérifiez les apports et le budget de chaque projet avant de choisir.";
+  }
+
   function openMatrix() {
     const items = store.listProjects();
     if (app.state.inputs.price) items.push({ id:"", name:"Projet en cours" });
@@ -416,6 +443,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <label class="multi-pick">Référence A<select id="multi-reference"></select></label>
       <details id="multi-options"><summary>Choisir les alternatives</summary>
       <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset></details>
+      <label class="alignment"><input type="checkbox" id="align-matrix">
+      <span>Reprendre le budget, le rendement cible, le plafond d’effort, les critères bancaires, la croissance du prix et le mode de sortie de A. Apports, crédits et fiscalités propres à chaque projet. Sans modifier les sauvegardes.</span></label>
       <div id="multi-note" role="status"></div><div id="multi-results"></div>`;
     const ref = $("multi-reference");
     for (const item of items) ref.add(new Option(item.name,item.id));
@@ -441,7 +470,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const names = active.map(id=>items.find(x=>x.id===id).name);
       $("multi-options").querySelector("summary").textContent = "Alternatives · " + selected.size + " sur 3";
       try {
-        matrix = compareMany(active.map(id => snapshot(id).inputs));
+        const originals = active.map(id => snapshot(id).inputs);
+        const aligned = $("align-matrix").checked;
+        matrix = compareMany(aligned ? alignInputs(originals) : originals);
+        if (aligned) matrix.warning = "Budget, critères bancaires, effort cible, rendement cible, croissance et sortie alignés sur A. " + matrix.warning;
         const m = matrix;
         $("multi-note").textContent = "Horizon commun · " + years(m.horizon) + " · Écarts par rapport à A";
         const cards = m.columns.map((c,i)=>{
@@ -467,7 +499,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }).join("");
         const notes = Array.from(new Set(m.columns.flatMap(c=>c.notes)));
         const budgets = m.columns.slice(1).filter(c=>!sameBudget(m.columns[0].d.inputs,c.d.inputs)).map(c=>c.label);
-        host.innerHTML = `<div id="multi-glance">${cards}</div>
+        host.innerHTML = `<div id="multi-reading">${matrixReading(m)}</div><div id="multi-glance">${cards}</div>
           <p class="caption">${m.warning} ${budgets.length ? "Budget du foyer différent pour "+budgets.join(", ")+"." : ""}</p>
           <details id="multi-detail"><summary>Comparer les chiffres et les hypothèses</summary>
           <div class="decision-grid" tabindex="0" role="region" aria-label="Comparaison détaillée défilante">
@@ -500,6 +532,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       update();
     }
+    $("align-matrix").onchange = update;
     let previous = ref.value;
     ref.onchange = () => {
       if (selected.delete(ref.value)) selected.add(previous);
@@ -537,7 +570,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const target = comparing && left.value ? left : row?.querySelector("button") || (app.state.inputs.price ? name : $("import-copies"));
     target.focus({preventScroll:true});
   }
+  let masked = false;
+  try { masked = localStorage.getItem("candia.mask") === "yes"; } catch {}
+  $("amounts").onclick = () => {
+    masked = !masked;
+    try { localStorage.setItem("candia.mask", masked ? "yes" : "no"); } catch {}
+    renderShelf();
+  };
   function renderShelf() {
+    $("amounts").setAttribute("aria-pressed", String(masked));
+    $("amounts").textContent = masked ? "Afficher les montants" : "Masquer les montants";
+    $("amounts").hidden = !catalogue.length;
     resetActions();
     shelf.replaceChildren();
     const query = fold(filter.value.trim());
@@ -554,7 +597,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row.className = "shelf-row";
       row.dataset.id = item.id;
       const date = new Date(item.updatedAt);
-      const info = [item.city, item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)];
+      const info = ["LOLA", item.city, !masked && item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)];
       const open = document.createElement("button"), more = document.createElement("button");
       open.type = more.type = "button";
       open.className = "shelf-open";
@@ -585,7 +628,16 @@ document.addEventListener("DOMContentLoaded", () => {
       shelf.append(row);
     }
   }
+  function leaveHouse() {
+    document.body.classList.remove("from-house");
+  }
+  $("resume-draft").onclick = () => {
+    leaveHouse();
+    library.close();
+    app.showPage("project");
+  };
   $("start-empty").onclick = () => {
+    leaveHouse();
     library.close();
     app.showPage("project");
     $("entry-open").click();
@@ -600,17 +652,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function modeLayout() {
     const hasA = Boolean(left.value);
+    $("draft-info").hidden = comparing || action !== "save" || !app.state.inputs.price;
+    $("draft-text").textContent = $("settings-save-status").dataset.status === "error"
+      ? "Sauvegarde automatique indisponible. Exportez votre projet."
+      : "La saisie courante évolue avec vos modifications. Nommez une copie pour figer cette version.";
     library.classList.toggle("comparing", comparing && hasA);
     $("shelf").hidden = comparing || action !== "save";
     $("saved-projects").hidden = !comparing || !hasA;
     $("snapshot").hidden = action === "save" && (!app.state.inputs.price || (comparing && hasA));
     $("pair-mode").hidden = !comparing && !hasA;
     $("library-title").textContent = comparing ? "Comparer" : "Mes simulations";
-    $("pair-mode").textContent = comparing ? "← Mes simulations" : "Comparer";
+    $("pair-mode").textContent = comparing ? "← Mes simulations" : "Comparer deux variantes";
     $("pair-start-guide").hidden = !comparing || hasA || !app.state.inputs.price;
     $("open-holdings").disabled = action !== "save";
     $("library-switch").hidden = action !== "save";
-    $("multi-mode").hidden = !comparing || catalogue.length < 2;
+    $("multi-mode").hidden = catalogue.length < 2;
     $("multi-mode").disabled = action !== "save";
     $("pair-mode").disabled = action !== "save";
     editor.hidden = !comparing || !hasA;
@@ -721,7 +777,7 @@ document.addEventListener("DOMContentLoaded", () => {
     modeLayout();
     const current = left.selectedOptions[0]?.text || "";
     const labels = {
-      save: ["Enregistrer le projet en cours", "Enregistrer"],
+      save: ["Nommer une copie du brouillon", "Enregistrer"],
       copy: ["Nom de la copie", "Dupliquer"],
       rename: ["Nouveau nom", "Renommer"],
     };
@@ -886,6 +942,7 @@ document.addEventListener("DOMContentLoaded", () => {
     )
       return;
     app.openProject(data);
+    leaveHouse();
     origin = $("open-library");
     library.close();
     $("open-library").focus({ preventScroll: true });
@@ -1288,7 +1345,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V14.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V15.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1377,6 +1434,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // Imprimer dans le flux normal du document. La hauteur et le défilement
   // du dialogue ne doivent ni rogner le tableau ni changer sa pagination.
   function clearPrint() {
+    for (const panel of document.querySelectorAll("[data-print-expanded]")) {
+      panel.hidden = true;
+      delete panel.dataset.printExpanded;
+    }
     $("print-copy").replaceChildren();
     document.documentElement.classList.remove("print-sheet-only", "print-summary-extra");
   }
@@ -1401,7 +1462,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V14.0.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V15.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;
@@ -1416,6 +1477,10 @@ document.addEventListener("DOMContentLoaded", () => {
       // affichée et ajoutent son annexe, sans modifier les autres onglets.
       if (app.state.page !== "summary" || !app.state.inputs.price ||
           document.querySelector("dialog[open]")) return;
+      for (const panel of document.querySelectorAll(".summary-stack .answer[hidden]")) {
+        panel.dataset.printExpanded = "true";
+        panel.hidden = false;
+      }
       const template = document.createElement("template");
       template.innerHTML = sheetHTML(app.state.result);
       paper.append(template.content.querySelector(".expense-page"));
@@ -1448,6 +1513,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if ($(id).open) return;
       clearPrint();
       if (id === "library") {
+        if (document.body.classList.contains("from-house")) {
+          location.replace("./index.html#simulateurs");
+          return;
+        }
         hideMatrix();
         LolaPortfolio.close();
         closeTransfer(false);
@@ -1473,5 +1542,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });

@@ -157,3 +157,46 @@ body:has(dialog[open]) {overflow:hidden}
   .poster:before,.action svg,.start svg {transition:transform .4s}
   .choice:hover .poster:before {transform:scale(1.035)}
 }
+
+/* V15 · Collection et pages de présentation */
+.launch { display:flex; flex-wrap:wrap; gap:18px 30px; align-items:center; margin-top:28px }
+.launch .start { margin:0 }
+.launch a:not(.start) { font-size:15px; padding-block:8px; border-bottom:1px solid #fff9 }
+.orientation { margin-top:32px; border-block:1px solid #33281833; padding:16px 0 }
+.orientation summary { cursor:pointer; font-weight:650 }
+.orientation p { max-width:76ch; margin-top:14px }
+.orientation a, #methode a { text-decoration:underline; text-underline-offset:3px }
+.future {
+  background:linear-gradient(90deg, var(--shade), transparent 110%),linear-gradient(0deg,#090b10bd,transparent 65%,#0d0e17aa),
+    var(--scene) center / cover no-repeat var(--shade);
+  color:white; min-height:100svh; display:flex; flex-direction:column
+}
+.future header { position:relative }
+.future main { padding-block:52px 75px }
+.future .seal { width:76px; color:#ffc9b1; margin-bottom:30px }
+.future.scene-2 .seal { color:#c4e3f2 }
+.future h1 { margin:22px 0; letter-spacing:.03em }
+.future h2 { font-size:clamp(28px,3.8vw,52px); font-style:italic }
+.future .lead { max-width:48ch; font-size:clamp(16px,1.45vw,22px); line-height:1.55 }
+.soon { font-size:14px; margin-top:25px }
+@media (max-width:760px) {
+  .future header a:not(.brand) { font-size:12px }
+  .future { background-image:linear-gradient(0deg,var(--shade),#0b1018a8 75%,#0b101865),var(--scene) }
+  .choice .about { display:block; font-size:15px; margin:12px 0 16px }
+  .choice .action { top:0; align-items:flex-end; bottom:auto; height:clamp(168px,44vw,250px); padding-bottom:12px }
+  .launch { margin-top:22px; gap:8px 18px }
+  .launch #resume { font-size:14px }
+  footer { gap:16px; flex-wrap:wrap }
+}
+/* Le point d'intérêt de la photo reste visible en cadrage portrait. */
+@media(max-width:760px) {
+  .future {background-size:cover;background-position:center,65% center}
+  .future.scene-1 {background-position:center,22% center}
+  .future .seal {width:56px;height:56px;margin:0 0 18px}
+  .future .lead {margin:20px 0}
+  .future main {padding-block:52px 44px}
+  .future h2 {line-height:1.08}
+  .choice .poster.scene-1:before {background-position:0,0,45% 45%}
+  .choice .poster.scene-2:before {background-position:0,0,65% 52%}
+  .choice .poster:before {background-size:cover}
+}

@@ -8,10 +8,10 @@
     <meta name="description" content="Simulez votre achat immobilier locatif. Estimez votre effort mensuel, l’effet de la fiscalité et le gain à la revente." />
     <title>Villa Candia · Les simulateurs immobiliers</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./rivage.css?v=14.0.0" />
-    <link rel="stylesheet" href="./accueil.css?v=14.0.0" />
-    <script defer src="./storage.js?v=14.0.0"></script>
-    <script defer src="./accueil.js?v=14.0.0"></script>
+    <link rel="stylesheet" href="./rivage.css?v=15.0.0" />
+    <link rel="stylesheet" href="./accueil.css?v=15.0.0" />
+    <script defer src="./storage.js?v=15.0.0"></script>
+    <script defer src="./accueil.js?v=15.0.0"></script>
   </head>
   <body id="accueil">
     <header>
@@ -37,14 +37,15 @@
         <div class="message wrap">
           <p class="eyebrow">Investissement immobilier</p>
           <h1 id="title">La pierre,<br /><em>en perspective.</em></h1>
-          <p class="lead">Du premier loyer à la revente, mesurez ce que votre projet peut apporter à votre patrimoine.</p>
-          <a class="start" href="#simulateurs">Découvrir les simulateurs<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></a>
+          <p class="lead">Étudiez un investissement immobilier, comparez vos stratégies et mesurez leur effet sur votre patrimoine.</p>
+          <div class="launch"><a class="start" href="#simulateurs">Découvrir les simulateurs<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></a>
+            <a hidden id="resume" href="./simulateur.html">Reprendre mon projet →</a></div>
         </div>
         <div class="foot wrap">
           <nav aria-label="Accès direct">
           <a href="./simulateur.html?parcours=achat" data-quick-start><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg>LOLA</a>
-          <a href="#simulateurs" data-fiche="1"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>ROMÉO</a>
-          <a href="#simulateurs" data-fiche="2"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 68V34A25 25 0 0 1 65 34V68M9 68H71M65 36H53V44H41V52H29V60H16M15 45H31M15 39H24"/><circle cx="39" cy="29" r="8"/></svg>LAZARE</a>
+          <a href="./romeo.html" data-fiche="1"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>ROMÉO</a>
+          <a href="./lazare.html" data-fiche="2"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 68V34A25 25 0 0 1 65 34V68M9 68H71M65 36H53V44H41V52H29V60H16M15 45H31M15 39H24"/><circle cx="39" cy="29" r="8"/></svg>LAZARE</a>
           </nav>
           <span class="place" aria-label="Illustration inspirée de Cadaqués, Costa Brava">◇  Cadaqués, Costa Brava</span>
         </div>
@@ -61,65 +62,58 @@
               <h3>LOLA</h3>
               <p>Investissement locatif</p>
             </div>
-            <p class="about">Évaluez votre effort mensuel, vos revenus locatifs et votre gain à la revente, avant ou après impôt.</p>
-            <div class="action"><span>Simuler mon projet</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
+            <p class="about">Combien investir chaque mois et que restera-t-il après la revente et les impôts ?</p>
+            <div class="action"><span>Étudier mon projet</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
           </a>
-          <a class="choice" href="#simulateurs" data-fiche="1">
+          <a class="choice" href="./romeo.html" data-fiche="1">
             <div class="poster scene-1">
               <svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>
               <h3>ROMÉO</h3>
               <p>Dispositif Malraux</p>
             </div>
-            <p class="about">Étudiez la restauration d’un bien ancien et l’effet des travaux sur votre investissement.</p>
+            <p class="about">Comment financer la restauration d’un bien ancien et mesurer son intérêt fiscal ?</p>
             <div class="action"><span>Prochainement</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
           </a>
-          <a class="choice" href="#simulateurs" data-fiche="2">
+          <a class="choice" href="./lazare.html" data-fiche="2">
             <div class="poster scene-2">
               <svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 68V34A25 25 0 0 1 65 34V68M9 68H71M65 36H53V44H41V52H29V60H16M15 45H31M15 39H24"/><circle cx="39" cy="29" r="8"/></svg>
               <h3>LAZARE</h3>
               <p>Dispositif Jeanbrun</p>
             </div>
-            <p class="about">Explorez l’effet de l’amortissement sur les revenus de votre futur investissement locatif.</p>
+            <p class="about">Comment l’amortissement pourrait-il influer sur les revenus de votre location ?</p>
             <div class="action"><span>Prochainement</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
           </a>
         </div>
+        <details class="orientation">
+          <summary>Quel simulateur choisir ?</summary>
+          <p>Pour un achat classique, commencez avec <a data-quick-start href="simulateur.html?parcours=achat">LOLA</a>. Pour un projet de restauration patrimoniale, découvrez <a href="romeo.html">ROMÉO</a>. Pour étudier l’amortissement Jeanbrun, découvrez <a href="lazare.html">LAZARE</a>.</p>
+          <p>Seul LOLA calcule aujourd’hui des résultats. Il ne tient pas compte des avantages des deux dispositifs spécialisés.</p>
+        </details>
       </section>
       <section id="parcours" tabindex="-1" class="wrap" aria-labelledby="maison">
-        <h2 id="maison">La maison</h2>
-        <p class="mission">Villa Candia réunit des simulateurs pour étudier un investissement immobilier. Avec LOLA, passez du prix d’achat au bilan patrimonial en trois temps.</p>
+        <h2 id="maison">Comprendre avant d’investir.</h2>
+        <p class="mission">Villa Candia vous aide à confronter le potentiel d’un bien à votre budget, du premier apport jusqu’à la revente.</p>
         <ol>
-          <li>
-            <span aria-hidden="true">01</span>
-            <div>
-              <h3>Décrivez le bien</h3>
-              <p>Indiquez la ville, la surface et le prix. Consultez les ventes et les loyers du secteur si les données sont disponibles.</p>
-            </div>
-          </li>
-          <li>
-            <span aria-hidden="true">02</span>
-            <div>
-              <h3>Affinez votre budget</h3>
-              <p>Ajustez l’apport, le crédit et les charges. Visualisez l’effort à fournir chaque mois, avant ou après impôt.</p>
-            </div>
-          </li>
-          <li>
-            <span aria-hidden="true">03</span>
-            <div>
-              <h3>Comparez vos options</h3>
-              <p>Repérez à partir de quand une revente couvrirait vos dépenses. Comparez plusieurs projets sur une même durée.</p>
-            </div>
-          </li>
+          <li><span>01</span><div><h3>Transparence</h3><p>Retrouvez les hypothèses, les calculs et leurs limites derrière chaque indicateur clé.</p></div></li>
+          <li><span>02</span><div><h3>Confidentialité</h3><p>Vos projets sont conservés dans ce navigateur. Vous choisissez les fichiers à exporter.</p></div></li>
+          <li><span>03</span><div><h3>Indépendance</h3><p>Comparez les projets selon vos propres objectifs, sans classement commercial.</p></div></li>
         </ol>
       </section>
       <section class="questions wrap" aria-labelledby="prepare">
         <div>
           <h2 id="prepare">Avant de commencer</h2>
           <a class="start" data-start="achat" href="./simulateur.html?parcours=achat">
-            <span>Simuler mon projet</span>
+            <span>Étudier mon projet</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg>
           </a>
         </div>
         <div>
+          <details id="methode">
+            <summary>Comment lire les estimations ?</summary>
+            <p>Le gain cumule les flux locatifs après crédit et la valeur de sortie nette, déduction faite de l’apport. Le TRI annualise ces flux. Le premier mois sans perte peut être suivi de mois déficitaires.</p>
+            <p>Les projections après impôt supposent une législation constante. Barème 2026 sur les revenus 2025. Les repères locaux sont indicatifs et ne valent pas expertise.</p>
+            <p><a href="https://www.impots.gouv.fr/particulier/location-vide-de-meubles">DGFiP · Location nue</a> · <a href="https://www.impots.gouv.fr/particulier/location-meublee">Location meublée</a> · <a href="https://app.dvf.etalab.gouv.fr/">Ventes DVF</a></p>
+          </details>
           <details>
             <summary>Que faut-il avoir sous la main ?</summary>
             <p>Le prix et le loyer mensuel hors charges suffisent pour démarrer. Pour affiner l’estimation, préparez les frais d’achat, les devis de travaux, la taxe foncière et les conditions du prêt. Vous pourrez les ajouter plus tard.</p>
@@ -135,15 +129,6 @@
         </div>
       </section>
     </main>
-    <footer class="wrap"><a href="#accueil">Villa Candia ↑</a><a href="#simulateurs">Les simulateurs</a></footer>
-    <dialog id="univers" aria-labelledby="nom">
-      <form method="dialog"><button aria-label="Fermer" autofocus>×</button></form>
-      <div id="presentation"></div>
-      <nav aria-label="Parcourir les simulateurs">
-        <a href="./simulateur.html?parcours=achat" data-quick-start>LOLA →</a>
-        <button data-fiche="1">ROMÉO</button>
-        <button data-fiche="2">LAZARE</button>
-      </nav>
-    </dialog>
+    <footer class="wrap"><a href="#accueil">Villa Candia ↑</a><a href="#methode" id="method-link">Méthode et sources</a></footer>
   </body>
 </html>

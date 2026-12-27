@@ -22,6 +22,7 @@
     });
     function refresh() {
       const resume = module.hasDraft();
+      document.querySelector("#resume").hidden = !resume;
       for (const link of document.querySelectorAll("[data-quick-start]"))
         link.href = resume ? module.resume : "./simulateur.html?parcours=achat";
       for (const item of links) {
@@ -47,29 +48,10 @@
   addEventListener("resize", syncHeader);
   addEventListener("pageshow", syncHeader);
 
-  // Les deux dispositifs restent des présentations. Aucune hypothèse de
-  // simulation ne doit passer de LOLA aux futurs modules.
-  const dialog = document.querySelector("#univers");
-  const presentation = document.querySelector("#presentation");
-  for (const trigger of document.querySelectorAll("[data-fiche]")) {
-    trigger.setAttribute("aria-haspopup", "dialog");
-    trigger.addEventListener("click", event => {
-      event.preventDefault();
-      const id = trigger.dataset.fiche;
-      const source = document.querySelector(".choices .scene-" + id);
-      const poster = source.cloneNode(true);
-      poster.querySelector("h3").id = "nom";
-      poster.append(source.nextElementSibling.cloneNode(true));
-      const status = document.createElement("strong");
-      status.textContent = "Prochainement";
-      poster.append(status);
-      presentation.replaceChildren(poster);
-      for (const button of dialog.querySelectorAll("[data-fiche]"))
-        button.setAttribute("aria-pressed", String(button.dataset.fiche === id));
-      if (!dialog.open) dialog.showModal();
-    });
-  }
-  dialog.addEventListener("click", event => {
-    if (event.target === dialog) dialog.close();
-  });
+  const method = document.querySelector("#methode");
+  document.querySelector("#method-link").onclick = () => {
+    method.open = true;
+    method.querySelector("summary").focus();
+  };
+  if (location.hash === "#methode") method.open = true;
 })();

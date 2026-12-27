@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V14.0.0
+ Web V15.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -833,6 +833,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ${ready && a.equity < p.equity ? "<p>Sur l’apport saisi, seuls " + money(a.equity) + " sont mobilisés pour l’achat.</p>" : ""}
       </div>`,
     );
+    $("sample-inline").hidden = !$("sample-open");
     LolaStudio.bindProjection($("quick-preview"));
   }
   function renderCapexEvents() {
@@ -1141,6 +1142,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (page === "analysis" && analysis === "optimization") window.LolaTools?.refreshBidMarket();
       requestCharts();
     }
+    window.Candia?.navigate(page, analysis);
     if (page !== "project") $("field-return")?.remove();
     if (scroll) {
       const saved = prior === route() ? null : positions.get(route());
@@ -2046,6 +2048,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function taxGlance(a) {
     const t = taxReading(a);
     if (!t) return "";
+    const pre = Finance.projection({ ...a.inputs, afterTax: false });
+    const first = x => x.be == null || x.be > x.inputs.horizon * 12 ? "Non atteint" : duration(x.be);
     const durationLabel = duration(a.inputs.horizon * 12).replace(" ", " ");
     const row = (title, basis, before, after) =>
       `<tr><th scope="row">${title}<small>${basis}</small></th>
@@ -2055,6 +2059,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <tbody>
       ${row("Solde par mois", "Moyenne · an 1", t.beforeMonth, t.afterMonth)}
       ${row("Gain net", (a.inputs.sell ? "Revente à " : "Sans vente · ") + durationLabel, t.beforeGain, t.afterGain)}
+      <tr><th scope="row">TRI annuel</th><td>${percent(pre.irr)}</td><td>${percent(a.irr)}</td></tr>
+      <tr><th scope="row">Premier seuil<small>Sur la durée choisie</small></th><td>${first(pre)}</td><td>${first(a)}</td></tr>
       </tbody></table></div>`;
   }
 
@@ -2602,13 +2608,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const out = y => y.operating_costs + y.exceptional + y.debt_service + y.incomeTax;
     html("annual-cash", `<p>Solde annuel le plus bas · an ${low.year}, <b>${signed(low.cashflow)}</b>.
       Hors apport et sortie. Les dépenses nettes incluent les échéances et les travaux${p.afterTax ? ", après effet fiscal estimé" : ""}.</p>` +
-      table(["An", "Solde", "Loyers", "Dépenses nettes", "Charges", "Crédit", "Travaux", "IR et PS", "Dette", "Valeur", "Enrichissement"],
+      table(["An", "Solde", "Loyers", "Total des sorties", "dont charges", "dont crédit", "dont travaux", "dont IR et PS", "Dette", "Valeur", "Enrichissement"],
         [...years.map(y => [y.year, signed(y.cashflow), money(y.rent), money(out(y)),
           money(y.operating_costs), money(y.debt_service), money(y.exceptional), p.afterTax ? money(y.incomeTax) : "—",
           money(y.remaining), money(y.value), signed(y.gain)]),
           { type: "total", cells: ["Cumul", signed(a.distributions - a.effort), totalOf("rent"), money(Finance.sum(years.map(out))),
             totalOf("operating_costs"), totalOf("debt_service"), totalOf("exceptional"),
             p.afterTax ? totalOf("incomeTax") : "—", "—", "—", "—"] }]));
+    const y = years[0];
+    $("annual-cash").insertAdjacentHTML("afterbegin", `<div class="cash-equation">
+      <div>Loyers encaissés<b>${money(y.rent/12)}</b></div>
+      <div>Sorties nettes<b>${money(out(y)/12)}</b></div>
+      <div>Solde mensuel<b class="${y.cashflow < 0 ? 'deficit' : ''}">${signed(y.cashflow/12)}</b></div>
+      <small>Moyennes par mois · an 1 · hors apport et revente. Écarts d’arrondi possibles.</small></div>`);
+    $("annual-cash").querySelectorAll("tbody tr").forEach((row, i) => {
+      const flow = years[i]?.cashflow ?? a.distributions - a.effort;
+      row.cells[1].classList.toggle("deficit", flow < 0);
+    });
     const scroll = $("annual-cash").querySelector(".table-container");
     scroll.tabIndex = 0;
     scroll.setAttribute("role","region");
@@ -2853,6 +2869,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("personal-statement").closest("details").hidden = !knowsBudget;
     $("missing-budget").hidden = knowsBudget;
     renderFunding();
+    window.Candia?.summary(analysis, pending, knowsBudget);
     requestCharts();
   }
   function renderAcquisition() {
@@ -4509,7 +4526,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V14.0.0");
+  text("app-version", "V15.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();
@@ -4525,6 +4542,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const routeUrl = new URL(location.href);
   if (routeUrl.searchParams.get("ouvrir") === "bibliotheque") {
     window.addEventListener("load", () => {
+      document.body.classList.add("from-house");
       $("open-library").click();
       routeUrl.searchParams.delete("ouvrir");
       if (location.protocol !== "file:") history.replaceState(history.state, "", routeUrl);

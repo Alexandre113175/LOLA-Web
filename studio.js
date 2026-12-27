@@ -35,7 +35,8 @@ window.LolaStudio = (() => {
     $("summary-compare").hidden = main !== "summary";
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
-    if (tools.parentElement !== intro) intro.append(tools);
+    const host = main === "project" && !matchMedia("(max-width:850px)").matches ? $("preview") : intro;
+    if (tools.parentElement !== host) host.prepend(tools);
     // Garder le bandeau fiscal visible et adjacent au mode sélectionné.
     if (intro.nextElementSibling !== $("tax-summary")) intro.after($("tax-summary"));
   }
@@ -223,7 +224,7 @@ window.LolaStudio = (() => {
       document.querySelector('[data-scroll="section-' + id + '"]').click();
     };
     const actions = [
-      ["Ventes et loyers du secteur", "Marché local · DVF", () => study("risk", "local-check")],
+      ["Ventes et loyers du secteur", "Le bien · Commune", () => field("project-city")],
       ["Simuler une offre", "Prix · négociation", () => study("optimization", "offer-lab")],
       ["DPE et rénovation", "Travaux · bail", () => study("risk", "energy-lab")],
       ["Fiscalité et revenus", "Foyer · impôts", () => $("configure-tax").click()],

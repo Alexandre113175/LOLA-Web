@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V14.0.0
+   Web V15.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "14.0.0";
+  const VERSION = "15.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V14.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V15.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2351,11 +2351,33 @@
         "Essentiels absents ou dans le désordre.",
       );
     });
+    check("V15 · Chaque question commande son propre volet", () => {
+      const buttons = [...document.querySelectorAll(".question button")];
+      assert(buttons.length === 4 && buttons.every(b =>
+        document.getElementById(b.getAttribute("aria-controls"))?.hidden ===
+        (b.getAttribute("aria-expanded") !== "true")), "Volet incohérent");
+    });
+    check("V15 · Comparaison sans écraser les projets et sans copier le régime", () => {
+      const projects = [
+        {price:210000, rent:890, salary:3600, growth:2, sell:true},
+        {price:220000, rent:950, salary:2400, growth:1, sell:false, fiscal:{regime:"real"}}
+      ];
+      const before = JSON.stringify(projects);
+      const aligned = LolaProjects.alignInputs(projects);
+      assert(aligned[1].salary === 3600 && aligned[1].growth === 2 && aligned[1].sell &&
+        aligned[1].price === 220000 && aligned[1].rent === 950 && aligned[1].fiscal.regime === "real" &&
+        JSON.stringify(projects) === before, "Altération de la simulation");
+    });
+    check("V15 · Les huit analyses restent accessibles par famille", () => {
+      const groups = [...document.querySelectorAll("#topics .analysis-group")];
+      const keys = groups.flatMap(group => [...group.querySelectorAll("button")].map(b => b.dataset.analysis));
+      assert(groups.length === 4 && new Set(keys).size === 8, "Analyse manquante");
+    });
     check("Trois espaces et quatre questions de synthèse", () => {
       assert(document.querySelectorAll("#spaces [data-page]").length === 3, "Navigation incomplète.");
       for (const section of ["acquisition", "operating", "wealth", "personal"])
         assert(
-          document.querySelector("#section-" + section + " .section-heading h2"),
+          document.querySelector("#section-" + section + " h2.question button[aria-controls]"),
           "Section absente : " + section,
         );
     });
