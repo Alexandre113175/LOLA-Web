@@ -1,4 +1,4 @@
-/* LOLA V15.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V16.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -1298,11 +1298,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const flow = a.distributions - a.effort;
     // Les composantes arrondies séparément peuvent s’écarter d’un euro du gain.
     function block(heading, rows) {
-      return `<section><h3>${heading}</h3><dl>${rows.filter(([, , include = true]) => include).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
+      return `<section><h3>${heading}</h3><dl>${rows.filter(([, , include = true]) => include).map(([label, value]) => `<div${label.startsWith("dont ") ? ' class="fee-part"' : ""}><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
     }
+    const breakdown = Notaire.estimate(p.price,p.feeGuide);
+    const reconciled = breakdown && breakdown.total === a.notary;
     const assumptions = block("01 · Acquisition et financement", [
       ["Prix du bien", money(a.price)],
-      ["Frais d’achat et agence", money(a.notary + a.agency), a.notary + a.agency > 0],
+      ["Frais de notaire", money(a.notary), a.notary > 0],
+      ...(reconciled ? [
+        ["dont taxes et contributions", money(breakdown.taxes)],
+        ["dont émolument de vente HT", money(breakdown.fee)],
+        ["dont formalités et débours", money(p.feeGuide.costs),p.feeGuide.costs>0]
+      ] : []),
+      ["Agence", money(a.agency), a.agency > 0],
       ["Travaux et mobilier", money(a.works + a.furniture), a.works + a.furniture > 0],
       ["Frais bancaires", money(a.bank), a.bank > 0],
       ["Apport personnel", money(a.equity)],
@@ -1324,7 +1332,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Charges et travaux sur la durée", money(operating), operating > 0],
       ["Intérêts et assurance sur la durée", money(a.interest_paid + a.insurance_paid), a.interest_paid + a.insurance_paid > 0],
       ["Pic d’effort mensuel", money(a.worst_effort), a.worst_effort > 0],
-      ["Sorties / mois sur " + span, precise(report.average)],
+      ["Solde moyen sur "+span, signed(flow / (12*p.horizon))+" / mois"],
+
     ]);
     const terminal = block("03 · " + (p.sell ? "Revente" : "Conservation") + " à " + span, [
       ["Évolution du prix par an", p.growth ? percent(p.growth) : "Prix stable"],
@@ -1341,11 +1350,11 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Trésorerie distribuée", money(a.distributions), a.distributions > 0],
       ["Efforts cumulés hors apport", money(a.effort), a.effort > 0],
       ["Flux nets cumulés", signed(flow)],
-      ["Gain à prix stable", signed(flat.gain), p.growth !== 0],
+
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V15.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V16.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1368,6 +1377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<section class="sheet-page decision-page">${brand}
       <h2>Investissement locatif à ${span}</h2>
       <p>${escape(mode)} · ${p.sell ? "Revente à terme" : "Conservation du bien"}</p>
+      <p class="sheet-local">${escape(Secteur.line(p))}</p>
       ${caution}
       <dl class="sheet-totals">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
       <div class="sheet-verdict">
@@ -1394,6 +1404,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateSheetOptions() {
     const page = $("expense-page");
     if (!page) return;
+    const local = $("sheet-content").querySelector(".sheet-local");
+    local.textContent = $("sheet-location").checked ? Secteur.line(app.state.inputs) : "";
+    local.hidden = !local.textContent;
     page.hidden = !$("sheet-detail").checked;
     $("show-expenses").hidden = page.hidden;
     for (const id of ["print-sheet", "sheet-print-end"])
@@ -1404,6 +1417,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const span of $("sheet-content").querySelectorAll(".sheet-ref"))
       span.textContent = $("sheet-reference").value.trim();
   }
+  $("sheet-location").addEventListener("change", updateSheetOptions);
   $("sheet-detail").addEventListener("change", updateSheetOptions);
   $("sheet-reference").addEventListener("input", updateSheetOptions);
 
@@ -1419,6 +1433,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function openSheet(showExpenses = false) {
     try {
       $("sheet-content").innerHTML = sheetHTML(app.state.result);
+      if (app.state.inputs.city) Secteur.load().then(updateSheetOptions);
       $("sheet-reference").value = "";
       // Le choix d’une fiche courte ne vaut que pour la fiche ouverte.
       $("sheet-detail").checked = true;
@@ -1462,7 +1477,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V15.0.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V16.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;

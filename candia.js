@@ -1,4 +1,4 @@
-/* Villa Candia V15 · Navigation, lecture de la synthèse et repères à la demande.
+/* Villa Candia V16 · Navigation, lecture de la synthèse et repères à la demande.
    L'historique ne reçoit que des noms de vues. Aucun chiffre n'entre dans l'URL. */
 window.Candia = (() => {
   "use strict";
@@ -10,10 +10,6 @@ window.Candia = (() => {
 
   function navigate(page, analysis) {
     const view = page === "analysis" || page === "strategy" ? analysis : page;
-    const topic = document.querySelector('#topics button[data-analysis="' + analysis + '"]');
-    $("topics").querySelector("summary").textContent = topic
-      ? topic.parentElement.querySelector("strong").textContent + " · Changer d’analyse"
-      : "Choisir une analyse";
     if (!initialized || restoring || location.protocol === "file:" || history.state?.candia === view) return;
     history.pushState({ candia: view }, "", "#" + view);
   }
@@ -152,3 +148,51 @@ window.Candia = (() => {
   });
   return { navigate, summary };
 })();
+
+// Seules les hypothèses du calcul affiché sont lues ici, sans copie des revenus privés.
+document.getElementById("review-inputs").addEventListener("click", () => {
+  const { inputs:p, result:a } = LolaApp.state.result;
+  const { money,percent,number } = LolaApp.format;
+  const body = document.getElementById("review-body");
+  body.replaceChildren();
+  const section = (title, rows, note) => {
+    const group = document.createElement("section");
+    const add = (root,tag,value) => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      root.append(node);
+      return node;
+    };
+    add(group,"h3",title);
+    const dl = add(group,"dl","");
+    for (const [key,value] of rows) {
+      const item = add(dl,"div","");
+      add(item,"dt",key);
+      add(item,"dd",value);
+    }
+    add(group,"p",note);
+    body.append(group);
+  };
+  section("01 · Achat",[
+    ["Prix du bien",money(a.price)],["Frais de notaire",money(a.notary)],
+    ["Travaux et mobilier",money(a.works+a.furniture)],["Agence et banque",money(a.agency+a.bank)]
+  ], (p.acquisition_fee != null ? "Les frais de notaire sont fixes." : "Frais de notaire estimés à "+percent(p.notary)+" du prix.")+
+    " La médiane locale sert uniquement de repère.");
+  section("02 · Financement",[
+    ["Apport",money(a.equity)],["Capital emprunté",money(a.debt)],
+    ...(a.debt ? [["Durée du prêt",p.years+" ans"],["Taux hors assurance",percent(p.rate)]]:[])
+  ],a.debt ? "Le remboursement du capital réduit la dette et le solde de trésorerie." : "Achat sans crédit.");
+  section("03 · Location",[
+    ["Loyer mensuel hors charges",money(p.rent)],["Vacance annuelle",number(p.vacancy)+" mois"],
+    ["Hausse annuelle du loyer",percent(p.rent_growth)],["Évolution des charges",percent(p.cost_growth)]
+  ],"La rentabilité brute suppose douze loyers. Le solde mensuel tient compte de la vacance.");
+  const regime = {micro:"Micro-foncier",real:"Foncier réel",bic:"Micro-BIC",lmnp:"LMNP réel"};
+  section("04 · Fiscalité et horizon",[
+    ["Mode",p.afterTax ? (regime[p.fiscal.regime] || "Après impôt") : "Avant impôt"],
+    ["Durée de détention",p.horizon+" ans"],["Évolution annuelle du prix",percent(p.growth)],
+    ["Objectif annuel",percent(p.required_return)]
+  ],(p.sell ? "Cession à terme." : "Bien conservé, sans frais de cession.")+
+    (p.afterTax ? " IR estimé à droit constant. Consultez les exclusions dans Fiscalité." :
+    " Impôts locatifs et impôt sur la plus-value exclus."));
+  document.getElementById("assumptions").showModal();
+});

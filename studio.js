@@ -31,7 +31,7 @@ window.LolaStudio = (() => {
     document.body.dataset.view = main;
     $("analysis-title").textContent = labels[analysis] || "Performance";
     $("project-compare").hidden = main === "summary";
-    for (const id of ["chapters", "topics", "files"]) $(id).open = false;
+    for (const id of ["chapters", "files"]) $(id).open = false;
     $("summary-compare").hidden = main !== "summary";
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
@@ -364,15 +364,15 @@ window.LolaStudio = (() => {
       risk: "Risques et impayés", scenarios: "Scénarios et sensibilité",
       optimization: "Prix et loyer à viser", strategy: "Achat de la résidence principale",
     };
-    for (const button of topics.querySelectorAll("button")) button.textContent = captions[button.dataset.analysis];
-    for (const menu of [topics, $("chapters")]) {
+    for (const button of topics.querySelectorAll("button")) button.title = captions[button.dataset.analysis];
+    for (const menu of [$("chapters")]) {
       const trigger = menu.querySelector("summary");
       document.addEventListener("click", e => {
         if (!menu.open || e.target.closest("[data-contents]")) return;
         if (!menu.contains(e.target) || e.target.closest("button")) menu.open = false;
       });
       menu.addEventListener("toggle", () => {
-        if (menu !== topics && menu.open && menu.querySelector("nav").getBoundingClientRect().bottom > innerHeight)
+        if (menu.open && menu.querySelector("nav").getBoundingClientRect().bottom > innerHeight)
           trigger.scrollIntoView({block:"start",behavior:"instant"});
       });
       menu.addEventListener("keydown", e => {

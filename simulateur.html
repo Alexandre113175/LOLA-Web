@@ -5,33 +5,36 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA · Villa Candia</title>
-    <link rel="stylesheet" href="style.css?v=15.0.0" />
-    <link rel="stylesheet" href="studio.css?v=15.0.0" media="screen" />
-    <link rel="stylesheet" href="parcours.css?v=15.0.0" media="screen" />
-    <link rel="stylesheet" href="rivage.css?v=15.0.0" />
-    <link rel="stylesheet" href="atelier.css?v=15.0.0" media="screen" />
-    <link rel="stylesheet" href="candia.css?v=15.0.0" />
+    <link rel="stylesheet" href="style.css?v=16.0.0" />
+    <link rel="stylesheet" href="studio.css?v=16.0.0" media="screen" />
+    <link rel="stylesheet" href="parcours.css?v=16.0.0" media="screen" />
+    <link rel="stylesheet" href="rivage.css?v=16.0.0" />
+    <link rel="stylesheet" href="atelier.css?v=16.0.0" media="screen" />
+    <link rel="stylesheet" href="candia.css?v=16.0.0" />
+    <link rel="stylesheet" href="lecture.css?v=16.0.0" />
     <meta name="theme-color" content="#14171c" />
-    <script defer src="fiscality.js?v=15.0.0"></script>
-    <script defer src="finance.js?v=15.0.0"></script>
-    <script defer src="storage.js?v=15.0.0"></script>
-    <script defer src="charts.js?v=15.0.0"></script>
-    <script defer src="scenarios.js?v=15.0.0"></script>
-    <script defer src="market.js?v=15.0.0"></script>
-    <script defer src="bid.js?v=15.0.0"></script>
-    <script defer src="energy.js?v=15.0.0"></script>
-    <script defer src="tools.js?v=15.0.0"></script>
-    <script defer src="studio.js?v=15.0.0"></script>
-    <script defer src="workbook.js?v=15.0.0"></script>
-    <script defer src="credit.js?v=15.0.0"></script>
-    <script defer src="resistance.js?v=15.0.0"></script>
-    <script defer src="parcours.js?v=15.0.0"></script>
-    <script defer src="app.js?v=15.0.0"></script>
-    <script defer src="interface.js?v=15.0.0"></script>
-    <script defer src="portfolio.js?v=15.0.0"></script>
-    <script defer src="projects.js?v=15.0.0"></script>
-    <script defer src="candia.js?v=15.0.0"></script>
-    <script defer src="tests.js?v=15.0.0"></script>
+    <script defer src="fiscality.js?v=16.0.0"></script>
+    <script defer src="finance.js?v=16.0.0"></script>
+    <script defer src="storage.js?v=16.0.0"></script>
+    <script defer src="charts.js?v=16.0.0"></script>
+    <script defer src="scenarios.js?v=16.0.0"></script>
+    <script defer src="market.js?v=16.0.0"></script>
+    <script defer src="bid.js?v=16.0.0"></script>
+    <script defer src="energy.js?v=16.0.0"></script>
+    <script defer src="tools.js?v=16.0.0"></script>
+    <script defer src="studio.js?v=16.0.0"></script>
+    <script defer src="workbook.js?v=16.0.0"></script>
+    <script defer src="credit.js?v=16.0.0"></script>
+    <script defer src="resistance.js?v=16.0.0"></script>
+    <script defer src="parcours.js?v=16.0.0"></script>
+    <script defer src="secteur.js?v=16.0.0"></script>
+    <script defer src="notaire.js?v=16.0.0"></script>
+    <script defer src="app.js?v=16.0.0"></script>
+    <script defer src="interface.js?v=16.0.0"></script>
+    <script defer src="portfolio.js?v=16.0.0"></script>
+    <script defer src="projects.js?v=16.0.0"></script>
+    <script defer src="candia.js?v=16.0.0"></script>
+    <script defer src="tests.js?v=16.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -618,7 +621,8 @@
         </form>
 
         <details class="detail-panel">
-          <summary>Hypothèses et exclusions</summary>
+          <summary class="tax-notes">Hypothèses et exclusions</summary>
+          <h3>Foyer et méthode de calcul</h3>
           <p>
             Mode revenus · différence entre deux calculs du foyer à barème constant, avec quotient,
             plafonnement, décote et seuil de recouvrement. Revenus et charges du foyer supposés constants.
@@ -628,6 +632,7 @@
             réparti sur ses douze mois, hors décalage de recouvrement. Taux du placement alternatif à saisir
             net de frais et d’impôts en mode après fiscalité.
           </p>
+          <h3>Location nue</h3>
           <p>
             Nu ordinaire, hors dispositifs spéciaux. Micro jusqu’à 15 000 € de recettes hors charges,
             abattement de 30 %. Réel sur toute la durée (option en principe pour trois ans). Charges courantes
@@ -638,6 +643,7 @@
             reprise prudente de l’avantage sans recalcul des reports. Pas de plafond énergétique majoré.
             Reports catégoriels sur dix ans.
           </p>
+          <h3>Location meublée et prélèvements sociaux</h3>
           <p>
             Meublé classique hors tourisme, services, cotisations professionnelles et LMP. Micro-BIC 83 600 €
             en 2026, contrôle des deux années précédentes, abattement 50 % (minimum 305 € limité aux
@@ -647,6 +653,7 @@
             amortissements différés sans limite pendant l’activité. Ni composants détaillés ni frais
             d’acquisition amortis. PS de 17,2 % en nu et 18,6 % en meublé.
           </p>
+          <h3>Cession et cas exclus</h3>
           <p>
             Revente par un seul cédant. Frais justifiés, forfaits d’acquisition de 7,5 % et de travaux de 15 %
             après cinq ans, sans cumul avec le réel. Plus-value à 19 % et PS à 17,2 %, exonération après 22 et
@@ -803,10 +810,12 @@
               <h2>Votre investissement</h2>
             </div>
             <div id="project-identity"></div>
+            <button type="button" id="review-inputs" aria-haspopup="dialog">Mes hypothèses</button>
           </div>
           <div id="empty-project" hidden>
             <button id="start-project" data-edit="price">Renseigner le prix d’achat →</button>
           </div>
+          <p id="local-summary" hidden></p>
           <div class="overview-metrics">
             <div class="overview-primary">
               <div class="overview-metric overview-gain">
@@ -849,117 +858,21 @@
               </div>
               <details id="decision-more">
                 <summary>Comprendre le bilan</summary>
+                <div id="secondary-results">
+                  <button type="button" data-metric="equity">Apport personnel <strong id="kpi-equity"></strong></button>
+                  <button type="button" data-metric="debtratio">Endettement après projet <strong id="kpi-debt-ratio"></strong></button>
+                  <button type="button" data-metric="propertynet">Valeur nette immobilière <strong id="kpi-property-net"></strong></button>
+                  <p id="kpi-debt-note"></p>
+                  <p id="kpi-property-note"></p>
+                  <p id="kpi-irr-note"></p>
+                  <p id="kpi-gross-note"></p>
+                </div>
                 <dl id="decision-criteria"></dl>
               </details>
               <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
             </section>
             <div id="impact" hidden></div>
-            <details id="secondary-results">
-              <summary>Rendements, apport et valeur nette</summary>
-            <div class="overview-detail">
-              <section class="overview-group" aria-label="Trésorerie et rendement">
-                <h3>Trésorerie et rendement</h3>
-                <div class="overview-pair">
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Cash-flow mensuel</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="cashflow"
-                        aria-label="Comprendre : Cash-flow mensuel"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-cashflow">—</strong>
-                    <small>Moyenne de l’an 1</small>
-                  </div>
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Apport personnel</span
-                      ><button
-                        class="metric-help overview-help"
-                        data-metric="equity"
-                        aria-label="Comprendre l’apport"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-equity">—</strong><small>À l’acquisition</small>
-                  </div>
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>TRI investisseur</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="irr"
-                        aria-label="Comprendre : TRI investisseur"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-irr">—</strong>
-                    <small id="kpi-irr-note">Annualisé sur les flux investis</small>
-                  </div>
-                </div>
-              </section>
-            </div>
-            <div class="overview-detail">
-              <section class="overview-group" aria-label="Rentabilité et patrimoine">
-                <h3>Rentabilité et patrimoine</h3>
-                <div class="overview-trio">
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Rentabilité brute</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="grossyield"
-                        aria-label="Comprendre : Rentabilité brute"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-gross-yield">—</strong>
-                    <small id="kpi-gross-note">Sur coût immobilier hors banque</small>
-                  </div>
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Taux d’endettement</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="debtratio"
-                        aria-label="Comprendre : Taux d’endettement"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-debt-ratio">—</strong>
-                    <small id="kpi-debt-note">Après projet · indicatif</small>
-                  </div>
-                  <div class="overview-metric">
-                    <div class="overview-metric-label">
-                      <span>Valeur nette immobilière</span
-                      ><button
-                        type="button"
-                        class="metric-help overview-help"
-                        data-metric="propertynet"
-                        aria-label="Comprendre : Valeur nette immobilière"
-                      >
-                        ?
-                      </button>
-                    </div>
-                    <strong id="kpi-property-net">—</strong>
-                    <small id="kpi-property-note">À l’horizon de détention</small>
-                  </div>
-                </div>
-              </section>
-            </div>
-              <div id="overview-trajectory" class="overview-trajectory"></div>
-            </details>
+
           </div>
           <button type="button" class="to-ledger" id="show-ledger">Consulter les flux annuels et le détail des coûts →</button>
         </div>
@@ -979,12 +892,11 @@
             </div>
 
             <div id="financing-distribution"></div>
-            <details class="detail-panel unpack">
-              <summary>Détail des frais, de l’apport et du crédit</summary>
+            <section class="detail-panel unpack"><h3>Détail des frais, de l’apport et du crédit</h3>
               <div id="acquisition-statement"></div>
 
             <div id="financing-statement" class="chart-container"></div>
-            </details>
+            </section>
             </div>
           </section>
           <section id="section-operating" class="financial-section">
@@ -1026,18 +938,17 @@
             </div>
 
             <div id="lead-wealth" class="reading-lead"></div>
-            <details class="detail-panel unpack">
-              <summary>Enrichissement annuel et seuil durable</summary>
+            <section class="detail-panel unpack"><h3>Enrichissement annuel et seuil durable</h3>
               <div id="enrichment-chart" class="chart-container"></div>
             <div id="break-even-reading"></div>
-            </details>
+            </section>
             <div id="funding-statement"></div>
-            <details class="detail-panel unpack">
-              <summary>Valeur du bien et capital restant dû</summary>
+            <section class="detail-panel unpack"><h3>Valeur du bien et capital restant dû</h3>
               <div id="property-wealth-chart" class="chart-container"></div>
-            </details>
+            </section>
             <details class="detail-panel financial-detail">
               <summary>Détail du bilan patrimonial</summary>
+              <div id="overview-trajectory" class="overview-trajectory"></div>
               <div id="wealth-statement"></div>
             </details>
             <div id="economic-bridge"></div>
@@ -1059,13 +970,12 @@
 
             <button type="button" id="missing-budget" data-edit="salary">Renseigner mes revenus pour évaluer mon budget →</button>
             <div id="lead-personal" class="reading-lead"></div>
-            <details class="detail-panel unpack">
-              <summary>Budget, liquidités et capacité bancaire</summary>
+            <section class="detail-panel unpack"><h3>Budget, liquidités et capacité bancaire</h3>
               <div id="personal-statement"></div>
             <div id="personal-budget"></div>
             <div id="personal-liquidity"></div>
             <div id="personal-reading"></div>
-            </details>
+            </section>
             </div>
           </section>
           <section id="next-actions" class="financial-section">
@@ -1087,8 +997,7 @@
           <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
         </div>
         <div class="topic-line">
-        <details id="topics" class="picker">
-          <summary>Choisir une analyse</summary>
+        <div id="topics">
           <nav class="analysis-navigation" aria-label="Analyses">
             <div class="analysis-group"><strong>Acquérir</strong>
               <button data-analysis="funding">Crédit</button>
@@ -1107,7 +1016,7 @@
               <button data-analysis="scenarios">Scénarios</button>
             </div>
         </nav>
-        </details>
+        </div>
         <p id="analysis-context" class="caption" hidden></p>
         </div>
         <div id="analysis-focus" hidden></div>
@@ -1335,7 +1244,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V15.0.0</span>
+        <span id="app-version">V16.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1494,6 +1403,7 @@
         <button id="print-sheet" class="button-primary">Imprimer / PDF</button>
       </div>
       <div class="sheet-preferences">
+        <label class="checkbox-label"><input type="checkbox" id="sheet-location" checked /> Repères locaux et commune</label>
         <label class="checkbox-label">
           <input type="checkbox" id="sheet-detail" checked />
           Inclure la page 2 · Dépenses mensuelles
@@ -1513,5 +1423,9 @@
     </dialog>
     <article id="print-copy"></article>
     <input type="file" id="import-project" accept=".json,application/json" hidden />
+    <dialog id="assumptions" aria-labelledby="review-title">
+      <form method="dialog"><h2 id="review-title">Mes hypothèses</h2><button autofocus>Fermer</button></form>
+      <div id="review-body"></div>
+    </dialog>
   </body>
 </html>

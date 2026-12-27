@@ -825,7 +825,7 @@ const Finance = (() => {
 
     const groups = {
       Acquisition: [
-        ["Frais d'acquisition", acq.notary],
+        ["Frais de notaire", acq.notary],
         ["Travaux initiaux", p.works],
         ["Mobilier et équipements", p.furniture],
         ["Frais d'agence", p.agency],

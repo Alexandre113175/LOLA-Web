@@ -1,0 +1,111 @@
+/* LOLA · V16. La navigation reste dans le flux, à toutes les largeurs. */
+@media screen {
+  #main-content #page-analysis .topic-line {gap:12px;margin-bottom:24px}
+  #topics {width:100%;min-width:0}
+  #main-content #page-analysis #topics nav.analysis-navigation {
+    width:100%;margin:0;gap:12px;position:static;overflow:visible;
+    padding:0 0 16px;border:0;border-bottom:1px solid var(--border);
+    border-radius:0;background:transparent;grid-template-columns:repeat(4,minmax(0,1fr))
+  }
+  #topics .analysis-group strong {font-size:21px;padding:4px 10px 6px}
+  #main-content #topics nav .analysis-group button {
+    display:flex;align-items:center;padding:8px 10px;min-height:44px;
+    line-height:1.35;font-size:14px;letter-spacing:0;border-radius:9px
+  }
+  #main-content #topics nav .analysis-group button:hover {background:#eae5da;color:#372b22}
+  #main-content #topics nav .analysis-group button.active {background:#372b22;color:white}
+  #main-content #analysis-context {margin:0;font-size:13px}
+  #main-content #performance-visual:not(:empty), #local-summary {
+    color:#4e4236;background:#f4efe5;border-left:2px solid #ad8b60;
+    padding:12px 16px;margin:12px 0 20px;font-size:14px;line-height:1.6
+  }
+  #main-content #overview .overview-heading {display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+  #project-identity {flex:1 1 270px;overflow-wrap:anywhere}
+  #review-inputs,#assumptions button,#nearby button,#fee-use {
+    font:600 14px/1.45 var(--sans,system-ui);min-height:44px;text-align:left;
+    padding:8px 14px;border:1px solid #cfc5b7;border-radius:12px;color:#433427;background:#fff
+  }
+  #assumptions {width:min(780px,94vw);max-height:88dvh;padding:0;overflow:auto;background:#fffefa;color:#31271f}
+  #assumptions form {padding:16px 5%;display:flex;align-items:center;gap:10px;justify-content:space-between;
+    position:sticky;top:0;background:#fffefa;border-bottom:1px solid #e8e1d7}
+  #assumptions h2 {margin:0;font:450 30px/1.1 var(--serif)}
+  #review-body {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:28px;padding:5%}
+  #review-body h3,.answer .unpack h3,details:has(.tax-notes) h3 {font:480 23px/1.15 var(--serif);margin:0 0 15px}
+  #main-content .answer .unpack {padding:20px 0 0;margin-top:24px;background:none;border:0;border-top:1px solid var(--border);border-radius:0}
+  #main-content .answer .unpack>.chart-container {margin:0}
+  details:has(.tax-notes) h3 {margin-top:24px}
+  details:has(.tax-notes) p {max-width:76ch;line-height:1.65}
+  #inputs-acquisition .form-field:has(#project-city) {position:relative;min-width:0}
+  #inputs-acquisition .form-field:has(#project-city:focus) {z-index:5}
+  #city-list {
+    position:absolute;top:100%;left:0;width:100%;z-index:10;overflow:auto;max-height:min(248px,38dvh);
+    background:white;border:1px solid #d5ccbd;border-radius:12px;padding:5px;box-shadow:0 10px 22px #26140915
+  }
+  #city-list [role=option] {font-size:14px;color:#3a3129;line-height:1.45;cursor:pointer;min-height:44px;padding:10px;border-radius:8px;overflow-wrap:anywhere}
+  #city-list [aria-selected=true],#city-list [role=option]:hover {background:#efe8dc}
+  #inputs-acquisition #nearby,#inputs-acquisition #fee-helper {
+    background:#f6f3eb;color:#392d22;padding:16px 18px;font-size:14px;line-height:1.5;
+    border-radius:14px;margin:18px 0;overflow-wrap:anywhere
+  }
+  #nearby>strong {font-size:16px}
+  #nearby dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:10px;margin:18px 0}
+  #nearby dd {font:500 24px/1.3 var(--serif);margin:0}
+  #fee-helper p,#nearby p,#review-body p {font-size:14px;line-height:1.55;color:#5e554d;margin:9px 0}
+  #fee-helper summary {padding:2px 0;min-height:36px;font-size:16px;font-weight:650;cursor:pointer}
+  .fee-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:20px 0;align-items:end}
+  .fee-fields label {min-width:0;font-size:14px;font-weight:600;display:grid;gap:6px}
+  #fee-helper :is(input,select) {border:1px solid #d2c8b9;min-width:0;max-width:100%;background:#fff;color:#302820;border-radius:10px;
+    width:100%;min-height:46px;padding:8px;font:inherit;font-size:16px;text-overflow:ellipsis}
+  #review-body dl>div,#fee-lines dl>div {display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;
+    font-size:14px;padding:6px 0;border-bottom:1px solid #ded8ce}
+  #review-body dd,#fee-lines dd {margin:0 0 0 auto;font-weight:650;font-variant-numeric:tabular-nums}
+  #fee-lines dl>div:nth-child(n+2):nth-child(-n+4) {padding-left:12px;font-size:13px;color:#5d554c}
+  #fee-lines dl>div:last-child {font-weight:bold;font-size:16px}
+  #fee-helper a {text-decoration:underline;color:#584122}
+  #fee-use,#nearby button {background:#382d23;color:white;border:0;margin:6px 0}
+  #sheet .sheet-preferences {display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+  @media(max-width:850px) {
+    #main-content #page-analysis #topics nav.analysis-navigation {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px}
+    #main-content #topics nav .analysis-group button {padding:6px 8px;font-size:13px}
+    #topics .analysis-group strong {font-size:19px;padding:4px 8px}
+    #main-content #overview .overview-heading {gap:4px 10px}
+  }
+}
+/* Même ordre de lecture dans le dialogue et sur le papier. */
+.sheet-page.decision-page .sheet-local {color:#624b32;font-weight:600;line-height:1.5;margin:6px 0 10px}
+.sheet-page .sheet-local:empty {display:none}
+.sheet-page.decision-page .sheet-totals {background:#372e26;color:white}
+.sheet-page.decision-page .sheet-totals dt {color:#f7ecdb}
+.sheet-page.decision-page .sheet-totals dd {color:white}
+.sheet-page.decision-page .sheet-grid dl div:last-child {background:#f6f1e8}
+.sheet-page.decision-page .sheet-grid h3,.sheet-page.decision-page .sheet-brand strong {color:#402f1d}
+@media print {
+  #print-copy .decision-page .sheet-grid dl div {padding-block:2.2pt;font-size:9.1pt}
+  #print-copy .decision-page .sheet-grid {gap:10pt 16pt}
+  #print-copy .decision-page .sheet-local {font-size:9pt;margin:3pt 0 5pt}
+  #print-copy .decision-page .sheet-equation {margin:9pt 0 7pt}
+}
+@media screen {
+  #city-status:not(:empty) {display:block;color:#335f4b;font-size:13px;font-weight:650;margin-top:6px}
+  #nearby dl dd {text-align:left}
+  #fee-lines dl>div {display:grid;grid-template-columns:1fr auto;gap:6px}
+  #fee-lines dl>div:nth-child(n+2):nth-child(-n+4) {padding-left:6px}
+  #fee-lines dl dd {align-self:center}
+  #secondary-results {margin:14px 0}
+  #decision-more #secondary-results button {
+    display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;
+    background:none;color:#382d23;padding:8px 0;border-radius:0;min-height:44px;
+    border:0;border-bottom:1px solid #d5ccbd;width:100%;font-size:14px
+  }
+  #secondary-results p {font-size:14px;line-height:1.55;margin-top:10px}
+  #fiscal-bridge h3 {margin-top:22px;font:500 22px/1.2 var(--serif)}
+  @media(max-width:600px){
+    #nearby dl {display:block}
+    #nearby dl>div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 0}
+    #nearby dl dd {font-size:21px;text-align:right}
+  }
+}
+.decision-page .sheet-grid dl .fee-part {font-size:.92em;color:#615446;padding-left:1em}
+@media print {
+  #print-copy .decision-page .sheet-grid dl .fee-part {font-size:8.5pt;padding:1pt 0 1pt 8pt}
+}

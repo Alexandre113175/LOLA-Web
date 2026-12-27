@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V15.0.0
+   Web V16.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "15.0.0";
+  const VERSION = "16.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V15.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V16.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2350,6 +2350,27 @@
         keys.join(",") === "price,rent,equity,works,years,rate",
         "Essentiels absents ou dans le désordre.",
       );
+    });
+    check("V16 · Émolument HT de vente au barème", () => {
+      close(Notaire.saleFee(200000),1995.25);
+      close(Notaire.saleFee(6500),251.55);
+      close(Notaire.saleFee(60000),876.65);
+    });
+    check("V16 · Droits de mutation et frais complets", () => {
+      const t = Notaire.estimate(200000,{mode:"4.5",costs:1000});
+      close(t.rights,11613.30);
+      close(t.total,15207.60);
+      close(Notaire.estimate(200000,{mode:"5"}).rights,12637);
+      close(Notaire.estimate(200000,{mode:"reduced",base:150000}).rights,1072.47);
+    });
+    check("V16 · Pas de total sans assiette ou formalités", () => {
+      assert(!Notaire.estimate(200000,{mode:"reduced"}),"Assiette manquante");
+      assert(Notaire.estimate(200000,{mode:"5"}).total === null,"Débours manquants");
+    });
+    check("V16 · Référence DVF avec effectif suffisant et quartiles ordonnés", () => {
+      assert(!LolaMarket.validSales([9,1000,1200,1500]),"Trop peu de ventes");
+      assert(!LolaMarket.validSales([12,1000,1700,1500]),"Médiane hors intervalle");
+      assert(LolaMarket.validSales([10,1000,1200,1500]),"Échantillon exploitable");
     });
     check("V15 · Chaque question commande son propre volet", () => {
       const buttons = [...document.querySelectorAll(".question button")];

@@ -405,5 +405,5 @@
     return { select, clear };
   }
 
-  window.LolaMarket = Object.freeze({ bind, markup, nearby, load, segment, distribution, collector, readFile, reference });
+  window.LolaMarket = Object.freeze({ bind, markup, nearby, load, validSales, range: area => limits(band(area)), segment, distribution, collector, readFile, reference });
 })();
