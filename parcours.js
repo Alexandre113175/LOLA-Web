@@ -20,7 +20,7 @@ window.LolaEntry = (() => {
 
   function describe(p) {
     const { building, lease, regime } = read(p);
-    const list = [buildings[building], leases[lease], Fiscality.regimes[regime]].filter(Boolean);
+    const list = [buildings[building], leases[lease], p.fiscal?.regime ? Fiscality.label(p.fiscal) : Fiscality.regimes[regime]].filter(Boolean);
     $("entry-label").textContent = list.join(" · ") || "Neuf ou ancien, location et fiscalité";
     $("entry-edit").textContent = list.length ? "Modifier" : "Me guider";
     const hint = $("entry-building");
@@ -89,8 +89,8 @@ window.LolaEntry = (() => {
           warnings.unshift("Les loyers prévus dépassent déjà le plafond en première année. Examinez le réel foncier.");
       }
       $("entry-note").textContent = warnings.join(" ");
-      $("entry-review").hidden = !selected;
-      $("entry-review").textContent = p.fiscal?.regime || p.fiscal?.household ? "Vérifier la fiscalité" : "Renseigner mes revenus";
+      $("entry-review").hidden = !selected && !!p.fiscal?.regime;
+      $("entry-review").textContent = !selected ? "Comparer les régimes" : p.fiscal?.regime || p.fiscal?.household ? "Vérifier la fiscalité" : "Renseigner mes revenus";
       $("entry-next").disabled = !!p.fiscal?.regime && !selected;
       $("entry-next").textContent = changed ? "Valider avant impôt" :
         p.afterTax ? "Conserver mes choix" : selected ? "Continuer avant impôt" : "Choisir plus tard";
@@ -120,7 +120,7 @@ window.LolaEntry = (() => {
       $("entry-intro").textContent = property
         ? "Ce choix guide la saisie. Vous indiquerez vous-même les frais d’achat."
         : rental ? "Location longue durée en France, hors tourisme et meublé professionnel."
-        : (furnished ? "Meublé non professionnel" : "Location nue") + " · Le forfait réduit le revenu imposable. Au réel, les dépenses admises sont déduites.";
+        : (furnished ? "Meublé non professionnel" : "Location nue") + " · Le forfait réduit le revenu imposable. Au réel, les dépenses admises sont déduites. Vous pouvez comparer avant de choisir.";
       choices.replaceChildren();
       for (const [value, name, highlight, help] of rows) {
         const button = document.createElement("button");

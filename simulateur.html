@@ -5,36 +5,39 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA · Villa Candia</title>
-    <link rel="stylesheet" href="style.css?v=16.0.0" />
-    <link rel="stylesheet" href="studio.css?v=16.0.0" media="screen" />
-    <link rel="stylesheet" href="parcours.css?v=16.0.0" media="screen" />
-    <link rel="stylesheet" href="rivage.css?v=16.0.0" />
-    <link rel="stylesheet" href="atelier.css?v=16.0.0" media="screen" />
-    <link rel="stylesheet" href="candia.css?v=16.0.0" />
-    <link rel="stylesheet" href="lecture.css?v=16.0.0" />
+    <link rel="stylesheet" href="style.css?v=17.0.0" />
+    <link rel="stylesheet" href="studio.css?v=17.0.0" media="screen" />
+    <link rel="stylesheet" href="parcours.css?v=17.0.0" media="screen" />
+    <link rel="stylesheet" href="rivage.css?v=17.0.0" />
+    <link rel="stylesheet" href="atelier.css?v=17.0.0" media="screen" />
+    <link rel="stylesheet" href="candia.css?v=17.0.0" />
+    <link rel="stylesheet" href="lecture.css?v=17.0.0" />
     <meta name="theme-color" content="#14171c" />
-    <script defer src="fiscality.js?v=16.0.0"></script>
-    <script defer src="finance.js?v=16.0.0"></script>
-    <script defer src="storage.js?v=16.0.0"></script>
-    <script defer src="charts.js?v=16.0.0"></script>
-    <script defer src="scenarios.js?v=16.0.0"></script>
-    <script defer src="market.js?v=16.0.0"></script>
-    <script defer src="bid.js?v=16.0.0"></script>
-    <script defer src="energy.js?v=16.0.0"></script>
-    <script defer src="tools.js?v=16.0.0"></script>
-    <script defer src="studio.js?v=16.0.0"></script>
-    <script defer src="workbook.js?v=16.0.0"></script>
-    <script defer src="credit.js?v=16.0.0"></script>
-    <script defer src="resistance.js?v=16.0.0"></script>
-    <script defer src="parcours.js?v=16.0.0"></script>
-    <script defer src="secteur.js?v=16.0.0"></script>
-    <script defer src="notaire.js?v=16.0.0"></script>
-    <script defer src="app.js?v=16.0.0"></script>
-    <script defer src="interface.js?v=16.0.0"></script>
-    <script defer src="portfolio.js?v=16.0.0"></script>
-    <script defer src="projects.js?v=16.0.0"></script>
-    <script defer src="candia.js?v=16.0.0"></script>
-    <script defer src="tests.js?v=16.0.0"></script>
+    <script defer src="fiscality.js?v=17.0.0"></script>
+    <script defer src="finance.js?v=17.0.0"></script>
+    <script defer src="storage.js?v=17.0.0"></script>
+    <script defer src="charts.js?v=17.0.0"></script>
+    <script defer src="scenarios.js?v=17.0.0"></script>
+    <script defer src="market.js?v=17.0.0"></script>
+    <script defer src="bid.js?v=17.0.0"></script>
+    <script defer src="energy.js?v=17.0.0"></script>
+    <script defer src="tools.js?v=17.0.0"></script>
+    <script defer src="studio.js?v=17.0.0"></script>
+    <script defer src="workbook.js?v=17.0.0"></script>
+    <script defer src="credit.js?v=17.0.0"></script>
+    <script defer src="resistance.js?v=17.0.0"></script>
+    <script defer src="parcours.js?v=17.0.0"></script>
+    <script defer src="secteur.js?v=17.0.0"></script>
+    <script defer src="notaire.js?v=17.0.0"></script>
+    <link rel="stylesheet" href="fiscal.css?v=17.0.0" />
+    <script defer src="arbitrage.js?v=17.0.0"></script>
+    <script defer src="fiscal-ui.js?v=17.0.0"></script>
+    <script defer src="app.js?v=17.0.0"></script>
+    <script defer src="interface.js?v=17.0.0"></script>
+    <script defer src="portfolio.js?v=17.0.0"></script>
+    <script defer src="projects.js?v=17.0.0"></script>
+    <script defer src="candia.js?v=17.0.0"></script>
+    <script defer src="tests.js?v=17.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
@@ -419,19 +422,25 @@
           <h2 id="tax-title">Revenus et fiscalité</h2>
           <button type="button" class="icon-button" id="close-tax" aria-label="Fermer">×</button>
         </div>
-        <form id="tax-form" novalidate>
+        <nav id="fiscal-nav" aria-label="Étapes fiscales">
+          <button type="button" data-phase="property"><span>01</span>Investissement</button>
+          <button type="button" data-phase="home"><span>02</span>Foyer</button>
+          <button type="button" data-phase="review"><span>03</span>Bilan fiscal</button>
+        </nav>
+        <form id="tax-form" novalidate autocomplete="off">
           <section id="ir-property">
-            <h3 tabindex="-1">Comment louez-vous le bien ?</h3>
-            <p>Location longue durée en direct en France métropolitaine, hors tourisme, SCI et LMP.</p>
+            <h3 tabindex="-1">Comment souhaitez-vous louer ?</h3>
+            <p>Un logement en direct en France métropolitaine, loué à l’année. Hors tourisme, sociétés et activité professionnelle.</p>
             <div class="lease-switch" role="group" aria-label="Type de location">
-              <button type="button" data-lease="bare">Location nue</button>
-              <button type="button" data-lease="furnished">Meublée · LMNP</button>
+              <button type="button" data-lease="bare">Vide</button>
+              <button type="button" data-lease="furnished">Meublé</button>
             </div>
-            <div id="regime-options" role="group" aria-label="Régime locatif">
-              <button type="button" data-regime="micro"><strong>Micro-foncier</strong><span>Forfait de 30 %</span>Jusqu’à 15 000 € par an de loyers hors charges pour le foyer, sauf exclusions.</button>
-              <button type="button" data-regime="real"><strong>Réel foncier</strong><span>Charges réelles</span>Déduisez les frais et intérêts admis. L’option engage en principe trois ans.</button>
-              <button type="button" data-regime="bic"><strong>Micro-BIC</strong><span>Forfait de 50 %</span>Plafond 2026 de 83 600 € sur au moins une des deux années précédentes.</button>
-              <button type="button" data-regime="lmnp"><strong>LMNP réel</strong><span>Frais et amortissements</span>Comptabilité à prévoir. La plus-value imposable peut augmenter à la vente.</button>
+            <p id="lease-explain"></p>
+            <div id="regime-options" role="group" aria-label="Régime à examiner">
+              <button type="button" data-regime="micro"><strong>Un forfait sur les loyers</strong><span>Micro-foncier</span>30 % des loyers hors charges sont retirés avant calcul de l’impôt.</button>
+              <button type="button" data-regime="real"><strong>Les frais réels</strong><span>Réel foncier</span>Les charges admises et les intérêts réduisent le revenu imposable. Option en principe pour trois ans.</button>
+              <button type="button" data-regime="bic"><strong>Un forfait sur les recettes</strong><span>Micro-BIC</span>50 % d’abattement sur les recettes, charges comprises, avec un minimum plafonné aux recettes.</button>
+              <button type="button" data-regime="lmnp"><strong>Les frais et l’amortissement</strong><span>LMNP réel</span>La déduction comptable peut alléger l’impôt annuel et augmenter celui de la vente.</button>
             </div>
             <div hidden>
               <select name="lease" aria-label="Type de location"><option value=""></option><option value="bare">Nue</option><option value="furnished">Meublée</option></select>
@@ -439,18 +448,35 @@
             </div>
             <p id="regime-guide" aria-live="polite"></p>
             <details id="regime-terms"><summary>Conditions, limites et revente</summary><div id="ir-lesson"></div></details>
-            <button type="button" class="button-primary" id="to-home">Renseigner mon foyer →</button>
-            <button type="button" id="reuse-tax" hidden>Voir la synthèse avec mon foyer enregistré →</button>
-            <button type="button" id="home-only">Calculer uniquement mon impôt sur le revenu</button>
-            <p class="caption">Barème 2026 sur les revenus 2025, supposé constant.</p>
+            <div id="lease-check">
+              <label>Votre situation locative<select name="scope">
+                <option value="">À vérifier</option>
+                <option value="new">Première location du foyer, sans option ni report antérieur</option>
+                <option value="other">Autres locations ou activité déjà commencée</option>
+                <option value="special">Option, dispositif spécial ou reports antérieurs</option>
+              </select></label>
+              <label id="other-rents" hidden>Autres loyers nus du foyer, hors charges (€ / an)
+                <input name="outside" inputmode="decimal" placeholder="Montant annuel estimé">
+              </label>
+              <p id="scope-note"></p>
+            </div>
+            <button type="button" class="button-primary" id="to-home">Continuer avec mon foyer →</button>
+            <button type="button" id="reuse-tax" hidden>Comparer avec mon foyer enregistré →</button>
+            <button id="both-leases" type="button">J’hésite entre vide et meublé</button>
+            <button type="button" id="home-only">Calculer mon impôt sans projet</button>
           </section>
           <div id="ir-selected" hidden><button type="button" id="to-regime">← Modifier le régime</button><span id="chosen-regime"></span></div>
-          <section id="ir-home">
-            <h3 tabindex="-1">Mon foyer</h3>
+          <section id="ir-home" hidden>
+            <h3 tabindex="-1">Qui déclare les revenus ?</h3>
+            <div id="household-tools">
+              <button id="profile-load" type="button" hidden>Reprendre mon foyer de référence</button>
+              <button id="profile-delete" type="button" hidden>Supprimer la référence</button>
+              <small id="profile-message" role="status"></small>
+            </div>
             <p id="home-help">Utilisez le net imposable de votre fiche de paie. LOLA calcule le supplément d’impôt lié au bien.</p>
             <div class="lease-switch" id="method-tabs" role="group" aria-label="Calcul de l’impôt">
               <button type="button" data-method="auto">Mes revenus</button>
-              <button type="button" data-method="manual">Je connais ma tranche</button>
+              <button type="button" data-method="manual">Tranche connue</button>
             </div>
             <div class="tax-grid" hidden>
               <label class="ir-full"
@@ -580,6 +606,9 @@
                 <summary>Mon impôt sans ce bien</summary>
                 <div id="ir-live" aria-live="polite"></div>
               </details>
+              <p id="income-brief" aria-live="polite"></p>
+              <label class="tax-tick"><input type="checkbox" id="save-profile"> Garder ce foyer comme référence sur cet appareil</label>
+              <small>Facultatif. La référence locale peut être reprise dans un autre projet sans modifier les dossiers existants.</small>
               <button id="ir-save" type="button">Enregistrer mes revenus sans choisir de bien</button>
             </div>
             <div id="ir-manual" hidden>
@@ -600,23 +629,39 @@
               </p>
             </div>
           </section>
-          <details id="regime-settings">
+          <details id="regime-settings" hidden>
+
             <summary id="regime-label">Options du régime</summary>
             <div id="tax-fields"></div>
+            <p id="provision-source"></p>
+            <button type="button" id="provision-reset" hidden>Reprendre les charges de l’annonce</button>
+            <label id="checked-row" class="tax-tick"><input type="checkbox" id="checked-costs"> J’ai vérifié ces montants et hypothèses, y compris les zéros.</label>
           </details>
-          <div id="ir-check" aria-live="polite"></div>
+          <button type="button" id="compare-tax" class="button-primary" hidden>Voir mon bilan fiscal →</button>
+          <section id="ir-report" hidden>
+            <h3 tabindex="-1">Quel régime retenir ?</h3>
+            <div id="tax-verdict"></div>
+            <div id="tax-matrix"></div>
+            <div id="tax-decide"></div>
+            <div id="ir-check"></div>
+            <div id="tax-events"></div>
+            <details id="ir-review">
+              <summary>Comprendre le calcul de l’année 1 et de la vente</summary>
+              <div id="ir-result"></div>
+            </details>
+            <details id="lease-lab">
+              <summary>Comparer location vide et meublée</summary>
+              <p>Essai indépendant. Prix, financement initial prévu, horizon et foyer sont communs. Le prêt s’ajuste au mobilier si nécessaire.</p>
+              <div id="lab-fields"></div>
+              <button type="button" id="lab-run">Comparer les quatre scénarios</button>
+              <div id="lab-output" aria-live="polite"></div>
+            </details>
+            <button type="button" id="tax-annex">Imprimer l’annexe fiscale / PDF</button>
+            <div class="ir-actions"><button type="submit" class="tax-apply button-primary" id="ir-next">Appliquer à la synthèse →</button></div>
+          </section>
           <p id="tax-error" role="alert" tabindex="-1"></p>
-          <div class="ir-actions">
-            <button type="submit" class="tax-apply button-primary" id="ir-next">
-              Voir ma synthèse après fiscalité →
-            </button>
-          </div>
-          <details id="ir-review">
-            <summary>Détail du calcul et de la revente</summary>
-            <div id="ir-result"></div>
-          </details>
           <small class="ir-note"
-            >Revenus conservés sur cet appareil et dans l’export JSON. Ils sont exclus de la fiche A4.</small
+            >Barème 2026 sur les revenus 2025, règles constantes. Les revenus du dossier, y compris ceux conservés en mode tranche, figurent dans son export JSON. Les impressions les excluent.</small
           >
         </form>
 
@@ -667,10 +712,11 @@
         <details class="detail-panel">
           <summary>Sources officielles et dates</summary>
           <p>
-            Barème, régimes locatifs, prélèvements et vente revus le 22 décembre 2026. CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
+            Repères revus le 27 décembre 2026 sur Service Public. Le barème 2026 porte sur les revenus 2025. Les plafonds locatifs projetés sont ceux du modèle 2026. CGI, art. 31, 32, 39 C, 50-0, 83, 155, 156, 194, 197, 150 U à VC et 1609 nonies G. Vérifier
             l’éligibilité avant décision.
           </p>
           <ul>
+            <li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F1991" target="_blank" rel="noopener">Location vide · seuil et régime réel</a></li>
             <li>
               <a
                 target="_blank"
@@ -871,6 +917,7 @@
               </details>
               <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
             </section>
+            <div id="tax-orientation" hidden></div>
             <div id="impact" hidden></div>
 
           </div>
@@ -996,6 +1043,7 @@
           <p>Indiquez le prix du bien pour commencer l’analyse.</p>
           <button type="button" id="analysis-start">Saisir le prix d’achat →</button>
         </div>
+        <button id="analyse-taxes" type="button">Fiscalité · comparer les régimes →</button>
         <div class="topic-line">
         <div id="topics">
           <nav class="analysis-navigation" aria-label="Analyses">
@@ -1244,7 +1292,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V16.0.0</span>
+        <span id="app-version">V17.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1423,6 +1471,7 @@
     </dialog>
     <article id="print-copy"></article>
     <input type="file" id="import-project" accept=".json,application/json" hidden />
+    <article id="fiscal-paper" hidden></article>
     <dialog id="assumptions" aria-labelledby="review-title">
       <form method="dialog"><h2 id="review-title">Mes hypothèses</h2><button autofocus>Fermer</button></form>
       <div id="review-body"></div>

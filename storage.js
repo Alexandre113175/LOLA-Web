@@ -22,6 +22,7 @@
 
         projects: PREFIX + "projects",
 
+        profile: PREFIX + "taxProfile",
         preferences: PREFIX + "preferences"
 
     };
@@ -1531,6 +1532,7 @@
 
             remove(KEYS.projects),
 
+            remove(KEYS.profile),
             remove(KEYS.preferences)
 
         ];
@@ -1604,6 +1606,10 @@
 
         resetPreferences,
 
+        // Une seule référence volontaire. Jamais jointe à la bibliothèque ou à ses exports.
+        loadProfile: () => read(KEYS.profile),
+        saveProfile: household => write(KEYS.profile, household),
+        forgetProfile: () => remove(KEYS.profile),
         clearAll,
 
         merge,

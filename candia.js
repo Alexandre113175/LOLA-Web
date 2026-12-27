@@ -1,4 +1,4 @@
-/* Villa Candia V16 · Navigation, lecture de la synthèse et repères à la demande.
+/* Villa Candia V17 · Navigation, lecture de la synthèse et repères à la demande.
    L'historique ne reçoit que des noms de vues. Aucun chiffre n'entre dans l'URL. */
 window.Candia = (() => {
   "use strict";
@@ -186,9 +186,9 @@ document.getElementById("review-inputs").addEventListener("click", () => {
     ["Loyer mensuel hors charges",money(p.rent)],["Vacance annuelle",number(p.vacancy)+" mois"],
     ["Hausse annuelle du loyer",percent(p.rent_growth)],["Évolution des charges",percent(p.cost_growth)]
   ],"La rentabilité brute suppose douze loyers. Le solde mensuel tient compte de la vacance.");
-  const regime = {micro:"Micro-foncier",real:"Foncier réel",bic:"Micro-BIC",lmnp:"LMNP réel"};
+
   section("04 · Fiscalité et horizon",[
-    ["Mode",p.afterTax ? (regime[p.fiscal.regime] || "Après impôt") : "Avant impôt"],
+    ["Mode",p.afterTax ? (Fiscality.label(p.fiscal) || "Après impôt") : "Avant impôt"],
     ["Durée de détention",p.horizon+" ans"],["Évolution annuelle du prix",percent(p.growth)],
     ["Objectif annuel",percent(p.required_return)]
   ],(p.sell ? "Cession à terme." : "Bien conservé, sans frais de cession.")+

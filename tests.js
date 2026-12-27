@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V16.0.0
+   Web V17.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "16.0.0";
+  const VERSION = "17.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V16.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V17.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2350,6 +2350,63 @@
         keys.join(",") === "price,rent,equity,works,years,rate",
         "Essentiels absents ou dans le désordre.",
       );
+    });
+    const fixture17 = {price:180000,equity:188000,works:8000,charges:100,
+      rent:1200,rent_growth:5,horizon:3,afterTax:true,
+      fiscal:{regime:"micro",tmi:30,switchReal:true,eligibleWorks:8000,scope:"new"}};
+    check("V17 · Dépassement en année 2, aucune déduction rétroactive", () => {
+      const a = Finance.projection(fixture17);
+      const rows = a.ledger.rows;
+      close(rows[0].base,10080);
+      close(rows[1].base,13900);
+      close(rows[2].base,14656);
+      close(rows[1].total,6560.80);
+      const x = FiscalDecision.milestones(a).find(e=>e.kind==="regime");
+      assert(x?.year===2 && rows[2].appliedRegime==="real","Transition incorrecte");
+    });
+    check("V17 · Dépassement immédiat ou transition non demandée", () => {
+      for (const [pricePerMonth, opt, year] of [[1251,true,1],[1200,false,2]]) {
+        const c = FiscalDecision.compare({...fixture17,rent:pricePerMonth},{...fixture17.fiscal,switchReal:opt});
+        assert(c.outcomes[0].error?.includes("Année "+year) && !c.preferred,"Micro incohérent");
+      }
+    });
+    check("V17 · Autres loyers du foyer et plafond inclusif", () => {
+      const p = {...fixture17,rent_growth:0};
+      for (const outside of [600,601]) {
+        const c = FiscalDecision.compare(p,{...p.fiscal,scope:"other",outside});
+        assert(!c.preferred && c.good.length===(outside===600?2:1),"Seuil ou conseil injustifié");
+      }
+    });
+    check("V17 · Comparer sans modifier le dossier ni le foyer", () => {
+      const p = Finance.normalize(fixture17), before = JSON.stringify(p);
+      const c = FiscalDecision.compare(p,p.fiscal);
+      assert(c.good.length===2 && before===JSON.stringify(p),"Mutation ou simulation manquante");
+      close(c.good[1].result.ledger.rows[0].base,5180);
+      close(c.spread,c.good[0].result.taxTotal-c.good[1].result.taxTotal);
+    });
+    check("V17 · Provisions récupérées et honoraires par régime", () => {
+      const q = {regime:"bic",tmi:30,provisions:100,feesByRegime:{bic:120,lmnp:600}};
+      const c = FiscalDecision.compare(fixture17,q);
+      close(c.good[0].result.ledger.rows[0].base,7800);
+      close(c.good[0].result.inputs.fiscal.accounting,120);
+      close(c.good[1].result.inputs.fiscal.accounting,600);
+      const same = FiscalDecision.compare(fixture17,{...q,accounting:120},true);
+      close(same.good[1].result.inputs.fiscal.accounting,120);
+    });
+    check("V17 · Priorité à une provision personnalisée, y compris zéro", () => {
+      const p = {rentProvision:100,fiscal:{regime:"bic",provisions:0}};
+      assert(FiscalDecision.needsProvisionReview(p),"Ancienne provision à revoir");
+      close(FiscalDecision.provision(p).value,100);
+      p.fiscal.manualProvision=true;
+      close(FiscalDecision.provision(p).value,0);
+      assert(!FiscalDecision.needsProvisionReview(p),"Montant validé remplacé");
+    });
+    check("V17 · Essai meublé isolé du projet nu", () => {
+      const draft = {rent:1100,charges:50,vacancy:1,furniture:5000,provisions:100,lmnp:600};
+      const c = FiscalDecision.lab(fixture17,fixture17.fiscal,draft,true);
+      close(c.good[0].result.ledger.rows[0].base,6600);
+      close(c.good[0].result.debt,5000);
+      close(fixture17.rent,1200);
     });
     check("V16 · Émolument HT de vente au barème", () => {
       close(Notaire.saleFee(200000),1995.25);

@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V16.0.0
+ Web V17.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -708,6 +708,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Réutiliser la synchronisation des deux vues et le contrôle fiscal normal.
     field.dispatchEvent(new Event("input", { bubbles: true }));
     draft.rentProvision = rent.provision;
+    if (draft.fiscal && !FiscalDecision.provision(draft).manual) {
+      draft.fiscal = {...draft.fiscal,provisions:rent.provision,manualProvision:false,checked:false};
+    }
     if (applySettings()) {
       resetRentHelper();
       field.focus({ preventScroll: true });
@@ -760,7 +763,7 @@ document.addEventListener("DOMContentLoaded", () => {
       duration(p.horizon * 12) + " · " + percent(p.growth) + "/an");
     set("settings-objectives", "Rendement cible de " + percent(p.required_return) + " par an");
     set("tax-project", p.fiscal?.regime
-      ? Fiscality.regimes[p.fiscal.regime] + (p.afterTax ? " · appliqué" : " · hors calcul")
+      ? Fiscality.label(p.fiscal) + (p.afterTax ? " · appliqué" : " · hors calcul")
       : "Impôt du foyer et régime locatif");
   }
   function energyNote(p) {
@@ -971,6 +974,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const key = field.dataset.field;
     if (key === "rent") {
       delete draft.rentProvision;
+      if (draft.fiscal?.manualProvision === false)
+        draft.fiscal = {...draft.fiscal,provisions:0,checked:false};
       resetRentHelper();
     }
     if (key && Array.isArray(draft.confirmedZeros))
@@ -1018,6 +1023,8 @@ document.addEventListener("DOMContentLoaded", () => {
         problem.setAttribute("aria-invalid", "true");
         throw new RangeError("Gestion et garantie loyers impayés dépassent ensemble 100 % des loyers.");
       }
+      if (draft.fiscal?.checked && ["price","works","furniture","rent"].some(k => state.inputs[k] !== draft[k]))
+        draft.fiscal = {...draft.fiscal,checked:false};
       const next = Finance.normalize(draft);
       let result;
       // Après une sortie forcée du mode fiscal, vérifier si le motif reste
@@ -1734,7 +1741,7 @@ document.addEventListener("DOMContentLoaded", () => {
     [
       "bic lmnp",
       "accounting",
-      "Comptabilité annuelle (€)",
+      "Comptabilité au réel (€ / an)",
       "Honoraires payés à votre comptable. Ne les saisissez pas une seconde fois dans les charges.",
     ],
     [
@@ -1903,10 +1910,13 @@ document.addEventListener("DOMContentLoaded", () => {
       .querySelectorAll("[data-couple]")
       .forEach((el) => (el.hidden = control("family").value !== "couple"));
     if (!auto) return;
+    text("income-brief","");
     wageGuide();
     try {
       const home = readHome(),
         r = Fiscality.incomeTax(home);
+      text("income-brief", "Hors projet · " + money(r.tax) + " d’IR par an sur " + money(r.income) +
+        " imposables · tranche de " + percent(r.rate) + ".");
       const old = [...$("ir-live").querySelectorAll("details")].map((el) => el.open);
       html(
         "ir-live",
@@ -1935,93 +1945,6 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) {
       text("ir-live", e.message);
     }
-  }
-  function rentalFields() {
-    syncRegimes();
-    const lease = control("lease").value,
-      furnished = lease === "furnished",
-      regime = control("regime").value;
-    const auto = control("method").value === "auto";
-    form.querySelectorAll("[data-regimes]").forEach((el) => {
-      const input = el.querySelector("input");
-      el.hidden =
-        !el.dataset.regimes.split(" ").includes(regime) ||
-        (auto && ["professionalIncome", "globalIncome"].includes(input.name));
-      input.disabled = el.hidden;
-    });
-    $("ir-amort").hidden = regime !== "lmnp";
-    $("ir-rent-costs").hidden = !furnished;
-    $("ir-lesson").hidden = $("regime-terms").hidden = !regime;
-    $("to-home").disabled = $("reuse-tax").disabled = !regime;
-    if (!regime) {
-      text("regime-guide", "Choisissez le régime à étudier pour passer au calcul de l’impôt.");
-      $("regime-guide").classList.remove("over-limit");
-      return;
-    }
-    const micro = ["micro", "bic"].includes(regime);
-    const projected = state.result?.result;
-    const rent = projected && state.inputs.price && state.inputs.rent
-      ? projected.rent_series.slice(0, 12).reduce((sum, value) => sum + value, 0) : null;
-    const over = regime === "micro" && rent !== null && Fiscality.exceeds(rent, Fiscality.rules.bareLimit);
-    const lesson = furnished
-      ? micro ? "Ajoutez les provisions récupérées dans les options. Le forfait porte sur les recettes charges comprises."
-        : "Vérifiez le terrain, le mobilier et les frais comptables. L’amortissement peut aussi modifier l’impôt à la revente."
-      : micro ? over ? "Ce seul bien dépasse le plafond du foyer dès l’an 1. Sélectionnez le réel foncier."
-        : "Pour 100 € de loyers, 70 € entrent dans la base imposable. Vérifiez aussi vos autres loyers fonciers."
-        : "Vérifiez les travaux déductibles. Les intérêts peuvent réduire la base imposable, le capital remboursé reste à votre charge.";
-    const example = regime === "micro" && !over && rent !== null
-      ? "Sur " + money(rent) + " de loyers prévus en an 1, " + money(rent * (1 - Fiscality.rules.bareAllowance)) +
-        " entrent dans la base imposable. Le plafond tient compte des autres loyers fonciers du foyer."
-      : lesson;
-    text("regime-guide", example);
-    $("regime-guide").classList.toggle("over-limit", over);
-    const label = furnished
-      ? "Location meublée non professionnelle (LMNP) · bénéfices industriels et commerciaux (BIC)"
-      : "Location nue · revenus fonciers";
-    const rule = furnished
-      ? "Le micro-BIC retient 50 % des recettes, charges comprises, après un abattement d’au moins 305 € limité aux recettes. Le plafond applicable aux recettes 2026 est de 83 600 € sur l’une au moins des deux années précédentes. Celui de 77 700 € concerne les recettes 2025 déclarées en 2026. Deux dépassements successifs excluent le micro l’année suivante."
-      : "Le micro-foncier est en principe accessible jusqu’à 15 000 € de loyers hors charges par an pour tout le foyer. Le fisc enlève 30 % et impose les 70 % restants. Certains dispositifs spéciaux l’excluent.";
-    const real = furnished
-      ? "Le réel déduit les charges justifiées et l’usure comptable du bâtiment et du mobilier. Cet amortissement est plafonné et reportable. À la vente, les amortissements immobiliers déduits augmentent en principe la plus-value depuis le 15 février 2025."
-      : "Au réel, les charges admises et les intérêts sont déduits. L’option engage en principe trois ans. Un déficit hors intérêts peut réduire le revenu global dans la limite ordinaire de 10 700 € par an si le bien reste loué jusqu’à fin N+3. Le solde foncier se reporte jusqu’à dix ans.";
-    html(
-      "ir-lesson",
-      "<h4>" +
-        label +
-        '</h4><p class="ir-tip">' +
-        (micro ? rule : real) +
-        "</p><details><summary>" +
-        (micro ? "Quand envisager le réel ?" : "Comment fonctionne le micro ?") +
-        "</summary><p>" +
-        (micro ? real : rule) +
-        "</p><p>Au micro, aucune charge réelle ne s’ajoute à l’abattement. Comparez le résultat sur toute la détention, vente comprise si activée.</p></details><p>Prélèvements sociaux sur la base positive · " +
-        (furnished ? "18,6 %" : "17,2 %") +
-        ". Le remboursement du capital ne réduit pas cette base.</p>",
-    );
-  }
-  function rentalOptions(selected) {
-    const lease = control("lease").value;
-    const keys = lease === "bare" ? ["micro", "real"] : lease === "furnished" ? ["bic", "lmnp"] : [];
-    control("regime").innerHTML = keys
-      .map((k) => '<option value="' + k + '">' + Fiscality.regimes[k] + "</option>")
-      .join("");
-    if (keys.includes(selected)) control("regime").value = selected;
-    // Un régime reporté explicitement ne doit pas devenir le premier de la liste.
-    if (selected === null) control("regime").selectedIndex = -1;
-    control("regime").disabled = !lease;
-    rentalFields();
-  }
-  function fiscalInputs() {
-    const regime = control("regime").value;
-    if (!regime) throw Error("Choisissez une location nue ou meublée.");
-    const q = { regime, tmi: control("tmi").value };
-    // Conserver les hypothèses du réel pour le comparatif avec le micro.
-    if (regime === "micro") q.eligibleWorks = amount("eligibleWorks");
-    if (regime === "bic")
-      for (const key of ["land", "buildingYears", "worksYears", "furnitureYears"]) q[key] = amount(key);
-    if (control("method").value === "auto") q.household = readHome().input;
-    for (const [, key] of byRegime) if (!control(key).disabled) q[key] = amount(key);
-    return Fiscality.config(q);
   }
   // Les coûts d’exploitation (y compris CFE et comptabilité) restent identiques
   // dans les deux modes. Inverser seulement les flux fiscaux du moteur évite
@@ -2083,49 +2006,6 @@ document.addEventListener("DOMContentLoaded", () => {
     configureTax();
   });
 
-  function rentalPreview() {
-    if (!control("lease").value) {
-      text("ir-check", "");
-      return;
-    }
-    try {
-      const q = fiscalInputs(),
-        p = state.inputs;
-      const x = Finance.projection({ ...p, afterTax: true, fiscal: q }, { limit: p.horizon });
-      const y = x.ledger.rows[0];
-      if ($("ir-review").open) reviewTax(q, x);
-      html(
-        "ir-check",
-        (taxGlance(x) || "Renseignez le prix d’achat pour évaluer la fiscalité du bien.") +
-          (["bic", "lmnp"].includes(q.regime) && Fiscality.exceeds(y.rent, Fiscality.rules.professional)
-            ? "<p>Le statut professionnel (LMP) est possible si les recettes du foyer dépassent à la fois 23 000 € et les autres revenus professionnels retenus (" +
-              money(q.professionalIncome) +
-              "). LOLA bloque alors la simulation LMNP.</p>"
-            : "") +
-          (x.limit >= p.horizon && x.ledger.rows[x.limit]?.warning
-            ? '<details class="future-tax"><summary>Si vous prolongez la détention</summary><p>À partir de l’année ' +
-              (x.limit + 1) + ", hors durée choisie, le régime devra être revu. " +
-              escape(x.ledger.rows[x.limit].warning) + "</p></details>"
-            : ""),
-      );
-    } catch (e) {
-      text("ir-result", e.message);
-      text("ir-check", /Renseignez (votre|le) salaire|tranche marginale|Confirmez la période/i.test(e.message) ? "" : e.message);
-      if (e instanceof RangeError && /Micro-foncier|micro-BIC/.test(e.message)) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = "Essayer le régime réel";
-        btn.onclick = () => {
-          control("regime").value = control("lease").value === "bare" ? "real" : "lmnp";
-          rentalFields();
-          rentalPreview();
-          clearTaxError();
-          $("to-regime").focus();
-        };
-        $("ir-check").append(btn);
-      }
-    }
-  }
   function baseExplanation(q, y) {
     if (q.regime === "micro" || q.regime === "bic")
       return (
@@ -2173,7 +2053,7 @@ document.addEventListener("DOMContentLoaded", () => {
         " / mois</strong><span>" +
         money(Math.abs(net)) +
         " sur douze mois · " +
-        Fiscality.regimes[q.regime] +
+        Fiscality.label(q) +
         "</span></div>" +
         lines([
           ["Recettes fiscales", money(y.rent)],
@@ -2213,137 +2093,16 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  // Le choix du bail et du régime pilote les mêmes contrôles que le calcul fiscal.
-  function syncRegimes() {
-    const lease = control("lease").value;
-    const regime = control("regime").value;
-    for (const button of form.querySelectorAll("[data-lease]"))
-      button.setAttribute("aria-pressed", String(button.dataset.lease === lease));
-    for (const button of form.querySelectorAll("[data-regime]")) {
-      button.hidden = ["micro", "real"].includes(button.dataset.regime) !== (lease === "bare");
-      button.setAttribute("aria-pressed", String(button.dataset.regime === regime));
-    }
-    text("chosen-regime", Fiscality.regimes[regime] || "");
-    text("regime-label", regime === "real" ? "Travaux déductibles et déficit foncier" :
-      regime === "lmnp" ? "Charges, CFE et amortissements à vérifier" : "Provisions, CFE et comptabilité");
-    $("regime-settings").hidden = !$("ir-property").hidden || !$("ir-save").hidden || regime === "micro" || !regime;
-  }
-  function taxScreen(home, solo = false) {
-    clearTimeout(taxTimer);
-    $("ir-property").hidden = home;
-    for (const key of ["ir-selected", "ir-home"]) $(key).hidden = !home;
-    for (const key of ["ir-review", "ir-check", "ir-next"]) $(key).hidden = !home || solo;
-    $("ir-save").hidden = !solo;
-    $("method-tabs").hidden = solo;
-    if (solo) control("method").value = "auto";
-    $("ir-personal-result").open = solo;
-    text("to-home", state.inputs.fiscal?.household ? "Vérifier mes revenus →" : "Estimer avec mes revenus →");
-    text("ir-next", state.inputs.price ? "Voir ma synthèse après fiscalité →" : "Enregistrer mes paramètres fiscaux");
-    text("to-regime", solo ? "← Simuler une location" : "← Modifier le régime");
-    clearTaxError();
-    rentalFields();
-    if (solo) {
-      $("regime-settings").hidden = true;
-      text("chosen-regime", "Impôt hors projet");
-    }
-    if (home) {
-      $("ir-review").open = false;
-      liveHome();
-      if (!solo) {
-        rentalPreview();
-      }
-    }
-    $("tax-dialog").scrollTop = 0;
-    $(home ? "ir-home" : "ir-property").querySelector("h3").focus({preventScroll:true});
-  }
-  for (const button of form.querySelectorAll("[data-lease], [data-regime]"))
-    button.onclick = () => {
-      if (button.dataset.lease) {
-        if (button.dataset.lease === control("lease").value) return;
-        control("lease").value = button.dataset.lease;
-        rentalOptions();
-      } else {
-        control("regime").value = button.dataset.regime;
-        rentalFields();
-      }
-      $("regime-terms").open = false;
-    };
-  for (const button of form.querySelectorAll("[data-method]")) {
-    button.onclick = () => {
-      control("method").value = button.dataset.method;
-      control("method").dispatchEvent(new Event("input", { bubbles: true }));
-    };
-  }
-  $("reuse-tax").onclick = () => {
-    taxScreen(true);
-    form.requestSubmit();
-  };
-  $("to-home").onclick = () => taxScreen(true);
-  $("to-regime").onclick = () => taxScreen(false);
-  $("home-only").onclick = () => taxScreen(true, true);
-
+  // Le dialogue ne touche au projet qu’après validation explicite.
+  const fiscalUI = FiscalUI.bind({
+    state, form, control, amount, byRegime, readHome, liveHome, reviewTax, taxGlance, setTax, lines,
+    clearTaxError, showTaxError, taxFieldError, showPage, notify, escape, money, number, percent, signed, duration,
+    acceptPeriod: value => {acceptedPeriod = value;}
+  });
   function configureTax(error = "", solo = false, review = false) {
-    if (!applySettings()) return;
-    clearTimeout(taxTimer);
-    const q = state.inputs.fiscal || Fiscality.defaults;
-    const h = q.household || { family: "single", period: "annual", children: 0 };
-    form.reset();
-    $("tax-dialog")
-      .querySelectorAll("details")
-      .forEach((x) => (x.open = false));
-    control("method").value = !q.regime || q.household ? "auto" : "manual";
-    control("tmi").value = q.household ? "" : q.tmi;
-    text(
-      "ir-save",
-      q.regime
-        ? "Actualiser mes revenus et garder ce régime"
-        : "Enregistrer mes revenus sans choisir de bien",
-    );
-    for (const key of [
-      "family",
-      "children",
-      "period",
-      "wage",
-      "partner",
-      "actual",
-      "partnerActual",
-      "other",
-      "deductions",
-      "reductions",
-      "credits",
-    ])
-      control(key).value = h[key] ?? "";
-    acceptedPeriod = control("period").value;
-    control("cash").value = state.inputs.salary || "";
-    const entry = LolaEntry.read(state.inputs);
-    control("lease").value = entry.lease || "bare";
-    const label = ([types, key, name, hint]) =>
-      '<label data-regimes="' +
-      types +
-      '">' +
-      name +
-      '<input type="text" inputmode="decimal" name="' +
-      key +
-      '" value="' +
-      escape(q[key] ?? 0) +
-      '"><small>' +
-      hint +
-      "</small></label>";
-    html(
-      "tax-fields",
-      '<div class="tax-grid">' +
-        byRegime.slice(0, 6).map(label).join("") +
-        '</div><p id="ir-rent-costs">La CFE et la comptabilité réduisent la trésorerie avant et après impôt. Mettez 0 si ces coûts ne s’appliquent pas.</p><details id="ir-amort"><summary>Amortissement · ajuster les hypothèses</summary><p>Les valeurs proposées sont indicatives. Faites valider les durées et la ventilation du prix par un comptable.</p><div class="tax-grid">' +
-        byRegime.slice(6).map(label).join("") +
-        "</div></details>",
-    );
-    $("reuse-tax").hidden = !q.household || !state.inputs.price;
-    rentalOptions(entry.regime || (entry.lease ? null : undefined));
-    $("tax-dialog").showModal();
-    taxScreen(solo || (review && !!entry.regime), solo);
-    text("tax-error", error);
-    if (error) $("tax-error").focus();
+    if (applySettings()) fiscalUI.open(error, solo, review);
   }
+  $("analyse-taxes").onclick = () => configureTax("", false, "report");
   function syncBudget() {
     const el = $("project-tax_income");
     if (!el) return;
@@ -2362,6 +2121,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function setTax(afterTax, fiscal = state.inputs.fiscal, salary = state.inputs.salary) {
     if (afterTax && !fiscal?.regime) return configureTax();
+    if (afterTax && !$("tax-dialog").open && FiscalDecision.needsProvisionReview(state.inputs))
+      return configureTax("",false,"report");
     try {
       const next = Finance.normalize({ ...state.inputs, fiscal, afterTax, salary });
       if (next.entry && next.fiscal?.regime)
@@ -2381,7 +2142,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       syncBudget();
       $("tax-dialog").close();
-      clearTimeout(taxTimer);
+
       renderCurrentPage();
       persist();
       return true;
@@ -2405,7 +2166,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const next = Finance.normalize({
       ...p, entry,
       afterTax: changed ? false : p.afterTax,
-      fiscal: changed ? { ...p.fiscal, regime } : p.fiscal,
+      fiscal: changed ? { ...p.fiscal, regime, checked:false, switchReal:false } : p.fiscal,
     });
     const result = Finance.analyze(next);
     state.inputs = next;
@@ -2424,60 +2185,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   bind("configure-tax", "click", () => configureTax());
   bind("close-tax", "click", () => $("tax-dialog").close());
-  bind("ir-save", "click", () => {
-    try {
-      const home = readHome();
-      const fiscal = Fiscality.config({ ...state.inputs.fiscal, household: home.input });
-      setTax(state.inputs.afterTax, fiscal, amount("cash"));
-    } catch (err) {
-      showTaxError(err);
-    }
-  });
-
-  let taxTimer;
-  bind("ir-review", "toggle", () => {
-    if (!$("ir-review").open || $("ir-review").hidden) return;
-    clearTimeout(taxTimer);
-    rentalPreview();
-  });
-  form.addEventListener("input", (e) => {
-    clearTaxError();
-    if (e.target.closest("#ir-home")) $("reuse-tax").hidden = true;
-    if (e.target.name === "lease") rentalOptions();
-    if (["regime", "method"].includes(e.target.name)) rentalFields();
-    if (e.target.closest("#ir-home")) liveHome();
-    clearTimeout(taxTimer);
-    if ($("ir-next").hidden) return;
-    // Écarter le résultat devenu caduc pendant la saisie.
-    text("ir-check", "");
-    text("ir-result", "");
-    if (!$("period-check").hidden && control("method").value === "auto") {
-      text("ir-result", "Confirmez la période pour recalculer.");
-      return;
-    }
-    taxTimer = setTimeout(() => {
-      rentalPreview();
-    }, 200);
-  });
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    try {
-      const auto = control("method").value === "auto";
-      if (!$("ir-property").hidden) return taxScreen(true);
-      if (!auto && !control("tmi").value)
-        throw taxFieldError("tmi", "Indiquez une tranche ou utilisez le calcul par revenus.");
-      if (!$("ir-save").hidden) return $("ir-save").click();
-      if (setTax(true, fiscalInputs(), auto ? amount("cash") : state.inputs.salary) && state.inputs.price) {
-        showPage("summary", false);
-        window.scrollTo({ top: 0, behavior: "instant" });
-        const title = $("page-summary").querySelector("h1");
-        title.tabIndex = -1;
-        title.focus({ preventScroll: true });
-      }
-    } catch (err) {
-      showTaxError(err);
-    }
-  });
   function taxSummary() {
     const { afterTax, fiscal, price, horizon } = state.inputs,
       a = state.result.result;
@@ -2485,13 +2192,15 @@ document.addEventListener("DOMContentLoaded", () => {
     $("after").setAttribute("aria-pressed", String(afterTax));
     $("tax-context").hidden = !fiscal || !!fiscalWarning;
     $("tax-warning").hidden = !fiscalWarning;
-    const title = fiscal?.regime ? Fiscality.regimes[fiscal.regime] : "Foyer fiscal";
+    const title = fiscal?.regime ? Fiscality.label(fiscal) : "Foyer fiscal";
     const effect = taxReading(a);
     const method = fiscal?.household ? "Impôt calculé avec et sans le projet" :
       fiscal ? "Estimation à tranche fixe de " + percent(fiscal.tmi) : "";
     const status = !price ? "Projet à renseigner" : fiscal?.regime ? "Impôt du bien exclu" : "Location à configurer";
+    const scope = FiscalDecision.needsProvisionReview(state.inputs) ? " · Provisions à vérifier" :
+      ["special","other"].includes(fiscal?.scope) ? " · Bien seul, régime à vérifier" : "";
     html("tax-context-title", effect
-      ? `<span>${escape(title)}</span>${taxDelta(a)}`
+      ? `<span>${escape(title + scope)}</span>${taxDelta(a)}`
       : escape(title + " · " + status));
     $("tax-summary").hidden = !fiscalWarning && (!fiscal || (state.page === "summary" && !!effect));
     $("tax-summary").classList.toggle("tax-fallback", !!fiscalWarning);
@@ -2517,17 +2226,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const pv = a.finalSale.pv;
     let tax = "";
     if (rows) {
-      const alternatives = Object.keys(Fiscality.regimes)
-        .filter((k) => ["bic", "lmnp"].includes(k) === ["bic", "lmnp"].includes(p.fiscal.regime))
-        .map((regime) => {
-          const label = Fiscality.regimes[regime];
-          try {
-            const v = Finance.projection({ ...p, fiscal: { ...p.fiscal, regime } });
-            return [label, money(v.taxTotal - v.saleTax), money(v.saleTax), signed(v.gain), percent(v.irr)];
-          } catch (e) {
-            return [label, e.message, "—", "—", "—"];
-          }
-        });
+      const alternatives = FiscalDecision.compare(p,p.fiscal,true).outcomes.map(({fiscal,result:v,error}) =>
+        v ? [Fiscality.label(fiscal), money(v.taxTotal-v.saleTax), money(v.saleTax), signed(v.gain), percent(v.irr)] :
+          [Fiscality.label(fiscal),error,"—","—","—"]);
       tax = detail(
         "Fiscalité annuelle et comparaison des régimes",
         `
@@ -2541,7 +2242,7 @@ document.addEventListener("DOMContentLoaded", () => {
               ])
             : ""
         }
-        <p>Comparaison à bail, dépenses et horizon identiques. Chaque scénario conserve son régime. Les frais de comptabilité et la CFE éventuels restent identiques.</p>
+        <p>Comparaison à bail, dépenses et horizon identiques. Le passage au réel sur dépassement est pris en compte si vous l’avez activé. Les frais de comptabilité et la CFE éventuels restent identiques.</p>
         ${table(["Régime", "IR et PS", "Sortie", "Enrichissement", "TRI"], alternatives)}
         ${table(
           [
@@ -2708,6 +2409,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const knowsBudget = p.salary > 0 || confirmed(p, "salary");
     const effect = taxReading(a);
     $("impact").hidden = !effect;
+    fiscalUI.overview(analysis, effect, () => configureTax("",false,"report"));
     if (effect) {
       const y = a.ledger.rows[0];
       const fiscalYears = a.ledger.rows.slice(0, p.horizon);
@@ -2726,7 +2428,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const horizon = duration(p.horizon * 12);
       const scope = p.sell ? "sur les loyers et la vente" : "sur les loyers, sans vente";
       html("impact", `<details>
-        <summary><span>Effet fiscal · ${escape(Fiscality.regimes[p.fiscal.regime])}</span>${taxDelta(a)}</summary>
+        <summary><span>Effet fiscal · ${escape(Fiscality.label(p.fiscal))}</span>${taxDelta(a)}</summary>
         <div id="tax-glance">${taxGlance(a)}</div>
         <div class="tax-breakdown">
           <span>Location sur ${horizon} <strong>${signed(effect.rentChange)}</strong></span>
@@ -4515,7 +4217,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V16.0.0");
+  text("app-version", "V17.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

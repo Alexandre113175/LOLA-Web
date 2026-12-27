@@ -1,4 +1,4 @@
-/* LOLA V16.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V17.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
     name = $("snapshot-name");
   const escape = (value) =>
     String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const title = (p) => (p.afterTax ? Fiscality.regimes[p.fiscal.regime] : "Avant fiscalité");
+  const title = (p) => (p.afterTax ? Fiscality.label(p.fiscal) : "Avant fiscalité");
   const years = (n) => duration(n * 12);
   const threshold = (a) =>
     a.be === null
@@ -1195,7 +1195,11 @@ document.addEventListener("DOMContentLoaded", () => {
     line("Intérêts", a.interest_series);
     line("Assurance emprunteur", a.insurance_series);
     line("Travaux exceptionnels", a.capex_series, "subtotal");
-    if (p.afterTax) line("IR et prélèvements sociaux nets", a.taxes, "subtotal");
+    if (p.afterTax) {
+      line("IR et prélèvements sociaux nets", a.taxes, "subtotal");
+      for (const [label,key] of [["Variation d’impôt sur le revenu","ir"],["Prélèvements sociaux","ps"]])
+        line(label, a.taxes.map((_,i) => a.ledger.rows[Math.floor(i/12)][key]/12));
+    }
     const outflows = a.opex_series.slice(0, months).map((value, i) =>
       value + a.service_series[i] + a.capex_series[i] + a.taxes[i]
     );
@@ -1354,7 +1358,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V16.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V17.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1387,6 +1391,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         ${saleChart(a, p)}
       </div>
+      ${p.afterTax ? '<p class="sheet-tax-reading">'+escape(FiscalUI.sheet(d))+'</p>' : ''}
       <div class="sheet-grid">${assumptions}${operatingRows}${terminal}${bridge}</div>
       <section class="sheet-equation">
         <h3>Enrichissement à ${span}</h3>
@@ -1457,6 +1462,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.classList.remove("print-sheet-only", "print-summary-extra");
   }
   function preparePrint() {
+    if (document.documentElement.classList.contains("print-fiscal")) return;
     clearPrint();
     const paper = $("print-copy");
     const sheet = $("sheet").open;
@@ -1477,7 +1483,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
       const date = new Date().toLocaleDateString("fr-FR");
       paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V16.0.0</span></div>
+        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V17.0.0</span></div>
         ${comparisonHTML(activePair)}</article>`;
       document.documentElement.classList.add("print-sheet-only");
       return;

@@ -167,6 +167,12 @@ const Fiscality = (() => {
   }
   function config(input) {
     const q = { ...defaults, ...input };
+    // Deux honoraires possibles. Les projets antérieurs gardent leur montant commun.
+    if (["bic","lmnp"].includes(q.regime) && q.feesByRegime) {
+      const cost = q.feesByRegime[q.regime];
+      if (!Number.isFinite(cost) || cost < 0) throw Error("Frais de comptabilité invalides.");
+      q.accounting = cost;
+    }
     // Les sauvegardes sans foyer gardent le mode TMI initial.
     if (q.household) {
       const home = household(q.household);
@@ -228,15 +234,22 @@ const Fiscality = (() => {
       pending = [0, 0, 0],
       recapture = 0;
     const receipts = [];
+    let realFrom = 0;
     const home = q.household ? household(q.household) : null;
     const baseline = home ? incomeTax(home) : null;
     let previousBase = 0;
     return function year({ year, rent, expenses, interest, assets = [0, 0, 0], works = 0 }) {
       const furnished = ["bic", "lmnp"].includes(q.regime);
+      // Scénario facultatif, logement nu unique. CGI art. 32, Service Public F1991.
+      // Au premier dépassement après l'an 1, réel pour toute la suite. On garde
+      // le même grand livre (notamment la CSG de N-1). Pas de travaux rétroactifs.
+      const over = q.regime === "micro" && exceeds(rent, rules.bareLimit);
+      if (q.switchReal === true && year > 1 && over && !realFrom) realFrom = year;
+      const appliedRegime = realFrom ? "real" : q.regime;
       const warning =
         furnished && exceeds(rent, rules.professional) && exceeds(rent, q.professionalIncome)
           ? "LMP possible. Vérifiez les autres revenus professionnels du foyer. Le LMP est exclu."
-          : q.regime === "micro" && exceeds(rent, rules.bareLimit)
+          : over && !realFrom
             ? "Micro-foncier dépassé. Simulez le réel."
             : q.regime === "bic" &&
                 receipts.length >= 2 &&
@@ -253,7 +266,7 @@ const Fiscality = (() => {
         amort = 0;
       let currentSources = [];
       const previous = recapture;
-      if (q.regime === "micro") base = rent * (1 - rules.bareAllowance);
+      if (appliedRegime === "micro") base = rent * (1 - rules.bareAllowance);
       else if (q.regime === "bic")
         base = Math.max(0, rent - Math.max(rules.minimumAllowance, rent * rules.furnishedAllowance));
       else {
@@ -305,6 +318,7 @@ const Fiscality = (() => {
         ps = base * (furnished ? rules.furnishedPS : rules.barePS);
       return {
         year,
+        appliedRegime,
         rent,
         base,
         ir,
@@ -389,6 +403,10 @@ const Fiscality = (() => {
     }
     return { rows, taxes, recoveries, rebates, validYears };
   }
-  return { exceeds, rules, scale, household, incomeTax, regimes, defaults, config, ledger, project, sale, surcharge };
+  function label(q) {
+    return q?.regime === "micro" && q.switchReal === true
+      ? "Micro puis réel si dépassement" : regimes[q?.regime] || "";
+  }
+  return { label, exceeds, rules, scale, household, incomeTax, regimes, defaults, config, ledger, project, sale, surcharge };
 })();
 if (typeof module !== "undefined") module.exports = Fiscality;
