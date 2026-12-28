@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V20.2.0
+ Web V23.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -4207,7 +4207,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V20.2.0");
+  text("app-version", "V23.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

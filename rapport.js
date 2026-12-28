@@ -47,20 +47,13 @@ window.VillaReport=(()=>{
     }).join("");
     const check=c.some(x=>x.provisional)?"Des postes à zéro restent à confirmer. ":"";
     const flagged=c.filter(x=>x.issues.length||!x.d.objectives.passed).map(x=>x.label);
-    let message=show?Villa.orientation(m)[0]+".":
-      "Le gain immobilier exclut le rendement de l’épargne disponible. Comparez aussi les apports et les mensualités.";
-    if(!valid)message="Écarts suspendus. Vérifiez le mode de sortie, les foyers et la fiscalité.";
-    else if(show&&b.order.length&&c.length===2){
-      const [x,y]=c.map(k=>k.d.result);
-      const gap=b.base[1].wealth-b.base[0].wealth;
-      const note=(v,text)=>Math.abs(v)<.5?"":(v>0?"B":"A")+" "+text+" "+euro(Math.abs(v))+". ";
-      message=(Math.abs(gap)<.5?"Patrimoines équivalents à l’euro près. ":euro(Math.abs(gap))+" d’avance pour "+(gap>0?"B":"A")+" à terme. ")+
-        note(x.equity-y.equity,"réduit l’apport de")+note(y.cf_month-x.cf_month,"améliore le solde mensuel en année 1 de");
-    }
-    if(flagged.length)message+=" Objectifs ou contraintes à vérifier pour "+flagged.join(", ")+".";
-    const funding=show?`Hors réserve, ${euro(m.options.initial)} puis ${euro(m.options.monthly)}/mois. Placement net de ${percent(m.options.rate)} par an. Le patrimoine additionne le placement et la valeur nette de sortie.`:
-      "Le budget du foyer et le placement de l’épargne sont exclus de ce document.";
-    const note=`${funding} Les écarts sont calculés avant arrondi. Vérifier la faisabilité bancaire et le budget séparément.`;
+    const focus=m.focusIndex||1;
+    let message=show?c[focus].label+" vs A · "+Villa.spread(m,focus):"Gain immobilier hors placement.";
+    if(!valid)message="Écarts suspendus · fiscalité, foyer ou sortie.";
+    if(flagged.length)message+=" · Critères à vérifier pour "+flagged.join(", ");
+    const funding=show?`Hors réserve · ${euro(m.options.initial)} et ${euro(m.options.monthly)}/mois · placement net à ${percent(m.options.rate)}/an.`:
+      "Budget du foyer et placement exclus.";
+    const note=`${funding} Écarts avant arrondi. Financement à confirmer.`;
     const first=`
       <div class="hero"><div><div class="eyebrow">Investissement locatif &nbsp; / &nbsp; ${c.length} projets</div>
       <h1>${["","","Deux","Trois","Quatre"][c.length]} façons d’investir</h1>

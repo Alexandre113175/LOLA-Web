@@ -130,9 +130,9 @@ window.Arbitrages = (() => {
       <text x="360" y="240" text-anchor="middle">Rendement net annuel du placement</text></svg>`;
   }
   function interactive(m){
-    m.sensitivities=analyze(m);
+    m.sensitivities??=analyze(m);
     if(!m.sensitivities.length)return "";
-    return `<details id="rate-study"><summary>À quel taux le choix peut-il changer ?</summary>
+    return `<details id="rate-study"><summary>Sensibilité au placement</summary>
       ${m.sensitivities.map((s,i)=>`<section><b>${m.columns[i+1].label} − A &nbsp; · &nbsp; ${summary(s,m.columns[i+1].label)}</b>
         ${chart(s,m.columns[i+1].label)}</section>`).join("")}
       <p>Les portions sans courbe signalent un budget insuffisant. Test de 0 à 5 % net annuel, hors réserve et à hypothèses immobilières constantes. Aucun rendement garanti.</p></details>`;

@@ -79,15 +79,14 @@ window.Villa = (() => {
       <p>${a.gain>0 && d.flat.gain<0?"Le gain dépend d’une hausse du prix. ":""}${stressText}</p>`;
   }
 
-  const compareControls = (p,fmt) => {
+  const compareControls = (p) => {
     const available=Math.max(0,p.initial_liquidity-p.minimum_reserve);
-    return `<section id="vc-budget">
-      <div class="matrix-controls">
-        <button type="button" aria-controls="multi-options" aria-expanded="false" id="pick-projects">Projets</button>
-        <button type="button" aria-controls="edit-budget" aria-expanded="false" id="pick-budget">Budget et durée</button>
-        <button type="button" aria-controls="matrix-view" aria-expanded="false" id="pick-view">Affichage</button>
+    return `<section id="vc-budget" hidden aria-label="Réglages">
+      <div id="multi-options">
+        <label class="multi-pick">Référence<select id="multi-reference"></select></label>
+        <fieldset><legend>Alternatives · 3 maximum</legend><div id="multi-list"></div></fieldset>
       </div>
-      <div id="edit-budget" class="matrix-settings" hidden>
+      <div id="edit-budget">
         <div class="vc-settings">
           <label>Horizon (ans)<input id="vc-years" type="number" step="1" min="1" max="50" value="${p.horizon}"></label>
           <label>Capital hors réserve (€)<input id="vc-capital" type="number" min="0" step="any" value="${+available.toFixed(2)}"></label>
@@ -95,17 +94,18 @@ window.Villa = (() => {
           <label>Placement net (% / an)<input id="vc-rate" type="number" min="-99" max="100" step="any" value="${p.savings_rate}"></label>
           <label>Fiscalité<select id="vc-tax"><option value="keep">Selon les projets</option><option value="before">Avant impôt</option><option value="after">Après impôt</option></select></label>
         </div>
-        <p class="vc-note" id="vc-origin">Capital et plafond mensuel issus de A. Ces réglages restent propres à la comparaison.</p>
+        <p class="vc-note" id="vc-origin">Budget de la référence · hors réserve.</p>
         <label class="alignment"><input type="checkbox" id="align-matrix">
-          <span>Aligner sur A le foyer, les objectifs, les critères bancaires, la croissance et la sortie. Chaque projet garde son apport, son crédit et son régime fiscal.</span></label>
+          <span>Aligner foyer, objectifs, critères bancaires, croissance et sortie sur la référence</span></label>
       </div>
-      <div id="matrix-view" class="matrix-settings" hidden>
+      <div id="matrix-view">
         <div class="vc-switches">
           <label><input type="checkbox" id="vc-diff"> Différences seulement</label>
-          <label><input type="checkbox" id="vc-guide" checked> Lecture guidée</label>
+          <label><input type="checkbox" id="vc-compact"> Masquer la photo</label>
           <label><input type="checkbox" id="vc-public"> Masquer les identités</label>
         </div>
       </div>
+      <button id="vc-done" type="button">Terminé</button>
     </section>`;
   };
   function readBudget() {
@@ -144,80 +144,116 @@ window.Villa = (() => {
       row("Patrimoine à prix immobilier stable",(_,i)=>b.stable[i].wealth),
       row("Patrimoine si placement à 0 %",(_,i)=>b.zero[i].wealth)];
   }
-  function comparison(m,names) {
-    const {money,percent}=LolaApp.format, b=m.budget, mask=$("vc-public").checked;
-    const budget = budgetRows(m), r = m.rows;
-    const [headline,reason]=orientation(m);
-    // Les rubriques ne changent que la lecture. Le modèle et les exports gardent toutes les lignes.
-    const groups = [
-      ["Synthèse",[budget[0],budget[1],r[0],r[4],r[2],r[5],r[6]]],
-      ["Financement",[r[13],r[4],r[16],r[17],r[14],r[15],r[2],r[3],r[7]]],
-      ["Rendement",[r[0],r[1],r[5],r[11],r[10],r[12],r[9],r[8],r[18],r[6]]],
-      ["Patrimoine",budget],
-      ["Tout",[...budget,...r]]
+  // Les six lignes de lecture ne modifient jamais les données du classeur.
+  function essentials(m) {
+    const {money}=LolaApp.format;
+    const r=m.rows;
+    const effort=r[2].values.map(value=>Math.max(0,-value));
+    return [
+      {...budgetRows(m)[0],label:"Patrimoine final"},
+      r[0], {...r[4],label:"Apport"},
+      {label:"Effort mensuel",values:effort,cells:effort.map(n=>money(n))},
+      {...r[5],label:"TRI"}, {...r[6],label:"Rentable après"}
     ];
-    const rows = groups[4][1];
-    const shown=rows.filter(row=>!$("vc-diff").checked || new Set(row.cells).size>1);
-    const cols=m.columns.map((c,i)=>{
-      const flag=b.base[i].first!==null?"Budget insuffisant":!c.comparable?"Écart suspendu":
-        c.provisional||c.issues.length||!c.d.objectives.passed?"À vérifier":"Repères respectés";
-      const full=mask?"":esc(names[i]);
-      return `<th scope="col"><b>${c.label} ${full}</b><small>${esc(m.rows.find(r=>r.label==="Fiscalité").cells[i])}</small>
-        <span>${flag}</span></th>`;
-    });
-    const details = shown.map(row => {
-      const strong = row === budget[0] || row === r[0];
-      const cells = row.cells.map((v,i) => {
-        // La vacance en fraction de mois est exprimée en jours équivalents de 30 jours.
-        if (row === r[15] && !Number.isInteger(row.values[i]))
-          v = "≈ " + Math.round(30*row.values[i]) + " j";
-        else if (row === r[15]) v += " mois";
-        const value = row.values[i], ref = row.values[0];
-        const diff = row.unit.startsWith("%") && i && Number.isFinite(value) && Number.isFinite(ref)
-          ? Math.round((value-ref)*100) : 0;
-        const spread = diff ? `<small class="rate-gap" title="Écart avec A en points de base">${diff>0?"+":""}${diff} pb</small>` : "";
-        return `<td>${esc(v)}${spread}</td>`;
-      });
-      return `<tr data-row="${rows.indexOf(row)}" class="${strong?"vc-strong":""}"><th scope="row">${esc(row.label)}</th>${cells.join("")}</tr>`;
-    }).join("");
-    const view = groups.map(([label,items],i)=>`<button type="button" data-view-index="${i}" data-items="${items.map(row=>rows.indexOf(row)).join(" ")}" aria-controls="vc-matrix">${label}</button>`).join("");
-    const term=LolaApp.format.duration(m.horizon*12);
-    const recap=[term,money(m.options.initial),money(m.options.monthly)+"/mois",percent(m.options.rate)+" net",
-      $("vc-tax").value!=="keep" ? $("vc-tax").selectedOptions[0].textContent : "",
-      $("align-matrix").checked ? "Aligné sur A" : "", $("vc-diff").checked ? "Écarts seuls" : ""
-    ].filter(Boolean).join(" · ");
-    const pair = m.columns.length>2 ? `<div class="matrix-pair" role="group" aria-label="Projet à afficher face à A">
-        <span>A face à</span>${m.columns.slice(1).map(c=>`<button data-peer="${c.label}" type="button" aria-controls="vc-matrix">${c.label}</button>`).join("")}
-      </div>` : "";
-    return `<div class="matrix-recap"><span>Budget commun</span> ${esc(recap)}</div>
-      <div id="multi-reading" aria-live="polite" ${!$("vc-guide").checked?"hidden":""}>
-        <strong>${esc(headline)}</strong><span>${esc(reason)}</span>
-        ${pair ? '<strong class="pair-head"></strong><span class="pair-head"></span>' : ""}</div>
-      ${!$("vc-guide").checked && (!b.order.length) ? `<p class="matrix-caution">${esc(headline+" · "+reason)}</p>` : ""}
-      <div class="matrix-tabs" role="group" aria-label="Indicateurs à comparer">${view}</div>
-      <div class="matrix-mobile">
-        <select id="matrix-select" aria-label="Indicateurs à comparer">${groups.map(([name],i)=>`<option value="${i}">${name}</option>`).join("")}</select>
-        ${pair}
-      </div>
-      <div id="vc-matrix" tabindex="0" role="region" aria-label="Comparaison côte à côte">
-        <table><thead><tr><th scope="col">Sur ${term}<small>Référence A</small></th>${cols.join("")}</tr></thead>
-        <tbody>${details}<tr id="matrix-empty" hidden><td colspan="${cols.length+1}">Aucune différence dans cette rubrique.</td></tr></tbody></table>
-      </div>
-      <p class="rate-key">Écarts avec A en points de base · 100 pb = 1 point de pourcentage</p>
-      <div class="pair-tools" id="tools19">
-        <button id="multi-meeting">Présenter</button>
-        <button id="multi-xlsx">Excel</button><button id="multi-print">PDF · 2 pages</button>
-        <label class="vc-consent"><input type="checkbox" id="vc-export-budget"> Inclure le budget et la sensibilité</label>
-        ${m.columns.length>2 && b.valid?`<label id="focus-label">Graphique PDF <select id="focus19">${m.columns.slice(1).map((c,k)=>`<option value="${k+1}">${c.label} face à A</option>`).join("")}</select></label>`:""}
-      </div>
-      ${Arbitrages.interactive(m)}
-      <details class="vc-notes"><summary>Faisabilité et méthode</summary>
-      <p>${esc(m.warning)} Les écarts utilisent les valeurs avant arrondi. Les fractions de mois de vacance sont présentées en jours sur une base de 30 jours. Les taux marqués ≈ sont arrondis. Le classeur conserve les chiffres précis.</p>
-      <p>Les exports utilisent des lettres et excluent noms et revenus. Le budget et le placement exigent une sélection explicite.</p>
-      ${m.columns.map((c,i)=>`<p><b>${c.label}</b> · ${esc([...c.issues,...c.notes,...(c.d.inputs.afterTax ? FiscalDecision.checks(c.d.inputs,c.d.inputs.fiscal):[]),
-        ...(b.base[i].first!==null?["Besoin non couvert "+(b.base[i].first?"au mois "+b.base[i].first:"à l’achat")]:[])].join(" · ")||"Aucune alerte sur les critères testés.")}</p>`).join("")}
-      <p>Capital hors réserve moins apport, placé à ${percent(m.options.rate)} net annuel. En fin de mois, ajout du budget commun et du solde du bien, impôts inclus si actifs. Si le placement ne couvre plus le déficit, le patrimoine est suspendu. À terme s’ajoute la valeur nette du bien ou le produit net de vente. La réserve et les autres actifs sont exclus. Projection à taux constant, rendement non garanti. Le budget commun reste à confronter aux ressources réelles.</p></details>
-      `;
   }
-  return {esc,record,nextRecord,code,caption,context,balance,forecast,stress,compareControls,readBudget,orientation,budgetRows,comparison};
+
+  // La première colonne est la référence. Le bandeau suit la deuxième,
+  // même si une autre colonne présente le patrimoine le plus élevé.
+  function spread(m,index=1) {
+    const a=m.budget.base[0], b=m.budget.base[index];
+    if (!m.budget.valid) return "Écart suspendu";
+    if (a.first!==null || b.first!==null) return "Budget insuffisant";
+    const delta=b.wealth-a.wealth;
+    return Math.abs(delta)<.5 ? "0 €" : LolaApp.format.signed(delta);
+  }
+
+  function comparison(m,names) {
+    const anonymous=$("vc-public").checked, diffOnly=$("vc-diff").checked;
+    const {columns,rows:r,budget:b}=m;
+    const namesUsed=columns.map((c,i)=>anonymous?"Bien "+c.label:names[i]);
+    const labels=namesUsed.map((name,i)=>esc(namesUsed.indexOf(name)===namesUsed.lastIndexOf(name)
+      ?name:columns[i].label+" · "+name));
+    const regimes=new Set(columns.map(c=>c.d.inputs.afterTax));
+    const tax=regimes.size>1?"Fiscalités mixtes":regimes.has(true)?"Après impôt":"Avant impôt";
+    const base=budgetRows(m);
+    const groups=[
+      ["Acquisition et crédit",[13,4,16,17]],
+      ["Exploitation",[14,15,2,3,7,10]],
+      ["Fiscalité et rendement",[21,9,0,1,5,11,12]],
+      ["Revente",[20,18,6,8]],
+      ["Patrimoine",base],
+      ["Hypothèses",[19,22,23]]
+    ];
+    const renderRows=(items,technical=false)=>{
+      return items.map(x=>typeof x==="number"?r[x]:x)
+        .filter(row=>!diffOnly||new Set(row.values).size>1)
+        .map(row=>{
+          const cells=row.cells.map((cell,i)=>{
+            const val=row.values[i];
+            if(row===r[15])cell=Number.isInteger(val)?val+" mois":"≈ "+Math.round(val*30)+" j";
+            if(technical && row.unit?.startsWith("%") && Number.isFinite(val))
+              return `<td><abbr title="Taux avant arrondi à l’unité">${esc(cell)}</abbr></td>`;
+            return `<td>${esc(cell)}</td>`;
+          }).join("");
+          return `<tr class="${row.label.startsWith("Patrimoine final")?"vc-strong":""}"><th scope="row">${esc(row.label)}</th>${cells}</tr>`;
+        }).join("");
+    };
+    const count=columns.length+1;
+    const empty=`<tr><td colspan="${count}">Aucune différence</td></tr>`;
+    const all=groups.map(([name,items])=>{
+      const content=renderRows(items,true);
+      return content?`<tr class="vc-group"><th scope="rowgroup" colspan="${count}">${name}</th></tr>${content}`:"";
+    }).join("");
+    const cols=columns.map((c,i)=>`<th scope="col">
+      <div class="column-name"><b>${labels[i]}</b><select aria-label="${i?"Alternative "+c.label:"Référence"} · ${labels[i]}" data-col="${i}"></select></div>
+      <small class="col-ref" hidden>${c.label}${i?"":" · Référence"}</small></th>`).join("");
+    const flags=columns.map((c,i)=>{
+      const start=b.base[i].first;
+      const p=c.d.inputs;
+      const info=[...c.issues,...c.notes,...(p.afterTax?FiscalDecision.checks(p,p.fiscal):[])];
+      if (start!==null) info.unshift(start?"Budget insuffisant · mois "+start:"Budget insuffisant à l’achat");
+      if (c.provisional) info.push("Postes à confirmer");
+      if (!c.d.objectives.passed) info.push("Objectifs non atteints");
+      return info.length?`<li><b>${c.label} · ${labels[i]}</b><ul>${[...new Set(info)].map(s=>`<li>${esc(s)}</li>`).join("")}</ul></li>`:"";
+    }).join("");
+    const alerts=columns.flatMap((c,i)=>{
+      const first=b.base[i].first;
+      if(first!==null)return [labels[i]+" · Budget insuffisant "+(first?"au mois "+first:"à l’achat")];
+      if(!c.comparable)return [labels[i]+" · "+(c.d.inputs.sell!==columns[0].d.inputs.sell?"Sorties différentes":"Fiscalité ou foyers différents")];
+      const over=c.d.result.worst_effort-c.d.inputs.effort_target;
+      if(over>.5)return [labels[i]+" · Pic hors plafond de "+LolaApp.format.money(over)];
+      return [];
+    });
+    const study=Arbitrages.interactive(m);
+    return `<div id="multi-reading" aria-live="polite">
+        <span>Patrimoine à ${m.horizon} ${m.horizon===1?"an":"ans"}</span>
+        <strong class="${!b.valid||b.base.slice(0,2).some(x=>x.first!==null)?"no-gap":""}">${esc(spread(m))}</strong>
+        <div>${labels[1]} vs ${labels[0]}</div>
+      </div>
+      <div class="matrix-tabs" role="group" aria-label="Niveau de détail">
+        <button type="button" data-view-index="0" aria-controls="vc-short">Essentiel</button>
+        <button type="button" data-view-index="1" aria-controls="vc-long">Analyse détaillée</button>
+        <span>Budget égal · ${tax}${diffOnly?" · Écarts seuls":""}${$("align-matrix").checked?" · Aligné sur A":""}</span>
+      </div>
+      ${alerts.length?`<div class="vc-alerts" role="status">${alerts.join(" &nbsp; / &nbsp; ")}</div>`:""}
+      <div id="vc-matrix" tabindex="0" role="region" aria-label="Comparaison sur ${m.horizon} ${m.horizon===1?"an":"ans"}">
+        <table aria-label="Projets à budget commun">
+          <thead><tr><th scope="col"><span class="sr-only">Indicateur</span></th>${cols}</tr></thead>
+          <tbody id="vc-short">${renderRows(essentials(m))||empty}</tbody>
+          <tbody id="vc-long" hidden>${all||empty}</tbody>
+        </table>
+      </div>
+      <div class="vc-analysis" hidden>
+        ${study}
+        <details class="vc-notes"><summary>Faisabilité et hypothèses</summary>
+          ${flags?`<ul>${flags}</ul>`:""}
+          <p>${esc(m.warning)}</p>
+          <p>Effort mensuel · déficit moyen en année 1. Excédent éventuel dans le solde.</p>
+          <p>Patrimoine final · valeur de sortie et épargne placée, hors réserve.</p>
+          <p>Solde et budget versés en fin de mois. Taux constant, rendement non garanti.</p>
+          <p>Écarts calculés avant arrondi. Vacance · 30 jours par mois.</p>
+        </details>
+      </div>`;
+  }
+  return {esc,record,nextRecord,code,caption,context,balance,forecast,stress,compareControls,readBudget,orientation,budgetRows,comparison,essentials,spread};
 })();

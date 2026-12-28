@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V20.2.0
+   Web V23.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "20.2.0";
+  const VERSION = "23.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V20.2.0", title, fn);
+    const check = (title, fn) => test("Intégration V23.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2441,6 +2441,25 @@
       const d=Finance.analyze({...sample18,rent:0,sell:true,sale_fee:8,growth:-5});
       assert(!/NaN|Infinity/.test(Trajectoire.curve(d.result)) &&
         LolaProjects.sheetHTML(d).includes("non atteint sur"),"Seuil fictif");
+    });
+    check("V23 · Écart sur la référence affichée, indépendamment du classement",()=>{
+      const m={budget:{valid:true,base:[10000,10500,12000].map(wealth=>({wealth,first:null}))}};
+      assert(Villa.spread(m)===LolaApp.format.signed(500),"Écart hors paire");
+      assert(Villa.spread(m,2)===LolaApp.format.signed(2000),"Écart hors sélection PDF");
+    });
+    check("V23 · Aucun écart sur des budgets incompatibles ou insuffisants",()=>{
+      const m={budget:{valid:false,base:[{first:null,wealth:123},{first:0,wealth:null}]}};
+      assert(Villa.spread(m)==="Écart suspendu","Modes incompatibles");
+      m.budget.valid=true;
+      assert(Villa.spread(m)==="Budget insuffisant","Déficit à l’achat");
+    });
+    check("V23 · Six lignes, effort positif uniquement en déficit",()=>{
+      const m=LolaProjects.compareMany([sample18,{...sample18,rent:1900}]);
+      m.budget=Villa.forecast(m,{initial:120000,monthly:2000,rate:1});
+      m.rows[2].values=[-223.64,74.55];
+      const e=Villa.essentials(m);
+      assert(e.length===6 && e[3].values[0]===223.64 && e[3].values[1]===0,"Effort erroné");
+      assert(m.rows[2].values[1]===74.55 && m.rows.length===24,"Détail altéré");
     });
     check("V20.2 · Le bilan sépare les quatre valeurs et leurs légendes",()=>{
       const buttons=[...document.querySelectorAll("#secondary-results>button")];

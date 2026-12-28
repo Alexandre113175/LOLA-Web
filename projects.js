@@ -1,4 +1,4 @@
-/* LOLA V20.2.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V23.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -398,8 +398,13 @@ document.addEventListener("DOMContentLoaded", () => {
       rows: exportedRows(m).map(r=>[r.label, r.unit, ...r.values]), widths: [42,14,...m.columns.map(()=>24)],
     },...Arbitrages.sheets(m)],"Villa-Candia-comparaison");
   }
+  let stopCompareLayout;
   function hideMatrix() {
+    stopCompareLayout?.();
+    stopCompareLayout=null;
     library.classList.remove("vc-wide");
+    multi.classList.remove("without-picture");
+    multi.onkeydown=null;
     multi.hidden = true;
     matrix = null;
     multi.replaceChildren();
@@ -428,55 +433,122 @@ document.addEventListener("DOMContentLoaded", () => {
     library.classList.add("vc-wide");
     $("library-title").textContent = "Comparateur";
     multi.hidden = false;
-    multi.innerHTML = `<div class="matrix-bar">
-      <button id="multi-back" type="button">← Mes simulations</button>
+    multi.innerHTML = `<nav class="vc-nav" aria-label="Villa Candia">
+      <div class="vc-nav-inner">
+        <a class="vc-brand" href="./index.html"><svg viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8"/>
+        </svg>Villa Candia</a>
+        <button id="vc-menu" type="button" aria-controls="vc-links" aria-expanded="false" aria-label="Menu">
+          <svg width="25" height="22" viewBox="0 0 25 22" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h23M1 11h23M1 18h23"/></svg>
+        </button>
+        <div id="vc-links">
+          <button type="button" id="vc-return">${document.body.classList.contains("from-house")?"Simulateurs":"← LOLA"}</button>
+          <span aria-current="page">Comparer</span>
+          <button id="multi-back" type="button">Mes projets</button>
+          <button id="vc-documents" type="button" aria-expanded="false" aria-controls="tools19">Documents <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10"/></svg></button>
+        </div>
+      </div>
+    </nav>
+    <div class="vc-desk">
+      <section id="tools19" hidden aria-label="Documents">
+        <b id="vc-scope"></b>
+        <div class="doc-buttons">
+          <button id="multi-meeting" type="button">Présenter</button>
+          <button id="multi-print" type="button">PDF · 2 pages</button>
+          <button id="multi-xlsx" type="button">Excel</button>
+        </div>
+        <span>Exports anonymes · hors revenus</span>
+        <label class="vc-consent"><input type="checkbox" id="vc-export-budget">Inclure budget et sensibilité</label>
+        <label id="focus-label" hidden>Graphique PDF<select id="focus19"></select></label>
+      </section>
+      <div class="vc-caption"><h2>Comparateur</h2>
+        <button type="button" id="vc-settings" aria-expanded="false" aria-controls="vc-budget" aria-label="Réglages">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h12m4 0h4M2 12h4m4 0h12M2 18h10m4 0h6"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Réglages</span>
+        </button>
+      </div>
       ${Villa.compareControls(Finance.normalize(snapshot(chosen.id).inputs))}
-      </div>
-      <div class="vc-choose matrix-settings" id="multi-options" hidden>
-        <label class="multi-pick">Référence A<select id="multi-reference"></select></label>
-        <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset>
-      </div>
-      <div id="multi-note" role="status"></div><div id="multi-results"></div>`;
-    const ref = $("multi-reference");
-    let viewIndex = 0, peer = null;
-    function selectPeer(label) {
-      peer = label;
-      $("vc-matrix").dataset.peer = label;
-      // Sur téléphone le bilan doit porter sur les deux colonnes visibles.
-      const columns = [matrix.columns[0], matrix.columns.find(c=>c.label===label)];
-      const current = matrix.budget.valid
-        ? {columns, budget:Villa.forecast({columns},matrix.options)} : matrix;
-      const [headline,note] = Villa.orientation(current);
-      multi.querySelector("strong.pair-head").textContent = headline;
-      multi.querySelector("span.pair-head").textContent = note;
-      for (const btn of multi.querySelectorAll("button[data-peer]"))
-        btn.setAttribute("aria-pressed", String(btn.dataset.peer===label));
-    }
-    const triggers = multi.querySelectorAll(".matrix-controls button");
-    function togglePanel(source) {
-      for (const btn of triggers) {
-        const open = btn === source && btn.getAttribute("aria-expanded") !== "true";
-        btn.setAttribute("aria-expanded",String(open));
-        $(btn.getAttribute("aria-controls")).hidden = !open;
+      <div id="multi-note" role="status"></div><div id="multi-results"></div>
+    </div>`;
+    const ref=$("multi-reference");
+    let viewIndex=0;
+    const compact=matchMedia("(max-width:740px)");
+    let repaint;
+    const resize=()=>{ if (matrix && library.open) repaint?.(); };
+    compact.addEventListener("change",resize);
+    stopCompareLayout=()=>compact.removeEventListener("change",resize);
+    function openPanel(id,open) {
+      for(const key of ["vc-settings","vc-documents"]) {
+        const button=$(key), show=key===id && open;
+        button.setAttribute("aria-expanded",String(show));
+        $(button.getAttribute("aria-controls")).hidden=!show;
       }
     }
-    for (const btn of triggers) btn.onclick = () => togglePanel(btn);
+    function menu(show) {
+      $("vc-menu").setAttribute("aria-expanded",String(show));
+    }
+    $("vc-menu").onclick=()=>menu($("vc-menu").getAttribute("aria-expanded")!=="true");
+    $("vc-return").onclick=()=>library.close();
+    for (const id of ["vc-settings","vc-documents"]) {
+      $(id).onclick=()=>{
+        const open=$(id).getAttribute("aria-expanded")!=="true";
+        openPanel(id,open);
+        menu(false);
+        library.scrollTop=0;
+        if(id==="vc-documents" && open) $("multi-meeting").focus({preventScroll:true});
+      };
+    }
+    $("vc-done").onclick=()=>{
+      openPanel("",false);
+      $("vc-settings").focus();
+      library.scrollTop=0;
+    };
+    multi.onkeydown=e=>{
+      if(e.key!=="Escape")return;
+      if($("vc-menu").getAttribute("aria-expanded")==="true"){
+        menu(false);
+        $("vc-menu").focus();
+      }else if(!$("vc-budget").hidden||!$("tools19").hidden){
+        const back=$("vc-budget").hidden?($("vc-menu").offsetWidth?"vc-menu":"vc-documents"):"vc-settings";
+        openPanel("",false);
+        $(back).focus();
+      }else return;
+      e.preventDefault();
+    };
     function showView(idx) {
-      viewIndex = idx;
-      $("matrix-select").value = String(idx);
-      const nav = multi.querySelectorAll("[data-view-index]");
-      const body = $("vc-matrix").querySelector("tbody");
-      nav.forEach((button,i)=>button.setAttribute("aria-pressed",String(i===idx)));
-      let count = 0;
-      for (const row of body.querySelectorAll("[data-row]")) row.hidden = true;
-      for (const key of nav[idx].dataset.items.split(" ")) {
-        const row = body.querySelector('[data-row="'+key+'"]');
-        if (row) { row.hidden = false; body.append(row); count++; }
-      }
-      $("matrix-empty").hidden = count>0;
-      $("vc-matrix").scrollTop = 0;
-      multi.querySelector(".rate-key").hidden=!body.querySelector("tr:not([hidden]) .rate-gap");
+      viewIndex=idx;
+      for(const el of multi.querySelectorAll("[data-view-index]"))
+        el.setAttribute("aria-pressed",String(Number(el.dataset.viewIndex)===idx));
+      $("vc-short").hidden=idx!==0;
+      $("vc-long").hidden=idx===0;
+      for(const el of multi.querySelectorAll(".vc-analysis,.col-ref"))el.hidden=idx===0;
+      $("vc-matrix").scrollTop=0;
     }
+    // Changer un en-tête échange les colonnes si le bien est déjà sélectionné.
+    // Les identifiants restent locaux, aucun projet enregistré n’est modifié.
+    function bindColumns(active) {
+      const anonymous=$("vc-public").checked;
+      for(const select of multi.querySelectorAll("select[data-col]")){
+        const idx=Number(select.dataset.col);
+        if(anonymous) { select.hidden=true; continue; }
+        for(const item of items){
+          select.add(new Option(item.name,item.id));
+        }
+        select.value=active[idx];
+        select.onchange=()=>{
+          const next=[...active], other=next.indexOf(select.value);
+          if(other>=0)next[other]=next[idx];
+          next[idx]=select.value;
+          ref.value=next[0];
+          previous=ref.value;
+          selected.clear();
+          next.slice(1).forEach(id=>selected.add(id));
+          $("vc-origin").textContent="Budget et durée conservés.";
+          choices();
+          (multi.querySelector(`[data-col="${idx}"]`)||$("vc-settings")).focus({preventScroll:true});
+        };
+      }
+    }
+
     for (const item of items) ref.add(new Option(item.name,item.id));
     ref.value = chosen.id;
     const selected = new Set(items.filter(x=>x.id !== chosen.id).slice(0,3).map(x=>x.id));
@@ -500,8 +572,10 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const input of list.querySelectorAll("input")) input.disabled = !input.checked && selected.size >= 3;
       const active = [ref.value, ...selected];
       const names = active.map(id=>items.find(x=>x.id===id).name);
-      $("pick-projects").textContent = "Projets · " + active.length;
-      $("pick-projects").hidden = $("vc-public").checked;
+      $("multi-options").hidden=$("vc-public").checked;
+      $("vc-documents").disabled=true;
+      $("vc-export-budget").checked=false;
+      $("focus-label").hidden=true;
       try {
         const copies = active.map(id => snapshot(id));
         const originals = copies.map(item=>item.inputs);
@@ -535,27 +609,35 @@ document.addEventListener("DOMContentLoaded", () => {
         if (aligned) matrix.warning = "Budget, critères bancaires, effort cible, rendement cible, croissance et sortie alignés sur A. " + matrix.warning;
         const m = matrix;
         $("multi-note").textContent = "";
-        host.innerHTML=Villa.comparison(m,names);
-        for (const btn of host.querySelectorAll("[data-view-index]"))
-          btn.onclick = () => showView(Number(btn.dataset.viewIndex));
-        $("matrix-select").onchange = e=>showView(Number(e.target.value));
-        showView(viewIndex);
-        if (m.columns.length>2) {
-          const leader=m.budget.order[0]?.label;
-          selectPeer(m.columns.some(c=>c.label===peer)?peer:leader && leader!=="A"?leader:"B");
-          for (const btn of multi.querySelectorAll("button[data-peer]"))
-            btn.onclick=()=>selectPeer(btn.dataset.peer);
-        }
-        Trajectoire.roundRates(host);
-        $("pick-view").textContent = $("vc-public").checked ? "Anonyme" : $("vc-diff").checked ? "Écarts" : "Affichage";
-        if($("focus-label")) $("focus-label").hidden=true;
-        $("vc-export-budget").onchange=e=>{
-          m.includeBudget=e.target.checked;
-          if($("focus-label"))$("focus-label").hidden=!m.includeBudget;
+        // Seule la vue change au redimensionnement. Documents et calculs
+        // portent sur la sélection complète, indiquée dans Documents.
+        m.sensitivities=Arbitrages.analyze(m);
+        repaint=()=>{
+          let shown=m;
+          if(compact.matches && active.length>2){
+            const columns=m.columns.slice(0,2);
+            const rows=m.rows.map(r=>({...r,values:r.values.slice(0,2),cells:r.cells.slice(0,2)}));
+            shown={...m,columns,rows,budget:Villa.forecast({columns},options),
+              sensitivities:m.sensitivities.slice(0,1),warning:"Vue A et B · exports sur "+active.length+" projets."};
+          }
+          host.innerHTML=Villa.comparison(shown,names.slice(0,shown.columns.length));
+          for (const btn of host.querySelectorAll("[data-view-index]"))
+            btn.onclick = () => showView(Number(btn.dataset.viewIndex));
+          bindColumns(active);
+          showView(viewIndex);
+          Trajectoire.roundRates($("vc-short"));
         };
+        repaint();
         const privacy=$("vc-public").checked;
-        if (privacy) $("multi-options").hidden=true;
-        if(privacy) $("vc-export-budget").closest("label").hidden=true;
+        $("vc-documents").disabled=false;
+        $("vc-scope").textContent="Tous les projets · "+active.length;
+        $("vc-export-budget").closest("label").hidden=privacy;
+        $("focus19").replaceChildren();
+        for(const c of m.columns.slice(1))$("focus19").add(new Option(c.label+" face à A",String(m.columns.indexOf(c))));
+        $("vc-export-budget").onchange=()=>{
+          m.includeBudget=!privacy && $("vc-export-budget").checked;
+          $("focus-label").hidden=!m.includeBudget||!m.budget.valid||active.length<3;
+        };
         $("multi-xlsx").onclick = guard(()=>exportMatrix(m));
         $("multi-print").onclick = printDocument;
         $("multi-meeting").onclick=guard(()=>VillaMeeting.start(
@@ -565,6 +647,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if($("focus19")) $("focus19").onchange=e=>m.focusIndex=Number(e.target.value);
       } catch (e) {
         matrix = null;
+        $("vc-documents").disabled=true;
         $("multi-note").textContent = e.message;
       }
     }
@@ -576,7 +659,6 @@ document.addEventListener("DOMContentLoaded", () => {
         box.type = "checkbox";
         box.checked = selected.has(item.id);
         box.onchange = () => {
-          peer=null;
           if (box.checked) selected.add(item.id);
           else selected.delete(item.id);
           update();
@@ -591,22 +673,27 @@ document.addEventListener("DOMContentLoaded", () => {
       if(e.target.type!=="number")return;
       clearTimeout(pending);
       matrix=null;
+      $("vc-documents").disabled=true;
       $("multi-results").replaceChildren();
       $("multi-note").textContent="Mise à jour des résultats…";
       pending=setTimeout(()=>{if(list.isConnected)update();},230);
     };
-    $("vc-budget").onchange = () => {
+    $("vc-budget").onchange = e => {
+      if(e.target.id==="vc-compact"){
+        multi.classList.toggle("without-picture",e.target.checked);
+        return;
+      }
+      if(e.target.closest("#multi-options"))return;
       clearTimeout(pending);
-      $("vc-origin").textContent="Hypothèses communes de la séance, hors réserve. Les copies sont inchangées.";
+      $("vc-origin").textContent="Réglages propres à la comparaison.";
 
       update();
     };
     let previous = ref.value;
     ref.onchange = () => {
       if (selected.delete(ref.value)) selected.add(previous);
-      peer=null;
       previous = ref.value;
-      $("vc-origin").textContent="Référence modifiée. Les enveloppes et l’horizon saisis sont conservés.";
+      $("vc-origin").textContent="Budget et durée conservés.";
       choices();
     };
     $("multi-back").onclick = () => {
@@ -617,7 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     choices();
     library.scrollTop = 0;
-    $("pick-projects").focus({preventScroll:true});
+    $("vc-settings").focus({preventScroll:true});
   }
   $("multi-mode").onclick = guard(openMatrix);
   function openComparator(){
@@ -1449,7 +1536,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V20.2.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V23.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
