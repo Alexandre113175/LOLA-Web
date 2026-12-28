@@ -17,14 +17,14 @@
     #vc-context:not([hidden]) {display:block;padding:17px 0 0}
     #main-content #page-project {padding-top:15px}
     #main-content #page-summary>.intro,#main-content #page-analysis>.intro {padding:16px 0}
-    #main-content #page-analysis:not([hidden]):not(:has([data-analysis=strategy].active)):not(:has(#empty-analysis:not([hidden]))) {
+    #main-content #page-analysis:not([hidden]):not(:has(#empty-analysis:not([hidden]))) {
       display:grid;grid-template-columns:212px minmax(0,1fr);column-gap:26px;align-items:start}
     #main-content #page-analysis > * {min-width:0;grid-column:2}
     #main-content #page-analysis > .intro {grid-column:1/-1}
-    #main-content #page-analysis:not(:has([data-analysis=strategy].active)):not(:has(#empty-analysis:not([hidden]))) .topic-line {
+    #main-content #page-analysis:not(:has(#empty-analysis:not([hidden]))) .topic-line {
       grid-column:1;grid-row:2/12;align-self:start;position:sticky;top:88px;max-height:calc(100dvh - 106px);overflow:auto;
       display:block;padding:0 6px 6px 0}
-    #page-analysis:not(:has([data-analysis=strategy].active)):not(:has(#empty-analysis:not([hidden]))) #topics nav.analysis-navigation {
+    #page-analysis:not(:has(#empty-analysis:not([hidden]))) #topics nav.analysis-navigation {
       grid-template-columns:1fr;gap:12px;padding:15px 12px}
     #main-content #topics nav .analysis-group button {min-height:42px;padding:8px 10px;text-align:left}
     #main-content #topics nav .analysis-group strong {font-size:21px;padding-bottom:4px}

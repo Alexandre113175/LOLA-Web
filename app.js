@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V19.0.0
+ Web V20.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -1165,11 +1165,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function preserveEdits(root, render) {
     const edits = [...root.querySelectorAll("input,select")].filter((e) => e.id && e.dataset.editing);
-    const opened = [...root.querySelectorAll("details")].map((d) => d.open);
+    // Les volets fiscaux peuvent apparaître et disparaître. Un index de liste
+    // rouvrirait le volet voisin lorsque le mode fiscal change.
+    const key = d => d.id || [
+      d.parentElement.closest("[id]")?.id, d.className,
+      d.querySelector("summary")?.textContent.trim()
+    ].join("|");
+    const opened = new Set([...root.querySelectorAll("details[open]")].map(key));
     render();
-    root.querySelectorAll("details").forEach((d, i) => {
-      if (opened[i]) d.open = true;
-    });
+    for (const detail of root.querySelectorAll("details"))
+      if (opened.has(key(detail))) detail.open = true;
     for (const el of edits) {
       const field = $(el.id);
       if (field) {
@@ -2428,7 +2433,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ];
       const horizon = duration(p.horizon * 12);
       const scope = p.sell ? "sur les loyers et la vente" : "sur les loyers, sans vente";
-      html("impact", `<details>
+      html("impact", `<details id="cap-impact">
         <summary><span>Effet fiscal · ${escape(Fiscality.label(p.fiscal))}</span>${taxDelta(a)}</summary>
         <div id="tax-glance">${taxGlance(a)}</div>
         <div class="tax-breakdown">
@@ -2569,10 +2574,11 @@ document.addEventListener("DOMContentLoaded", () => {
     $("lead-personal").hidden = !knowsBudget;
     if (knowsBudget) renderPersonal();
     else html("personal-statement", "");
-    $("personal-statement").closest(".detail-panel").hidden = !knowsBudget;
+    $("personal-statement").closest(".cap-deep").hidden = !knowsBudget;
     $("missing-budget").hidden = knowsBudget;
     renderFunding();
     window.Candia?.summary(analysis, pending, knowsBudget);
+    Trajectoire.update(analysis);
     requestCharts();
   }
   function renderAcquisition() {
@@ -3685,8 +3691,8 @@ document.addEventListener("DOMContentLoaded", () => {
         [...warnings, "Classement suspendu en attendant la validation du financement."],
         "Financement à vérifier",
       );
+    $("strategy-reading").innerHTML=winnerContent;
     const content = `
-      ${winnerContent}
       ${chapter(
         "01",
         "Patrimoine final",
@@ -4232,7 +4238,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V19.0.0");
+  text("app-version", "V20.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

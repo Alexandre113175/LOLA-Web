@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V19.0.0
+   Web V20.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "19.0.0";
+  const VERSION = "20.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V19.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V20.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2408,6 +2408,44 @@
       assert(dossier.rev===1 && b.rev===2 && b.ref===dossier.ref && c.ref!==b.ref,"Version erronée");
     });
     const offer19={price:100000,rent:600,years:20,horizon:2,equity:25000,rate:0};
+    check("V20 · Huit analyses dans le même cadre",()=>{
+      assert(document.querySelector("#page-analysis > #page-strategy") &&
+        document.querySelectorAll("#topics button").length===8,"Navigation dissociée");
+    });
+    check("V20 · Même tracé mensuel sur la fiche et dans le simulateur",()=>{
+      const d=Finance.analyze({...sample18,horizon:2});
+      const plot=Trajectoire.curve(d.result);
+      const points=plot.match(/points="([^"]+)"/)[1].split(" ");
+      assert(points.length===25 && LolaProjects.sheetHTML(d).includes(plot),"Tracé incohérent");
+    });
+    check("V20 · Trajectoire sur deux ans avec frais de sortie",()=>{
+      const d=Finance.analyze({price:100000,rent:500,equity:100000,notary:0,
+        rate:0,growth:0,rent_growth:0,years:10,sell:true,sale_fee:5,horizon:2});
+      const tab=VillaDocs.catalog(d).find(x=>x.id==="path").tabs[0];
+      assert(tab.rows.length===3,"Achat et deux anniversaires attendus");
+      close(tab.rows[0][6],-5000);
+      close(tab.rows[1][6],1000);
+      close(tab.rows[2][5],12000);
+      close(tab.rows[2][6],7000);
+      close(tab.rows[2][7],7000);
+    });
+    check("V20 · Détention sans vente, sans soustraction des frais de cession",()=>{
+      const d=Finance.analyze({price:100000,rent:500,equity:100000,notary:0,
+        growth:0,rate:0,horizon:1,sale_fee:5,sell:false});
+      const tab=VillaDocs.catalog(d).find(x=>x.id==="path").tabs[0];
+      close(tab.rows[1][3],100000);
+      close(tab.rows[1][6],6000);
+      assert(LolaProjects.sheetHTML(d).includes("Gain sans revente"),"Conservation absente");
+    });
+    check("V20 · Vente improbable, absence de seuil et série finie",()=>{
+      const d=Finance.analyze({...sample18,rent:0,sell:true,sale_fee:8,growth:-5});
+      assert(!/NaN|Infinity/.test(Trajectoire.curve(d.result)) &&
+        LolaProjects.sheetHTML(d).includes("non atteint sur"),"Seuil fictif");
+    });
+    check("V20 · Une seule réponse visible et un seul repère de navigation",()=>{
+      assert(document.querySelectorAll("#summary-navigation [aria-current]").length===1 &&
+        document.querySelectorAll("#cap-questions > section:not([hidden])").length===1,"Ouverture multiple");
+    });
     check("V19 · Offre à valeur initiale constante",()=>{
       const v=VillaMeeting.trial(offer19,{price:90000});
       close(v.market,100000);

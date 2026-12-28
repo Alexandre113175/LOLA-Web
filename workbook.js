@@ -65,7 +65,7 @@ window.LolaWorkbook = (() => {
       <mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>
       <pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
       <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
-      <headerFooter><oddFooter>&amp;LVilla Candia · LOLA · V19&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
+      <headerFooter><oddFooter>&amp;LVilla Candia · LOLA · V20&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
   }
 
   function create(sheets) {

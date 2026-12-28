@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function editFrom(link) {
     const key = link.dataset.edit;
-    const origin = link.closest("#preview, #decision, #provisional, #empty-project, #project-identity, .financial-section");
+    const origin = link.closest("#preview, #decision-more, #decision, #provisional, #empty-project, #project-identity, .financial-section");
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);
@@ -77,18 +77,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const contents = e.target.closest("[data-contents]");
     if (contents) {
       const current = links.find((el) => el.dataset.scroll === contents.dataset.contents);
-      if (current) { $("chapters").open = true; reveal(current); }
+      if (current) reveal(current);
       return;
     }
     const link = e.target.closest("[data-scroll]");
     if (!link) return;
+    const external = !link.closest("#summary-navigation");
     if (app.state.page !== "summary") app.showPage("summary", false);
     const section = $(link.dataset.scroll);
-    // Le sommaire de bureau peut occuper deux lignes. Mesurer sa vraie
-    // hauteur pour que le titre et la rubrique active correspondent.
-    alignSummary();
-    reveal(section, "start");
-    requestProgress();
+    if (!section) return;
+    const nav = $("summary-navigation");
+    const bounds = nav.getBoundingClientRect();
+    if (external) reveal(nav, "start");
+    else if (bounds.top < mast.offsetHeight || bounds.bottom > innerHeight / 2)
+      nav.scrollIntoView({ block: "start", behavior: "instant" });
   });
   document.addEventListener("keydown", (e) => {
     if (
@@ -110,41 +112,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
   });
   const links = [...$("summary-navigation").querySelectorAll("button")];
-  const summaryMenu = document.querySelector(".dashboard-navigation");
-  function alignSummary() {
-    const sticky = getComputedStyle(summaryMenu).position === "sticky";
-    const offset = sticky ? summaryMenu.offsetHeight : 0;
-    $("page-summary").style.setProperty("--summary-offset", offset + "px");
-  }
-  if (window.ResizeObserver) new ResizeObserver(alignSummary).observe(summaryMenu);
-  let pending = false;
-  function requestProgress() {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
-      if (app.state.page !== "summary") return;
-      const nav = document.querySelector(".dashboard-navigation");
-      const top = getComputedStyle(nav).position === "sticky" ? nav.getBoundingClientRect().bottom + 30 : 30 + mast.getBoundingClientRect().bottom;
-      const current =
-        links.filter((b) => $(b.dataset.scroll).getBoundingClientRect().top <= top).pop() || links[0];
-      $("current-chapter").textContent = current.textContent.trim();
-      for (const b of links) {
-        b.classList.toggle("active", b === current);
-        if (b === current) b.setAttribute("aria-current", "location");
-        else b.removeAttribute("aria-current");
-      }
-      $("reading-progress").firstElementChild.style.width =
-        Math.min(100, (scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * 100) +
-        "%";
-    });
-  }
-  window.addEventListener("scroll", requestProgress, { passive: true });
-  window.addEventListener("resize", requestProgress);
-  new MutationObserver(requestProgress).observe($("page-summary"), {
-    attributes: true,
-    attributeFilter: ["hidden"],
-  });
   function format(v) {
     const s = v.replace(/\s/g, "").replace(".", ",");
     const m = s.match(/^(-?)(\d*)(,\d*)?$/);

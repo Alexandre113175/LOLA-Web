@@ -76,6 +76,16 @@ window.VillaDocs = (() => {
       ["Fiscalité","Barème 2026 sur revenus 2025, figé"," "],
       ["Références Service Public","F1991, F32744, F10864, F1419"," "]
     ),mode+". Détention directe en métropole. Vérifier les justificatifs, la fiscalité et le financement.",[38,53,14]);
+    const series=LolaStudio.seriesOf(a);
+    const path=article("Trajectoire","Trajectoire du gain net",
+      ["An","Valeur","Dette","Sortie nette","Solde annuel","Solde cumulé","Gain net","Prix stable¹"],
+      [[0,a.market,a.debt,a.initial_exit,0,0,series[0],d.flat.initial_gain],
+        ...years.map((y,i)=>[y.year,y.value,y.remaining,y.terminal,y.cashflow,
+          y.gain-y.terminal+a.equity,series[12*(i+1)],d.flat.annual[i]?.gain])],
+      note+" ¹ Gain du projet à prix stable. Sortie selon le mode choisi. Les soldes excluent la sortie et l’apport.",[8,17,17,19,19,19,18,18]);
+    const split=Notaire.estimate(p.price,p.feeGuide);
+    if(split && split.total===a.notary)finance.rows.splice(2,0,...rows(
+      ["dont taxes et contributions",split.taxes],["dont émolument de vente HT",split.fee],["dont formalités et débours",p.feeGuide.costs]));
     const list=[
       ["decision","Fiche de décision","Synthèse et dépenses mensuelles",[summary,expenses]],
       ["finance","Plan de financement","Coût, apport, emprunt et assurance",[finance]],
@@ -83,6 +93,7 @@ window.VillaDocs = (() => {
       ["flows","Flux de trésorerie","Recettes et dépenses année par année",[flows]],
       ["tax","Annexe fiscale","Base, IR, prélèvements et cession",fiscal],
       ["stress","Analyse de sensibilité","Effet d’une variation de prix, de loyer ou de vacance",[stress]],
+      ["path","Trajectoire du gain","Dette, valeur de sortie et gain à prix stable par année",[path]],
       ["method","Hypothèses et méthode","Paramètres et conventions du calcul",[method]]
     ];
     if(privateMode) list.push(["private","Budget privé","Revenus et liquidités du foyer · confidentiel",[
@@ -92,9 +103,70 @@ window.VillaDocs = (() => {
         ["Liquidités après apport",h.remaining_liquidity],["Réserve cible",p.minimum_reserve],
         ["Endettement estimé",d.borrowing.debt_ratio,"%"]), "Document privé. Ne pas transmettre sans vérification.",[42,25,18])]]);
     return list.map(([id,title,sub,tabs])=>({id,title,sub,tabs:tabs.map(t=>({...t,
-      title:t.title.replace(/^LOLA +\//,"Villa Candia / LOLA /"),note:t.note+" · V19 · "+stamp()}))}));
+      title:t.title.replace(/^LOLA +\//,"Villa Candia / LOLA /"),note:t.note+" · V20 · "+stamp()}))}));
   }
 
+  // Exports propres à la vue active. Ils utilisent le dernier calcul validé à l’écran.
+  function context(d,key){
+    const state=app().state, a=d.result, p=d.inputs;
+    const note=(p.afterTax?Fiscality.label(p.fiscal)+" · après impôt":"Avant impôt")+
+      " · "+p.horizon+" ans · "+(p.sell?"Revente":"Conservation")+" · V20 · "+stamp();
+    const scenarios=(title,pairs,detail)=>article("Variantes",title,
+      ["Hypothèse","Gain net","Écart","Solde / mois an 1","Pic mensuel","Impôt¹","TRI (%)","VAN"],
+      pairs.map(([label,r])=>r?[label,r.gain,r.gain-a.gain,r.cf_month,r.worst_effort,
+        p.afterTax?r.taxTotal:null,r.irr,r.van]:[label,"Indisponible",null,null,null,null,null,null]),
+      note+". ¹ Impôts cumulés du projet si activés. "+detail,[36,16,15,20,16,16,14,16]);
+    if(key==="scenarios"){
+      const pairs=LolaScenarios.exportRows();
+      if(pairs.length)return scenarios("Scénarios testés",[["Projet",a],...pairs],"Ensemble combine les hypothèses saisies.");
+    }
+    if(key==="risk" && state.riskResult){
+      const pairs=LolaScenarios.stressRows(d,state.riskResult).map(x=>[x.label.replace("¹",""),x.a]);
+      return scenarios("Résistance aux chocs",pairs,$("risk-outlook").querySelector("small")?.textContent||"");
+    }
+    if(key==="optimization" && state.optimizationResult?.length){
+      const {money,percent}=app().format;
+      const tests=state.optimizationResult.map(v=>{
+        const c=v.changes;
+        const t="price" in c?money(c.price):"rent" in c?money(c.rent)+" HC":"rate" in c?percent(c.rate):
+          "years" in c?c.years+" ans":money(v.equity);
+        return [v.label,t,v.delta_cashflow,v.delta_van,v.van,v.delta_equity];
+      });
+      return article("Leviers","Négociation",["Levier","Hypothèse","Écart / mois an 1","Écart VAN","VAN","Écart d’apport"],tests,
+        note+". Leviers validés, valeur de marché constante pour le prix. Hors simulation ponctuelle d’offre.",[30,22,22,20,20,20]);
+    }
+    if(key==="strategy" && state.strategyResult && state.residence.price && p.price){
+      const c=state.strategyResult,A=c.strategies.A,B=c.strategies[c.alternative_key];
+      const data=(name,get)=>[name,get(A),get(B)];
+      return article("Résidence","Résidence principale",["À ressources égales","RP immédiate",B.name],[
+        data("Capital commun",()=>c.initial),data("Budget commun / mois",()=>c.budget),
+        data("Apport initial",x=>x.acquisition[0]),data("Coût net / mois an 1",x=>x.monthly_first_year),
+        data("Patrimoine immobilier net",x=>x.final_property),data("Placement",x=>x.feasible?x.final_portfolio:null),
+        data("Patrimoine final",x=>x.feasible?x.final_wealth:null),data("Réserve respectée",x=>x.feasible?"Oui":"Non")
+      ],note+". Confidentiel. Derniers paramètres validés. Comparaison indicative sous réserve du financement.",[40,25,42]);
+    }
+    return null;
+  }
+
+  function openAnalysis(){
+    if(!app().applySettings())return;
+    const key=app().state.analysis;
+    const groups={
+      funding:["finance","credit"], accounts:["flows","path"], performance:["path","flows","stress"],
+      sale:["path","tax"], optimization:["study","finance"], risk:["study","stress"],
+      scenarios:["study","stress"], strategy:["study"]
+    };
+    open(null,key==="strategy",{key,ids:groups[key]||["path"],title:$("analysis-title").textContent});
+  }
+
+  function clientSheet(d) {
+    const tpl=document.createElement("template");
+    tpl.innerHTML=LolaProjects.sheetHTML(d);
+    tpl.content.querySelectorAll(".sheet-local,.expense-period").forEach(x=>x.remove());
+    tpl.content.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
+    tpl.content.querySelectorAll(".sheet-index").forEach((x,i)=>x.textContent=" · "+(i+1)+"/2");
+    return tpl.innerHTML;
+  }
   function table(t) {
     const line=(r,tag)=>"<tr>"+r.map(v=>`<${tag}>${esc(printable(v))}</${tag}>`).join("")+"</tr>";
     return `<section class="vc-page"><header>Villa Candia &nbsp; / &nbsp; LOLA</header>
@@ -108,29 +180,24 @@ window.VillaDocs = (() => {
     paper.replaceChildren();
     for(const entry of selection) {
       if(entry.id!=="decision")paper.insertAdjacentHTML("beforeend",entry.tabs.map(table).join(""));
-      else {
-        const tpl=document.createElement("template");
-        tpl.innerHTML=LolaProjects.sheetHTML(d);
-        tpl.content.querySelectorAll(".sheet-local,.expense-period").forEach(x=>x.remove());
-        tpl.content.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
-        tpl.content.querySelectorAll(".sheet-index").forEach((x,i)=>x.textContent=" · "+(i+1)+"/2");
-        paper.append(tpl.content);
-      }
+      else paper.insertAdjacentHTML("beforeend",clientSheet(d));
     }
     document.documentElement.classList.add("print-sheet-only","print-villa");
     window.print();
   }
   window.addEventListener("afterprint",()=>document.documentElement.classList.remove("print-villa"));
   const fileCSS="body{font:15px/1.5 system-ui;color:#302821;margin:5%;font-variant-numeric:tabular-nums}header{border-bottom:1px solid #bca88f;padding:12px 0}h2{font:32px Georgia}p{font-size:.9em}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:right;border-bottom:1px solid #ddd}tr>*:first-child{text-align:left}th{background:#f5f2eb}tr{break-inside:avoid}section+section{break-before:page;margin-top:3em}@media print{body{font-size:9pt;margin:0}td,th{padding:4pt}section+section{margin-top:0}}";
-  async function bundle(selection){
+  const offlineCSS=`.sheet-brand,.sheet-totals,.paper-kpis,.paper-hero,.sheet-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1em}.sheet-brand{display:flex;justify-content:space-between}.paper-hero{background:#30271f;color:white;align-items:center;padding:1.2em;border-radius:12px;print-color-adjust:exact}.paper-hero b{display:block;font:3em Georgia}.paper-hero .cap-chart{color:white}.paper-target{margin-top:1em}.paper-kpis,.sheet-totals{grid-template-columns:repeat(4,1fr)}.sheet-totals{grid-template-columns:repeat(3,1fr)}dd{margin:0;font-weight:bold}.sheet-grid dl div{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}.sheet-grid h3{margin:0}.sheet-equation{background:#f7f4ed;padding:1em}.sheet-terms{font-size:.92em}.expense-scroll{overflow:auto}section section+section{break-before:auto;margin-top:0}.sheet-page+.sheet-page{break-before:page}@media print{@page{size:A4;margin:13mm}body{font-size:9pt}}@media screen and (max-width:680px){.sheet-grid,.paper-hero{grid-template-columns:1fr}.paper-kpis,.sheet-totals{grid-template-columns:1fr 1fr}}`;
+  const confidential=s=>s.id==="private"||s.confidential;
+  async function bundle(selection,d){
     const files={};
     for(const [i,s] of selection.entries()){
-      files[(i+1)+"-"+s.id+".html"]='<!doctype html><html lang="fr"><meta charset="utf-8"><title>Villa Candia · '+esc(s.title)+'</title><style>'+fileCSS+'</style><body>'+s.tabs.map(table).join("")+"</body></html>";
+      files[(i+1)+"-"+s.id+".html"]='<!doctype html><html lang="fr"><meta charset="utf-8"><title>Villa Candia · '+esc(s.title)+'</title><style>'+fileCSS+offlineCSS+'</style><body>'+(s.id==='decision'?clientSheet(d):s.tabs.map(table).join(""))+"</body></html>";
     }
     files["Villa-Candia.xlsx"]=new Uint8Array(await LolaWorkbook.create(selection.flatMap(x=>x.tabs)).arrayBuffer());
     const link=document.createElement("a");
     link.href=URL.createObjectURL(LolaWorkbook.archive(files).slice(0,undefined,"application/zip"));
-    link.download="Villa-Candia-LOLA-"+(selection.some(s=>s.id==="private")?"PRIVE-":"")+"V19.zip";
+    link.download="Villa-Candia-LOLA-"+(selection.some(confidential)?"PRIVE-":"")+"V20.zip";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
@@ -142,19 +209,25 @@ window.VillaDocs = (() => {
     el.scrollTop=0;
     $("vc-title").focus({preventScroll:true});
   }
-  function open(saved=null,privateMode=false) {
+  function open(saved=null,privateMode=false,focus=null) {
     if(!saved && !app().applySettings())return;
     const data=saved||app().projectData();
     const d=Finance.analyze(data.inputs);
     const has=!!d.inputs.price;
     const list=has?catalog(d,privateMode):[];
-    show("Documents",`
+    const study=has && focus && (privateMode||focus.key!=="strategy") ? context(d,focus.key):null;
+    if(study)list.unshift({id:"study",title:study.title.split("·").at(-1).trim(),sub:"Détail de l’analyse en cours",tabs:[study],confidential:focus.key==="strategy"});
+    const available=focus?.ids.filter(id=>list.some(x=>x.id===id&&x.tabs.length));
+    const selectedIds=focus?available:["decision"];
+    show(focus?"Exporter · "+focus.title:"Documents",`
       <p class="vc-note">${has?esc([Villa.code(data.dossier),Villa.caption(d.inputs)].filter(Boolean).join(" · ")):"Saisissez un prix ou ouvrez une simulation pour préparer un dossier."}</p>
       ${data.taxNotice?`<p class="vc-note" role="alert">${esc(data.taxNotice)}</p>`:""}
       ${has?`<div class="vc-tabs"><button id="vc-client" aria-pressed="${!privateMode}">Dossier client</button>
         <button id="vc-private" aria-pressed="${privateMode}">Travail privé</button></div>
-        <p class="vc-note">${privateMode?"Le budget privé inclut les revenus. Cochez-le uniquement pour votre usage.":"Sans noms, adresse ni revenus du foyer. Les résultats fiscaux restent visibles."}</p>
-        <div id="vc-list">${list.map((x,i)=>`<div class="vc-line"><label><input type="checkbox" value="${x.id}" ${!i?"checked":""} ${!x.tabs.length?"disabled":""}>
+        <p class="vc-note">${privateMode?"Le budget et les comparaisons de résidence sont confidentiels. Vérifiez la sélection avant tout envoi.":"Sans noms, adresse ni revenus du foyer. Les résultats fiscaux restent visibles."}</p>
+        ${focus?`<p class="vc-note">Sélection adaptée à la rubrique. Les exports reprennent la durée du projet, indépendamment du curseur.${focus.ids.includes("study")&&!study?" Détail indisponible. Vérifiez les paramètres de l’analyse et le mode de confidentialité.":""}</p>`:""}
+        <div class="cap-pack"><button id="vc-simple">Fiche seule</button><button id="vc-all">Dossier complet sans budget privé</button></div>
+        <div id="vc-list">${list.map((x,i)=>`<div class="vc-line"><label><input type="checkbox" value="${x.id}" ${selectedIds.includes(x.id)&&x.tabs.length?"checked":""} ${!x.tabs.length?"disabled":""}>
           <span><b>${x.title}</b><small>${x.tabs.length?x.sub:x.id==="credit"?"Sans emprunt":"Configurez la vue après impôt"}</small></span></label>
           ${x.tabs.length?`<button data-look="${i}">Aperçu</button><button data-xls="${i}">Excel</button><button data-pdf="${i}">PDF</button>`:""}</div>`).join("")}</div>
         <div class="vc-actions"><button id="vc-pack">Télécharger le dossier</button><button id="vc-print">Imprimer / PDF</button><button id="vc-excel">Classeur Excel</button></div>
@@ -169,16 +242,22 @@ window.VillaDocs = (() => {
     }
     if(!saved)$("vc-raw").onclick=()=>{dialog().close();$("export-project").click();};
     if(!has)return;
+    for(const id of ["vc-simple","vc-all"])$(id).onclick=()=>{
+      for (const field of $("vc-list").querySelectorAll("input")) {
+        const item=list.find(s=>s.id===field.value);
+        field.checked=!field.disabled && (id==="vc-simple"?item.id==="decision":!confidential(item));
+      }
+    };
     const selected=()=>list.filter(x=>$("vc-list").querySelector('[value="'+x.id+'"]').checked);
     const choose=async(fn,items=selected())=>{
       if(!items.length){$("vc-message").textContent="Choisissez au moins une pièce.";return;}
-      if(items.some(x=>x.id==="private")&&!confirm("Cette pièce contient les revenus privés du foyer. Continuer ?"))return;
+      if(items.some(confidential)&&!confirm("Cette sélection contient des données de budget privées. Continuer ?"))return;
       try{await fn(items);}catch(e){$("vc-message").textContent=e.message;}
     };
-    const xls=items=>LolaWorkbook.download(items.flatMap(x=>x.tabs),"Villa-Candia-LOLA-"+(items.some(x=>x.id==="private")?"PRIVE-":"")+items.map(x=>x.id).join("-"));
-    $("vc-client").onclick=()=>open(saved,false);
-    $("vc-private").onclick=()=>open(saved,true);
-    $("vc-pack").onclick=()=>choose(bundle);
+    const xls=items=>LolaWorkbook.download(items.flatMap(x=>x.tabs),"Villa-Candia-LOLA-"+(items.some(confidential)?"PRIVE-":"")+items.map(x=>x.id).join("-"));
+    $("vc-client").onclick=()=>open(saved,false,focus);
+    $("vc-private").onclick=()=>open(saved,true,focus);
+    $("vc-pack").onclick=()=>choose(items=>bundle(items,d));
     $("vc-print").onclick=()=>choose(items=>printPages(d,items));
     $("vc-excel").onclick=()=>choose(xls);
     $("vc-list").onclick=e=>{
@@ -187,7 +266,7 @@ window.VillaDocs = (() => {
       const item=list[pdf??look??index];
       if(pdf!=null)return choose(items=>printPages(d,items),[item]);
       if(index!=null)return choose(xls,[item]);
-      $("vc-preview").innerHTML='<button id="vc-up">↑ Documents</button>'+item.tabs.map(table).join("");
+      $("vc-preview").innerHTML='<button id="vc-up">↑ Documents</button>'+(item.id==="decision"?clientSheet(d):item.tabs.map(table).join(""));
       $("vc-up").onclick=()=>dialog().scrollTop=0;
       $("vc-up").focus();$("vc-preview").scrollIntoView({block:"start"});
     };
@@ -206,5 +285,5 @@ window.VillaDocs = (() => {
     dialog().addEventListener("close",()=>{$("vc-content").replaceChildren();dialog().classList.remove("vc-stage");});
     document.querySelectorAll(".vc-present").forEach(b=>b.onclick=present);
   });
-  return {open,present,catalog};
+  return {open,openAnalysis,present,catalog};
 })();

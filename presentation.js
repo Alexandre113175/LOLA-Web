@@ -129,6 +129,7 @@ window.VillaMeeting=(()=>{
         const changed=keys.some(k=>patch[k]!==p[k]);
         const mode=current.after?"Après impôt estimé · "+Fiscality.label(p.fiscal):"Avant impôt";
         text("target","Gain net estimé à "+years(patch.horizon));
+        $("meeting-curve").innerHTML=Trajectoire.curve(r);
         text("gain",signed(r.gain));
         text("legend",mode+" · "+(p.sell?"Revente":"Conservation sans vente"));
         text("effect",post?"Impact de la fiscalité sur le gain   "+signed(post.gain-pre.gain)+"   →":"Fiscalité à vérifier →");
@@ -146,7 +147,7 @@ window.VillaMeeting=(()=>{
         $("against").disabled=!changed||!sameHorizon;
         $("save").disabled=!changed&&current.after===p.afterTax;
       }catch(e){
-        r=null;disabled(true);
+        r=null;disabled(true);$("meeting-curve").replaceChildren();
         ["gain","month","irr","be","impact"].forEach(k=>text(k,"—"));
         text("target","Estimation suspendue");text("legend","");text("effect","");text("msg",e.message);
       }

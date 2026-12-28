@@ -29,9 +29,10 @@ window.LolaStudio = (() => {
   };
   function navigate(main, analysis) {
     document.body.dataset.view = main;
+    $("cap-topic").value=analysis;
     $("analysis-title").textContent = labels[analysis] || "Performance";
     $("project-compare").hidden = main === "summary";
-    for (const id of ["chapters", "files"]) $(id).open = false;
+    for (const id of ["files"]) $(id).open = false;
     $("summary-compare").hidden = main !== "summary";
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
@@ -174,27 +175,7 @@ window.LolaStudio = (() => {
   }
 
   function overview(d, f) {
-    const parent = document.querySelector(".overview-primary");
-    let host = $("overview-curve");
-    if (!host) {
-      host = document.createElement("div");
-      host.id = "overview-curve";
-      parent.append(host);
-    }
-    host.hidden = !d.inputs.price;
-    host.replaceChildren();
-    if (host.hidden) return;
-    const a = d.result;
-    const n = d.inputs.horizon * 12;
-    const steps = new Map([[n / 2, "Mi-parcours"], [n, "Horizon"]]);
-    if (d.inputs.sell && a.be != null && a.be > 0 && a.be < n) steps.set(a.be, "Au seuil");
-    const title = d.inputs.sell ? "Explorer une autre date de revente" : "Explorer le gain sans cession";
-    host.innerHTML = '<div class="trend-hint">' + title + '</div>' +
-      chart(a, "summary", f) + '<div class="trend-steps" role="group" aria-label="Lire la courbe sans changer le projet">' +
-      [...steps].sort((a,b) => a[0] - b[0]).map(([month, label]) =>
-        '<button type="button" aria-pressed="false" data-month="' + month + '">' + label + '</button>'
-      ).join("") + '</div>';
-    bindProjection(host);
+    Trajectoire.draw(d, f);
   }
 
   function setupFinder(app) {
@@ -365,26 +346,6 @@ window.LolaStudio = (() => {
       optimization: "Prix et loyer à viser", strategy: "Achat de la résidence principale",
     };
     for (const button of topics.querySelectorAll("button")) button.title = captions[button.dataset.analysis];
-    for (const menu of [$("chapters")]) {
-      const trigger = menu.querySelector("summary");
-      document.addEventListener("click", e => {
-        if (!menu.open || e.target.closest("[data-contents]")) return;
-        if (!menu.contains(e.target) || e.target.closest("button")) menu.open = false;
-      });
-      menu.addEventListener("toggle", () => {
-        if (menu.open && menu.querySelector("nav").getBoundingClientRect().bottom > innerHeight)
-          trigger.scrollIntoView({block:"start",behavior:"instant"});
-      });
-      menu.addEventListener("keydown", e => {
-        if (e.key === "Escape") {
-          menu.open = false;
-          trigger.focus();
-        }
-      });
-      menu.addEventListener("focusout", e => {
-        if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
-      });
-    }
   }
   return Object.freeze({ start, navigate, preview, bindProjection, overview, seriesOf });
 })();

@@ -475,5 +475,14 @@
     state.selected = "growth";
     show(state.base);
   });
-  window.LolaScenarios = Object.freeze({ rentalBenchmark, rentalReading, summary, show, reset, compare, assess, defaults, reading, stressRows, changes });
+  function exportRows() {
+    // Relire même si la temporisation de la dernière frappe est encore active.
+    clearTimeout(state.timer);
+    update();
+    if ($("scenario-error").textContent) return [];
+    return state.rows.map(({key,data}) => [
+      key==="combined"?"Ensemble":labels[key]+(data?" · "+contextValue(key,data.inputs[key]):""), data?.result
+    ]);
+  }
+  window.LolaScenarios = Object.freeze({ exportRows, rentalBenchmark, rentalReading, summary, show, reset, compare, assess, defaults, reading, stressRows, changes });
 })();

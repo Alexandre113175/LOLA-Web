@@ -26,12 +26,19 @@ window.Candia = (() => {
     }
   }
 
-  function expand(button, open) {
-    button.setAttribute("aria-expanded", String(open));
-    $(button.getAttribute("aria-controls")).hidden = !open;
-    const all = buttons.every(b => b.getAttribute("aria-expanded") === "true");
-    $("expand-all").textContent = all ? "Tout replier" : "Tout développer";
-    if (open) window.dispatchEvent(new Event("resize"));
+  // Un seul chapitre reste ouvert, y compris via les raccourcis d’Analyse.
+  function expand(button) {
+    for (const b of buttons) {
+      const current = b === button;
+      const section = b.closest(".financial-section");
+      section.hidden = !current;
+      b.setAttribute("aria-expanded", String(current));
+      $(b.getAttribute("aria-controls")).hidden = !current;
+      const link = document.querySelector('#summary-navigation [data-scroll="'+section.id+'"]');
+      if (current) link.setAttribute("aria-current","location");
+      else link.removeAttribute("aria-current");
+    }
+    window.dispatchEvent(new Event("resize"));
   }
 
   function summary(d, checks, budgetKnown) {
@@ -42,14 +49,7 @@ window.Candia = (() => {
     $("secondary-results").hidden = !p.price;
     $("show-ledger").hidden = !p.price;
     if (!p.price) return;
-    const metrics = [
-      ["cashflow", effort ? "Effort mensuel · an 1" : "Solde mensuel · an 1", money(Math.abs(a.cf_month))],
-      ["irr", "TRI investisseur", percent(a.irr)],
-      ["grossyield", "Rendement brut sur coût", percent(a.gross_yield)]
-    ];
-    $("key-results").innerHTML = metrics.map(([key, label, value]) =>
-      `<button data-metric="${key}" type="button"><span>${label} ⓘ</span><strong>${value}</strong></button>`
-    ).join("");
+    Trajectoire.metrics(d, budgetKnown);
     const values = {
       acquisition: money(a.total) + " · apport " + money(a.equity),
       operating: (effort ? money(-a.cf_month) + " à verser" : signed(a.cf_month) + " de solde") + " / mois en an 1",
@@ -122,15 +122,17 @@ window.Candia = (() => {
     if (!window.LolaApp?.ready) return;
     $("sample-inline").onclick = () => $("sample-open")?.click();
     $("adjust-targets").onclick = () => LolaApp.showAnalysis("optimization");
-    for (const button of buttons) button.onclick = () => expand(button, button.getAttribute("aria-expanded") !== "true");
-    $("expand-all").onclick = () => {
-      const open = buttons.some(b => b.getAttribute("aria-expanded") === "false");
-      buttons.forEach(b => expand(b, open));
+    for (const button of buttons) button.onclick = () => {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded",String(open));
+      $(button.getAttribute("aria-controls")).hidden = !open;
+      if(open) window.dispatchEvent(new Event("resize"));
     };
+    expand(buttons[1]);
     document.addEventListener("click", event => {
       const link = event.target.closest("[data-scroll]");
       const button = link && $(link.dataset.scroll)?.querySelector(".question button");
-      if (button) expand(button, true);
+      if (button) expand(button);
     }, true);
     matchMedia("(max-width:850px)").addEventListener("change", event => {
       if (LolaApp.state.page !== "project") return;

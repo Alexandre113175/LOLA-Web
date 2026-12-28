@@ -1,4 +1,4 @@
-/* LOLA V19.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V20.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -1336,26 +1336,6 @@ document.addEventListener("DOMContentLoaded", () => {
     </section>`;
   }
 
-  // Projection mensuelle à la vente, origine et zéro toujours visibles.
-  function saleChart(a, p) {
-    if (!p.sell) return "<p>Bien conservé · dette résiduelle déduite, hors coûts de cession.</p>";
-    const values = a.saleGains.slice(0, p.horizon * 12 + 1);
-    const lo = Math.min(0, ...values), hi = Math.max(0, ...values);
-    const x = i => 4 + 226 * i / (values.length - 1);
-    const y = v => 4 + 42 * (hi - v) / (hi - lo || 1);
-    const points = values.map((v, i) => x(i).toFixed(2) + "," + y(v).toFixed(2)).join(" ");
-    const dot = a.be !== null && a.be < values.length
-      ? `<circle cx="${x(a.be)}" cy="${y(values[a.be])}" r="3.3" fill="#986b2a"/>` : "";
-    return `<figure class="mini-sale">
-      <svg viewBox="0 0 234 50" role="img" aria-label="Évolution du gain en cas de revente, seuil ${escape(threshold(a))}">
-        <path d="M4 ${y(0)} H230" stroke="#71827e" stroke-dasharray="3 3"/>
-        <polyline points="${points}" fill="none" stroke="#245345" stroke-width="2"/>
-        ${dot}
-      </svg>
-      <figcaption>Gain à la vente · de 0 à ${years(p.horizon)} · pointillés à 0 €</figcaption>
-    </figure>`;
-  }
-
   function sheetHTML(d) {
     const { inputs: p, result: a, flat } = d;
     if (!p.price) throw Error("Renseignez un prix dans Projet avant de générer la fiche.");
@@ -1372,16 +1352,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function block(heading, rows) {
       return `<section><h3>${heading}</h3><dl>${rows.filter(([, , include = true]) => include).map(([label, value]) => `<div${label.startsWith("dont ") ? ' class="fee-part"' : ""}><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
     }
-    const breakdown = Notaire.estimate(p.price,p.feeGuide);
-    const reconciled = breakdown && breakdown.total === a.notary;
     const assumptions = block("01 · Acquisition et financement", [
       ["Prix du bien", money(a.price)],
       ["Frais de notaire", money(a.notary), a.notary > 0],
-      ...(reconciled ? [
-        ["dont taxes et contributions", money(breakdown.taxes)],
-        ["dont émolument de vente HT", money(breakdown.fee)],
-        ["dont formalités et débours", money(p.feeGuide.costs),p.feeGuide.costs>0]
-      ] : []),
       ["Agence", money(a.agency), a.agency > 0],
       ["Travaux et mobilier", money(a.works + a.furniture), a.works + a.furniture > 0],
       ["Frais bancaires", money(a.bank), a.bank > 0],
@@ -1398,35 +1371,30 @@ document.addEventListener("DOMContentLoaded", () => {
     const operatingRows = block("02 · Revenus et dépenses", [
       ["Loyer mensuel hors charges", money(p.rent)],
       ["Vacance par an", number(p.vacancy) + " mois", p.vacancy > 0],
-      ["Évolution loyers / charges par an", percent(p.rent_growth) + " / " + percent(p.cost_growth), p.rent_growth !== 0 || p.cost_growth !== 0],
       ["Rentabilité brute sur coût immobilier", percent(a.gross_yield)],
-      ["Loyers cumulés", money(a.rent_total)],
       ["Charges et travaux sur la durée", money(operating), operating > 0],
-      ["Intérêts et assurance sur la durée", money(a.interest_paid + a.insurance_paid), a.interest_paid + a.insurance_paid > 0],
       ["Pic d’effort mensuel", money(a.worst_effort), a.worst_effort > 0],
       ["Solde moyen sur "+span, signed(flow / (12*p.horizon))+" / mois"],
 
     ]);
     const terminal = block("03 · " + (p.sell ? "Revente" : "Conservation") + " à " + span, [
       ["Évolution du prix par an", p.growth ? percent(p.growth) : "Prix stable"],
-      ["Valeur de départ", money(a.market), a.market !== a.price],
       ["Valeur à terme", money(a.value)],
       ["Capital restant dû", a.remaining < 0.005 ? "Prêt soldé" : money(a.remaining), a.debt > 0],
       ["Frais de vente et indemnités", p.sell ? money(a.sale_fee + a.ira) : "Hors vente", p.sell && a.sale_fee + a.ira > 0],
-      ["Impôt de cession", p.sell ? (p.afterTax ? money(a.saleTax) : "Exclu") : "Hors vente", p.sell && p.afterTax],
+      ["Impôt de cession", money(a.saleTax), p.sell && p.afterTax && a.saleTax>0],
       [exit, money(a.exit)],
     ]);
     const bridge = block("04 · Résultat de l’investissement", [
-      ["Impôts locatifs cumulés¹", p.afterTax ? money(a.taxTotal - a.saleTax) : "Exclus", p.afterTax && Math.abs(a.taxTotal - a.saleTax) > 1e-8],
       ["Fiscalité totale du projet¹", p.afterTax ? money(a.taxTotal) : "Exclue", p.afterTax],
       ["Trésorerie distribuée", money(a.distributions), a.distributions > 0],
-      ["Efforts cumulés hors apport", money(a.effort), a.effort > 0],
+      ["Efforts cumulés hors apport", money(a.effort), a.effort > 0 && a.distributions > 0],
       ["Flux nets cumulés", signed(flow)],
 
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V19.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V20.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1441,24 +1409,24 @@ document.addEventListener("DOMContentLoaded", () => {
         ? " Retour en perte, puis équilibre durable à " + duration(a.stable) + "."
         : " Un retour en perte est simulé après ce seuil.") : "";
     const kpis = [
-      ["Gain net", signed(a.gain)],
-      ["Solde mensuel · an 1", signed(a.cf_month)],
+      [a.cf_month<0?"Effort mensuel · an 1":"Solde mensuel · an 1", money(Math.abs(a.cf_month))],
       ["TRI investisseur", irr(a)],
-      ["Équilibre si revente", threshold(a)],
+      ["Gain à prix stable", signed(flat.gain)],
+      ["Apport mobilisé", money(a.equity)]
     ];
-    return `<section class="sheet-page decision-page">${brand}
-      <h2>Investissement locatif à ${span}</h2>
-      <p>${escape(mode)} · ${p.sell ? "Revente à terme" : "Conservation du bien"}</p>
+    const horizon = p.sell ? "Gain si revente" : "Gain sans revente";
+    const timing = a.be!=null && a.be<=p.horizon*12 ? duration(a.be) : "non atteint sur "+span;
+    return `<section class="sheet-page decision-page cap-paper">${brand}
+      <p class="cap-scope">${escape(mode)} · ${p.sell?"Revente à terme":"Conservation du bien"}</p>
       <p class="sheet-local">${escape(Secteur.line(p))}</p>
       ${caution}
-      <dl class="sheet-totals">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
-      <div class="sheet-verdict">
-        <div><b>Objectif de ${percent(p.required_return)} par an ${target}</b>
-          <p>${reading}</p>
-          <p>${p.growth ? "À prix stable, le gain serait de " + signed(flat.gain) + "." : "Le prix du bien est supposé stable."}</p>
-        </div>
-        ${saleChart(a, p)}
+      <div class="paper-hero">
+        <div><div>${horizon} à ${span}</div><b>${signed(a.gain)}</b>
+          <div>Équilibre si revente · ${timing}</div></div>
+        <div class="${p.sell?'mini-sale':'mini-keep'}">${Trajectoire.curve(a)}</div>
       </div>
+      <div class="paper-target"><b>Objectif de ${percent(p.required_return)} par an ${target}</b> · ${reading}</div>
+      <dl class="paper-kpis">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
       ${p.afterTax ? '<p class="sheet-tax-reading">'+escape(FiscalUI.sheet(d))+'</p>' : ''}
       <div class="sheet-grid">${assumptions}${operatingRows}${terminal}${bridge}</div>
       <section class="sheet-equation">
@@ -1522,6 +1490,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // Imprimer dans le flux normal du document. La hauteur et le défilement
   // du dialogue ne doivent ni rogner le tableau ni changer sa pagination.
   function clearPrint() {
+    for (const detail of document.querySelectorAll("[data-print-open]")) {
+      detail.open=false;
+      delete detail.dataset.printOpen;
+    }
     for (const panel of document.querySelectorAll("[data-print-expanded]")) {
       panel.hidden = true;
       delete panel.dataset.printExpanded;
@@ -1569,7 +1541,12 @@ document.addEventListener("DOMContentLoaded", () => {
       // affichée et ajoutent son annexe, sans modifier les autres onglets.
       if (app.state.page !== "summary" || !app.state.inputs.price ||
           document.querySelector("dialog[open]")) return;
-      for (const panel of document.querySelectorAll(".summary-stack .answer[hidden]")) {
+      $("overview-curve").resetHorizon?.();
+      for (const detail of document.querySelectorAll(".cap-deep:not([open])")) {
+        detail.dataset.printOpen="true";
+        detail.open=true;
+      }
+      for (const panel of document.querySelectorAll("#cap-questions > section[hidden], .summary-stack .answer[hidden]")) {
         panel.dataset.printExpanded = "true";
         panel.hidden = false;
       }
