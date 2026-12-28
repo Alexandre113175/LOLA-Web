@@ -66,18 +66,18 @@ window.VillaMeeting=(()=>{
         <div class="row key"><span>${surplus?"Dépenses":"Loyers"} · ${percent(100*share)}</span>
         <span>${surplus?"Excédent":"Votre effort"} · ${percent(100*(1-share))}</span></div>`:"";
       details(surplus?"Votre excédent mensuel":Math.abs(net)<.005?"Budget équilibré":"D’où vient votre effort ?",
-        `<div id="mainSum" class="serif">${euro(Math.abs(net),2)} <small>${surplus?"d’excédent par mois":"à financer par mois"}</small></div>
-        ${split}<dl>${row("Loyer potentiel hors charges",euro(z.rent,2))}
-        ${z.rent-rev>.004?row("Vacance et délai de location",signed(rev-z.rent,2)):""}
-        ${row("Loyers encaissés",euro(rev,2),"total")}
-        ${row("Charges d’exploitation",signed(-z.operating,2))}
-        ${z.extra?row("Travaux exceptionnels",signed(-z.extra,2)):""}
-        ${z.loan?`<details id="loan"><summary><span>Crédit et assurance</span><b>${signed(-z.loan,2)}</b></summary>
-        <dl class="sub">${row("Capital remboursé",euro(z.principal,2))}${row("Intérêts",euro(z.interest,2))}${row("Assurance",euro(z.insurance,2))}</dl></details>`:""}
-        ${r.inputs.afterTax?row("IR et prélèvements sociaux",signed(-z.tax,2)):""}
-        <div class="row" id="net"><dt>Solde mensuel</dt><dd>${signed(net,2)}</dd></div></dl>
-        ${z.principal?note(`La mensualité comprend <strong>${euro(z.principal,2)} de capital remboursé</strong>. Cette somme réduit votre dette. Elle figure déjà dans les sorties de trésorerie.`):""}
-        <p class="caption">Moyennes hors apport et sortie. Un mois réel peut être plus coûteux. Les arrondis peuvent créer un écart d’un centime.</p>`,true);
+        `<div id="mainSum" class="serif">${euro(Math.abs(net))} <small>${surplus?"d’excédent par mois":"à financer par mois"}</small></div>
+        ${split}<dl>${row("Loyer potentiel hors charges",euro(z.rent))}
+        ${z.rent-rev>.004?row("Vacance et délai de location",signed(rev-z.rent)):""}
+        ${row("Loyers encaissés",euro(rev),"total")}
+        ${row("Charges d’exploitation",signed(-z.operating))}
+        ${z.extra?row("Travaux exceptionnels",signed(-z.extra)):""}
+        ${z.loan?`<details id="loan"><summary><span>Crédit et assurance</span><b>${signed(-z.loan)}</b></summary>
+        <dl class="sub">${row("Capital remboursé",euro(z.principal))}${row("Intérêts",euro(z.interest))}${row("Assurance",euro(z.insurance))}</dl></details>`:""}
+        ${r.inputs.afterTax?row("IR et prélèvements sociaux",signed(-z.tax)):""}
+        <div class="row" id="net"><dt>Solde mensuel</dt><dd>${signed(net)}</dd></div></dl>
+        ${z.principal?note(`La mensualité comprend <strong>${euro(z.principal)} de capital remboursé</strong>. Cette somme réduit votre dette. Elle figure déjà dans les sorties de trésorerie.`):""}
+        <p class="caption">Moyennes hors apport et sortie. Un mois réel peut être plus coûteux. Totaux calculés avant arrondi à l’euro.</p>`,true);
     }
     $("year").onchange=e=>cash(+e.target.value);
     $("mean").onclick=()=>cash(0);

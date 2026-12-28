@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V20.1.0
+ Web V20.2.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -2536,42 +2536,14 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `<p class="caption">${identity.map(escape).join(" · ")}
         <button type="button" class="edit-duration" data-edit="horizon" aria-label="Modifier la durée de détention, ${duration(p.horizon * 12)}">Détention · ${duration(p.horizon * 12)}</button></p>`
       : "");
-    const lead = (id, label, value, note, secondary) =>
-      html(
-        "lead-" + id,
-        `
-      <div class="reading-main"><span>${label}</span><strong>${configured ? value : "—"}</strong><small>${note}</small></div>
-      <div class="reading-secondary">${secondary.map(([l, v]) => `<div><span>${l}</span><b>${configured ? v : "—"}</b></div>`).join("")}</div>`,
-      );
     if (configured && window.LolaProjects) {
       const report = LolaProjects.expenseReport(state.result);
-      text("expense-monthly", LolaProjects.precise(report.average) + "/mois");
+      text("expense-monthly", money(report.average) + "/mois");
       text("expense-period", "Sorties moyennes sur " + duration(report.months) + " · crédit inclus");
     }
-    lead(
-      "wealth",
-      "Gain net",
-      signed(a.gain),
-      `À ${duration(p.horizon * 12)} · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
-      [
-        [p.sell ? "Produit net de cession" : "Valeur nette conservée", money(a.exit)],
-        ["Capitaux personnels engagés", money(a.equity + a.effort)],
-      ],
-    );
-    lead(
-      "personal",
-      "Épargne mensuelle après projet",
-      signed(personal.savings_after),
-      "Après dépenses personnelles et cash-flow immobilier",
-      [
-        ["Épargne avant projet", signed(personal.savings_before)],
-        ["Liquidités hors réserve", signed(personal.available_liquidity)],
-      ],
-    );
     renderAcquisition();
     renderOperating();
     renderWealth();
-    $("lead-personal").hidden = !knowsBudget;
     if (knowsBudget) renderPersonal();
     else html("personal-statement", "");
     $("personal-statement").closest(".cap-deep").hidden = !knowsBudget;
@@ -2579,6 +2551,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderFunding();
     window.Candia?.summary(analysis, pending, knowsBudget);
     Trajectoire.update(analysis);
+    Trajectoire.roundRates($("page-summary"));
     requestCharts();
   }
   function renderAcquisition() {
@@ -2664,17 +2637,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const period = year ? "Année " + year : "Sur " + duration(p.horizon * 12);
     const frequency = total ? "Cumul" : state.period === "monthly" ? "Moyenne mensuelle"
       : year ? "Total annuel" : "Moyenne annuelle";
-    const fmt = window.LolaProjects?.precise || money;
-    const amount = n => (n >= .005 ? "+" : "") + fmt(n);
-    const out = s.opex + s.service + s.capex + s.incomeTax;
+    const fmt = money;
+    const amount = signed;
+
     const mode = p.afterTax ? "Après fiscalité estimée" : "Avant fiscalité";
     const rows = [{ group: "Location" }, ["Loyers théoriques", fmt(s.potential)]];
     if (s.vacancy > .00001) rows.push(["Vacance et mise en location", amount(-s.vacancy)]);
     rows.push(["Loyers encaissés", fmt(s.rent), "subtotal"]);
+    if (s.opex) rows.push({ group: "Exploitation" });
     for (const [label, value] of s.expenses) {
       if (Math.abs(value) > .00001) rows.push([label, amount(-value), "indented"]);
     }
-    if (s.opex) rows.push(["Charges d’exploitation", amount(-s.opex)]);
+    if (s.opex) rows.push(["Total des charges", amount(-s.opex), "subtotal"]);
     rows.push(["Revenu net d’exploitation", amount(s.noi), "subtotal", "noi"]);
     if (s.service > .00001) {
       rows.push({ group: "Crédit" }, ["Capital remboursé", amount(-s.principal)]);
@@ -2683,10 +2657,10 @@ document.addEventListener("DOMContentLoaded", () => {
       rows.push(["Échéances du crédit", amount(-s.service), "subtotal"]);
     }
     if (s.capex) rows.push(["Travaux exceptionnels", amount(-s.capex)]);
-    if (p.afterTax) rows.push(["Flux avant impôt", amount(s.cash + s.incomeTax), "subtotal"],
+    if (p.afterTax) rows.push({ group:"Fiscalité" }, ["Flux avant impôt", amount(s.cash + s.incomeTax), "subtotal"],
       [s.incomeTax < 0 ? "Économie fiscale estimée" : "IR et prélèvements sociaux", amount(-s.incomeTax)]);
-    rows.push(["Solde de trésorerie", amount(s.cash), "total"]);
-    const expanded = $("flow-detail")?.open;
+    rows.push([total ? "Solde cumulé" : state.period === "monthly" ? "Solde mensuel" : "Solde annuel", amount(s.cash), "total"]);
+
     const options = Array.from({ length: p.horizon + 1 }, (_, i) =>
       `<option value="${i}" ${year === i ? "selected" : ""}>${i ? "Année " + i : "Sur " + duration(p.horizon * 12)}</option>`
     ).join("");
@@ -2701,24 +2675,18 @@ document.addEventListener("DOMContentLoaded", () => {
           <select aria-label="Période des flux" id="flow-year" ${total ? "disabled" : ""}>${options}</select>
         </div>
       </div>
-      <div aria-live="polite" aria-atomic="true">
-        <p class="flow-dates">${frequency} · ${period} · ${mode}</p>
-        <dl class="flow-balance">
-          <div><dt>Loyers encaissés</dt><dd>${fmt(s.rent)}</dd></div>
-          <div><dt>${out < 0 ? "Crédit net hors loyers" : "Sorties nettes"}</dt><dd>${fmt(Math.abs(out))}</dd></div>
-          <div><dt>${s.cash < -.005 ? "Déficit à financer" : s.cash >= .005 ? "Excédent" : "Équilibre"}</dt>
-            <dd>${amount(s.cash)}</dd></div>
-        </dl>
+      <p class="flow-dates" aria-live="polite" aria-atomic="true">
+        ${frequency} · ${period} · ${mode}
+        <strong>${amount(s.cash)}</strong>
+      </p>
+      <div id="flow-detail">
+        ${statement("", rows, "Hors apport et revente. Totaux calculés avant arrondi à l’euro.")}
       </div>
-      <details class="detail-panel" id="flow-detail" ${expanded ? "open" : ""}>
-        <summary>Voir le détail des flux</summary>
-        ${statement(frequency + " · " + period, rows,
-          "Le capital remboursé réduit la dette. Le solde exclut l’apport et la revente. Arrondis au centime.")}
-      </details>
       <p class="flow-risk">Sur ${duration(p.horizon * 12)} · ${a.worst_effort > 0
         ? "Effort maximal sur un mois, travaux inclus <b>" + fmt(a.worst_effort) + "</b>"
         : "Aucun déficit mensuel"} ${valid(a.self_financing) ? "· Couverture des sorties <b>" + percent(a.self_financing) + "</b>" : ""}</p>
     `);
+    Trajectoire.roundRates($("operating-statement"));
     bind("flow-year", "change", event => {
       state.periodYear = Number(event.target.value);
       renderOperating();
@@ -2793,7 +2761,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div><span>Locataire · ${percent(share)}</span><strong>${money(tenant)}</strong><small>Loyers mobilisés</small></div>
           <div><span>Vous · ${percent(100 - share)}</span><strong>${money(owner)}</strong><small>Apport et efforts cumulés</small></div>
         </div>
-        <p class="visual-note">${owner > 0 ? `Pour 1 € engagé personnellement, ${(tenant / owner).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"} environ proviennent du locataire.` : "Aucun apport ni effort personnel sur cette période."} Les loyers couvrent dans l’ordre les charges, travaux et impôts, les intérêts et assurances, puis le capital (${money(a.tenant_principal)} sur ${money(a.principal_paid)}). Avantage fiscal mobilisé séparément : ${money(a.reliefUsed)}. Les excédents distribués sont exclus. Le crédit restant dû et les flux de sortie ne sont pas inclus.</p>
+        <p class="visual-note">${owner > 0 ? "Pour 100 € engagés par vous, les loyers couvrent environ " + money(100 * tenant / owner) + "." : "Seuls les loyers effectivement utilisés pour le projet sont retenus."}</p>
       </section>`
         : "",
     );
@@ -4239,7 +4207,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V20.1.0");
+  text("app-version", "V20.2.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V20.1.0
+   Web V20.2.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "20.1.0";
+  const VERSION = "20.2.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V20.1.0", title, fn);
+    const check = (title, fn) => test("Intégration V20.2.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2441,6 +2441,25 @@
       const d=Finance.analyze({...sample18,rent:0,sell:true,sale_fee:8,growth:-5});
       assert(!/NaN|Infinity/.test(Trajectoire.curve(d.result)) &&
         LolaProjects.sheetHTML(d).includes("non atteint sur"),"Seuil fictif");
+    });
+    check("V20.2 · Le bilan sépare les quatre valeurs et leurs légendes",()=>{
+      const buttons=[...document.querySelectorAll("#secondary-results>button")];
+      assert(buttons.length===4 && buttons.every(b=>b.querySelector("strong") && b.querySelector("small")),
+        "Le libellé et la note doivent accompagner leur valeur.");
+    });
+    check("V20.2 · Taux arrondi distinct de la valeur de calcul",()=>{
+      const root=document.createElement("div");
+      root.innerHTML='<span>4,14 %</span><input type="number" value="4.14">';
+      Trajectoire.roundRates(root);
+      assert(root.querySelector("abbr").title==="4,14 %" && !root.textContent.includes(","),
+        "L’arrondi doit rester explicite");
+      close(root.querySelector("input").valueAsNumber,4.14);
+    });
+    check("V20.2 · Fiche mensuelle arrondie sans toucher aux flux",()=>{
+      const d=Finance.analyze({price:100000,rent:654.32,charges:15.10,equity:100000,notary:0});
+      const report=LolaProjects.sheetHTML(d);
+      assert(!/\d,\d+\s*€/.test(report),"Centimes visibles sur la fiche");
+      close(d.result.cf_month,639.22);
     });
     check("V20.1 · Coût de l’achat, frais et financement",()=>{
       const d=Finance.analyze({price:210000,notary:7.5,works:8600,bank:1250,equity:48000});

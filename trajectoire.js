@@ -120,12 +120,12 @@ window.Trajectoire = (() => {
 
   function showReadings(d,budget) {
     const sections = readings(d,budget);
-    const precise = LolaProjects.precise;
+    const {money} = LolaApp.format;
     for (const [id,[caption,title,rows,conclusion]] of Object.entries(sections)) {
       const node = $("brief-"+id);
       // Seuls des libellés internes et des chiffres formatés sont insérés ici.
       const list = rows.filter(Boolean).map(({label,amount,total}) =>
-        `<tr${total?' class="brief-total"':""}><th scope="row">${label}</th><td>${precise(amount).replace("-","−")}</td></tr>`).join("");
+        `<tr${total?' class="brief-total"':""}><th scope="row">${label}</th><td>${money(amount).replace("-","−")}</td></tr>`).join("");
       node.innerHTML = `<div class="brief-index">${caption}</div><h2 id="brief-title-${id}">${title}</h2>
         ${list?`<table aria-labelledby="brief-title-${id}"><tbody>${list}</tbody></table>`:""}<p>${conclusion}</p>`;
     }
@@ -169,7 +169,7 @@ window.Trajectoire = (() => {
       action.textContent = "L’effort dépasse votre plafond.";
       const gap = -a.cf_month - p.effort_target;
       const note = gap >= .5 ? "En année 1, comptez "+money(gap)+" de plus par mois que prévu."
-        : "Le mois le plus coûteux demande "+LolaProjects.precise(a.worst_effort)+" pour un plafond de "+money(p.effort_target)+".";
+        : "Le mois le plus coûteux demande "+money(a.worst_effort)+" pour un plafond de "+money(p.effort_target)+".";
       const target = percent(p.required_return);
       $("decision-title").textContent="L’effort dépasse votre plafond.";
       $("decision-note").textContent=note+" "+(Number.isFinite(a.irr)
@@ -202,5 +202,32 @@ window.Trajectoire = (() => {
     for (const b of document.querySelectorAll("#topics button"))sel.add(new Option(b.textContent,b.dataset.analysis));
     sel.onchange=()=>LolaApp.showAnalysis(sel.value);
   });
-  return {curve,draw,metrics,readings,update};
+  // Texte de lecture uniquement. Les paramètres saisis et les données de calcul restent exacts.
+  function roundRates(root) {
+    const scan = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const targets = [];
+    while (scan.nextNode()) {
+      const node = scan.currentNode;
+      if (!node.parentElement.closest("svg,select,option,abbr,#summary-title,#project-identity,#vc-matrix thead b") &&
+          /\d,\d+\s*%/.test(node.data)) targets.push(node);
+    }
+    for (const node of targets) {
+      const frag = document.createDocumentFragment();
+      let start = 0;
+      for (const m of node.data.matchAll(/[+−-]?\d+,\d+\s*%/g)) {
+        const rate = parseFloat(m[0].replace("−","-").replace(",","."));
+        const text = Math.abs(rate)<1 && rate !== 0
+          ? (rate<0 ? "entre −1 et 0" : "< 1") : String(Math.sign(rate)*Math.round(Math.abs(rate)));
+        const tag = document.createElement("abbr");
+        tag.title = m[0];
+        tag.setAttribute("aria-label",m[0]);
+        tag.textContent = (Number.isInteger(rate) || Math.abs(rate)<1 ? "" : "≈ ") + text + " %";
+        frag.append(node.data.slice(start,m.index),tag);
+        start = m.index + m[0].length;
+      }
+      frag.append(node.data.slice(start));
+      node.replaceWith(frag);
+    }
+  }
+  return {curve,draw,metrics,readings,update,roundRates};
 })();

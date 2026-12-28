@@ -1,4 +1,4 @@
-/* LOLA V20.1.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V20.2.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -426,17 +426,57 @@ document.addEventListener("DOMContentLoaded", () => {
     $("library-status").textContent="";
     $("library-alert").textContent="";
     library.classList.add("vc-wide");
-    $("library-title").textContent = "Comparer les investissements";
+    $("library-title").textContent = "Comparateur";
     multi.hidden = false;
-    multi.innerHTML = `<button id="multi-back" type="button">← Mes simulations</button>
-      <div class="vc-choose"><label class="multi-pick">Référence A<select id="multi-reference"></select></label>
-      <details id="multi-options"><summary>Choisir les alternatives</summary>
-      <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset></details></div>
+    multi.innerHTML = `<div class="matrix-bar">
+      <button id="multi-back" type="button">← Mes simulations</button>
       ${Villa.compareControls(Finance.normalize(snapshot(chosen.id).inputs))}
-      <label class="alignment"><input type="checkbox" id="align-matrix">
-      <span>Reprendre le budget, le rendement cible, le plafond d’effort, les critères bancaires, la croissance du prix et le mode de sortie de A. Apports, crédits et fiscalités propres à chaque projet. Sans modifier les sauvegardes.</span></label>
+      </div>
+      <div class="vc-choose matrix-settings" id="multi-options" hidden>
+        <label class="multi-pick">Référence A<select id="multi-reference"></select></label>
+        <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset>
+      </div>
       <div id="multi-note" role="status"></div><div id="multi-results"></div>`;
     const ref = $("multi-reference");
+    let viewIndex = 0, peer = null;
+    function selectPeer(label) {
+      peer = label;
+      $("vc-matrix").dataset.peer = label;
+      // Sur téléphone le bilan doit porter sur les deux colonnes visibles.
+      const columns = [matrix.columns[0], matrix.columns.find(c=>c.label===label)];
+      const current = matrix.budget.valid
+        ? {columns, budget:Villa.forecast({columns},matrix.options)} : matrix;
+      const [headline,note] = Villa.orientation(current);
+      multi.querySelector("strong.pair-head").textContent = headline;
+      multi.querySelector("span.pair-head").textContent = note;
+      for (const btn of multi.querySelectorAll("button[data-peer]"))
+        btn.setAttribute("aria-pressed", String(btn.dataset.peer===label));
+    }
+    const triggers = multi.querySelectorAll(".matrix-controls button");
+    function togglePanel(source) {
+      for (const btn of triggers) {
+        const open = btn === source && btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded",String(open));
+        $(btn.getAttribute("aria-controls")).hidden = !open;
+      }
+    }
+    for (const btn of triggers) btn.onclick = () => togglePanel(btn);
+    function showView(idx) {
+      viewIndex = idx;
+      $("matrix-select").value = String(idx);
+      const nav = multi.querySelectorAll("[data-view-index]");
+      const body = $("vc-matrix").querySelector("tbody");
+      nav.forEach((button,i)=>button.setAttribute("aria-pressed",String(i===idx)));
+      let count = 0;
+      for (const row of body.querySelectorAll("[data-row]")) row.hidden = true;
+      for (const key of nav[idx].dataset.items.split(" ")) {
+        const row = body.querySelector('[data-row="'+key+'"]');
+        if (row) { row.hidden = false; body.append(row); count++; }
+      }
+      $("matrix-empty").hidden = count>0;
+      $("vc-matrix").scrollTop = 0;
+      multi.querySelector(".rate-key").hidden=!body.querySelector("tr:not([hidden]) .rate-gap");
+    }
     for (const item of items) ref.add(new Option(item.name,item.id));
     ref.value = chosen.id;
     const selected = new Set(items.filter(x=>x.id !== chosen.id).slice(0,3).map(x=>x.id));
@@ -460,7 +500,8 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const input of list.querySelectorAll("input")) input.disabled = !input.checked && selected.size >= 3;
       const active = [ref.value, ...selected];
       const names = active.map(id=>items.find(x=>x.id===id).name);
-      $("multi-options").querySelector("summary").textContent = "Alternatives · " + selected.size + " sur 3";
+      $("pick-projects").textContent = "Projets · " + active.length;
+      $("pick-projects").hidden = $("vc-public").checked;
       try {
         const copies = active.map(id => snapshot(id));
         const originals = copies.map(item=>item.inputs);
@@ -493,15 +534,27 @@ document.addEventListener("DOMContentLoaded", () => {
           (matrix.columns.slice(1).some(c=>!sameBudget(matrix.columns[0].d.inputs,c.d.inputs))?"Budgets d’origine différents. ":"");
         if (aligned) matrix.warning = "Budget, critères bancaires, effort cible, rendement cible, croissance et sortie alignés sur A. " + matrix.warning;
         const m = matrix;
-        $("multi-note").textContent = "Horizon commun · " + years(m.horizon) + " · Écarts par rapport à A";
+        $("multi-note").textContent = "";
         host.innerHTML=Villa.comparison(m,names);
+        for (const btn of host.querySelectorAll("[data-view-index]"))
+          btn.onclick = () => showView(Number(btn.dataset.viewIndex));
+        $("matrix-select").onchange = e=>showView(Number(e.target.value));
+        showView(viewIndex);
+        if (m.columns.length>2) {
+          const leader=m.budget.order[0]?.label;
+          selectPeer(m.columns.some(c=>c.label===peer)?peer:leader && leader!=="A"?leader:"B");
+          for (const btn of multi.querySelectorAll("button[data-peer]"))
+            btn.onclick=()=>selectPeer(btn.dataset.peer);
+        }
+        Trajectoire.roundRates(host);
+        $("pick-view").textContent = $("vc-public").checked ? "Anonyme" : $("vc-diff").checked ? "Écarts" : "Affichage";
         if($("focus-label")) $("focus-label").hidden=true;
         $("vc-export-budget").onchange=e=>{
           m.includeBudget=e.target.checked;
           if($("focus-label"))$("focus-label").hidden=!m.includeBudget;
         };
         const privacy=$("vc-public").checked;
-        multi.querySelector(".vc-choose").hidden=privacy;
+        if (privacy) $("multi-options").hidden=true;
         if(privacy) $("vc-export-budget").closest("label").hidden=true;
         $("multi-xlsx").onclick = guard(()=>exportMatrix(m));
         $("multi-print").onclick = printDocument;
@@ -523,6 +576,7 @@ document.addEventListener("DOMContentLoaded", () => {
         box.type = "checkbox";
         box.checked = selected.has(item.id);
         box.onchange = () => {
+          peer=null;
           if (box.checked) selected.add(item.id);
           else selected.delete(item.id);
           update();
@@ -532,7 +586,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       update();
     }
-    $("align-matrix").onchange = update;
+
     $("vc-budget").oninput = e => {
       if(e.target.type!=="number")return;
       clearTimeout(pending);
@@ -544,12 +598,13 @@ document.addEventListener("DOMContentLoaded", () => {
     $("vc-budget").onchange = () => {
       clearTimeout(pending);
       $("vc-origin").textContent="Hypothèses communes de la séance, hors réserve. Les copies sont inchangées.";
-      multi.querySelector(".vc-choose").hidden=$("vc-public").checked;
+
       update();
     };
     let previous = ref.value;
     ref.onchange = () => {
       if (selected.delete(ref.value)) selected.add(previous);
+      peer=null;
       previous = ref.value;
       $("vc-origin").textContent="Référence modifiée. Les enveloppes et l’horizon saisis sont conservés.";
       choices();
@@ -562,7 +617,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     choices();
     library.scrollTop = 0;
-    ref.focus({preventScroll:true});
+    $("pick-projects").focus({preventScroll:true});
   }
   $("multi-mode").onclick = guard(openMatrix);
   function openComparator(){
@@ -1295,10 +1350,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const visible = report.rows.filter(row => row.active || ["income", "total"].includes(row.level));
     const rows = visible.map(({ label, level, first, mean, full }) =>
       `<tr class="${level || "expense-item"}"><th scope="row">${escape(label)}</th>
-        <td>${precise(first)}</td><td>${precise(mean)}</td><td>${money(full)}</td></tr>`
+        <td>${money(first)}</td><td>${money(mean)}</td><td>${money(full)}</td></tr>`
     ).join("");
     const peak = report.peakMonth
-      ? `Pic de ${precise(report.peak)} au mois ${report.peakMonth}.`
+      ? `Pic de ${money(report.peak)} au mois ${report.peakMonth}.`
       : "Aucun mois déficitaire.";
     return `<section class="sheet-page expense-page" id="expense-page">
       ${brand}
@@ -1306,9 +1361,9 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>${escape(mode)} · ${span} de détention · ${report.months} mois</p>
       ${caution}
       <dl class="sheet-totals monthly-totals">
-        <div><dt>Loyers encaissés / mois</dt><dd>${precise(d.result.rent_total / report.months)}</dd></div>
-        <div><dt>Sorties nettes / mois</dt><dd>${precise(report.average)}</dd></div>
-        <div><dt>Solde mensuel moyen</dt><dd>${precise(report.averageCash)}</dd></div>
+        <div><dt>Loyers encaissés / mois</dt><dd>${money(d.result.rent_total / report.months)}</dd></div>
+        <div><dt>Sorties nettes / mois</dt><dd>${money(report.average)}</dd></div>
+        <div><dt>Solde mensuel moyen</dt><dd>${money(report.averageCash)}</dd></div>
       </dl>
       <h3>Détail des flux sur ${span}</h3>
       <label class="expense-period">Période affichée
@@ -1326,12 +1381,12 @@ document.addEventListener("DOMContentLoaded", () => {
         </table>
       </div>
       <section class="sheet-equation">
-        <h3>${report.peakMonth ? "Effort moyen à financer · " + precise(d.result.effort / report.months) + " par mois" : "Les loyers couvrent les dépenses de chaque mois"}</h3>
+        <h3>${report.peakMonth ? "Effort moyen à financer · " + money(d.result.effort / report.months) + " par mois" : "Les loyers couvrent les dépenses de chaque mois"}</h3>
         <p>${peak} ${report.peakMonth ? "L’effort moyen ne déduit pas les excédents des autres mois." : "Cette projection dépend notamment des loyers et de la vacance retenus."}</p>
       </section>
       <div class="sheet-terms">
         <p>Les lignes en retrait détaillent chaque sous-total. Les postes sans mouvement sont masqués. Apport, acquisition et revente sont exclus.</p>
-        <p>${p.afterTax ? "Un impôt locatif négatif correspond à une économie d’impôt." : "Les impôts sur les revenus locatifs sont exclus."} Les moyennes incluent les travaux à leur échéance. Cumuls arrondis à l’euro.</p>
+        <p>${p.afterTax ? "Un impôt locatif négatif correspond à une économie d’impôt." : "Les impôts sur les revenus locatifs sont exclus."} Les moyennes incluent les travaux à leur échéance. Totaux calculés avant arrondi à l’euro.</p>
       </div>
     </section>`;
   }
@@ -1370,7 +1425,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const report = expenseReport(d);
     const operatingRows = block("02 · Revenus et dépenses", [
       ["Loyer mensuel hors charges", money(p.rent)],
-      ["Vacance par an", number(p.vacancy) + " mois", p.vacancy > 0],
+      ["Vacance par an", Number.isInteger(p.vacancy) ? p.vacancy+" mois" : "≈ "+Math.round(30*p.vacancy)+" jours", p.vacancy > 0],
       ["Rentabilité brute sur coût immobilier", percent(a.gross_yield)],
       ["Charges et travaux sur la durée", money(operating), operating > 0],
       ["Pic d’effort mensuel", money(a.worst_effort), a.worst_effort > 0],
@@ -1394,7 +1449,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V20.1.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V20.2.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1432,7 +1487,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="sheet-equation">
         <h3>Enrichissement à ${span}</h3>
         <p>${exit} + flux nets cumulés − apport = enrichissement net</p>
-        <strong>${precise(a.exit)} ${flow < 0 ? "−" : "+"} ${precise(Math.abs(flow))} − ${precise(a.equity)} ≈ ${signed(a.gain)}</strong>
+        <strong>${money(a.exit)} ${flow < 0 ? "−" : "+"} ${money(Math.abs(flow))} − ${money(a.equity)} ≈ ${signed(a.gain)}</strong>
       </section>
       <div class="sheet-terms">
         <p>${p.afterTax ? "¹ Impôts déjà déduits des flux ou de la cession. " : ""}${method}</p>
@@ -1542,7 +1597,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (app.state.page !== "summary" || !app.state.inputs.price ||
           document.querySelector("dialog[open]")) return;
       $("overview-curve").resetHorizon?.();
-      for (const detail of document.querySelectorAll(".cap-deep:not([open])")) {
+      for (const detail of document.querySelectorAll("details.cap-deep:not([open])")) {
         detail.dataset.printOpen="true";
         detail.open=true;
       }

@@ -202,7 +202,7 @@
     if (el) {
       const total = a.equity + a.debt;
       const share = total > 0 ? (a.equity / total) * 100 : 0;
-      el.innerHTML = `<section class="visual-block"><h3>Financement du projet</h3><div class="visual-total">${money(total)}</div><div class="contribution-bar" role="img" aria-label="Apport ${share.toFixed(1)} %"><div class="contribution-owner" style="width:${share}%"></div><div class="contribution-tenant" style="width:${100 - share}%"></div></div><div class="contribution-labels"><div><span>Apport · ${share.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</span><strong>${money(a.equity)}</strong></div><div><span>Crédit · ${(100 - share).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</span><strong>${money(a.debt)}</strong></div></div></section>`;
+      el.innerHTML = `<section class="visual-block"><h3>Financement du projet</h3><div class="visual-total">${money(total)}</div><div class="contribution-bar" role="img" aria-label="Apport ${share.toFixed(0)} %"><div class="contribution-owner" style="width:${share}%"></div><div class="contribution-tenant" style="width:${100 - share}%"></div></div><div class="contribution-labels"><div><span>Apport · ${Math.round(share)} %</span><strong>${money(a.equity)}</strong></div><div><span>Crédit · ${100 - Math.round(share)} %</span><strong>${money(a.debt)}</strong></div></div></section>`;
     }
   }
   function render(state) {
@@ -244,7 +244,7 @@
         "Enrichissement en cas de vente",
         `Cession hypothétique chaque mois sur ${n} ${n === 1 ? "an" : "ans"}, ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}. ${threshold}`,
         monthlyLabels,
-        [s("Gain net", a.saleGains.slice(0, n * 12 + 1), "#173f35")],
+        [s("Gain net", a.saleGains.slice(0, n * 12 + 1), "#513a28")],
         a.be,
       );
       line(
@@ -253,7 +253,7 @@
         "Valeur du bien, dette résiduelle et valeur nette terminale selon les hypothèses de sortie.",
         labels,
         [
-          s("Valeur du bien", [a.market, ...annual(a.value_series, n).slice(1)]),
+          s("Valeur du bien", [a.market, ...annual(a.value_series, n).slice(1)], "#513a28"),
           s("Dette restante", annual(a.balance, n, true), palette[2]),
           s("Valeur nette terminale", annual(a.terminal_series, n, true), palette[1]),
         ],
@@ -268,7 +268,7 @@
             : `Équilibre à la revente atteint après ${window.LolaApp?.format?.duration?.(a.be) ?? a.be + " mois"}${a.be > n * 12 ? ", au-delà de la détention choisie" : ""}.`) +
           (p.afterTax ? " Gain après fiscalité estimée." : " Gain avant fiscalité."),
         labels,
-        [s("Gain net", [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])],
+        [s("Gain net", [a.initial_gain, ...annual(a.gain_series, n).slice(1)], "#513a28")],
       );
       line(
         "cashflow-evolution-chart",
@@ -276,9 +276,9 @@
         "Moyenne des douze mois de chaque année, travaux exceptionnels inclus dans le cash-flow.",
         labels.slice(1),
         [
-          s("Loyers encaissés", average(a.rent_series, n)),
+          s("Loyers encaissés", average(a.rent_series, n), "#513a28"),
           s("Service de la dette", average(a.service_series, n), palette[1]),
-          s("Cash-flow net", average(a.cf, n), palette[3]),
+          s("Cash-flow net", average(a.cf, n), "#8b503b"),
         ],
       );
     } else if (state.page === "analysis") {
