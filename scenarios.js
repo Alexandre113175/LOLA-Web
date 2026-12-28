@@ -337,7 +337,7 @@
       if ((row.key === k || row.key === "combined") && (k !== "rate" || ref.result.debt))
         metric(k, labels[k] + " / an", (d) => contextValue(k, d.inputs[k]));
     metric("gain", "Enrichis\u00adsement net", (_, a) => signed(a.gain), true);
-    metric("be", "Premier seuil", (_, a) => threshold(a));
+    metric("be", "Équilibre à la revente", (_, a) => threshold(a));
     metric("irr", "TRI investisseur", (_, a) => (Number.isFinite(a.irr) ? percent(a.irr) : "Indéterminé"));
     metric("van", "VAN à " + percent(p.required_return), (_, a) => signed(a.van));
     metric("exit", p.sell ? "Produit net de cession" : "Valeur terminale", (_, a) => money(a.exit));
@@ -348,7 +348,7 @@
       metric("taxTotal", "Total fiscal", (_, a) => money(a.taxTotal), true);
     }
     group("Budget et financement");
-    metric("cash", "Cash-flow mensuel · an\u00a01", (_, a) => signed(a.cf_month));
+    metric("cash", "Solde mensuel · an\u00a01", (_, a) => signed(a.cf_month));
     metric("effort", "Effort mensuel · an\u00a01", (_, a) => money(Math.max(0, -a.cf_month)));
     metric("peak", "Pic mensuel · travaux inclus", (_, a) => money(a.worst_effort));
     metric("savings", "Épargne mensuelle · an\u00a01", (d) =>

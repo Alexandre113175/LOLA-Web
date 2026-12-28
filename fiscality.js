@@ -243,14 +243,20 @@ const Fiscality = (() => {
       // Scénario facultatif, logement nu unique. CGI art. 32, Service Public F1991.
       // Au premier dépassement après l'an 1, réel pour toute la suite. On garde
       // le même grand livre (notamment la CSG de N-1). Pas de travaux rétroactifs.
-      const over = q.regime === "micro" && exceeds(rent, rules.bareLimit);
-      if (q.switchReal === true && year > 1 && over && !realFrom) realFrom = year;
+      // Contrôler le plafond du foyer à chaque projection, y compris import et optimisation.
+      const outside = q.scope === "other" ? Number(q.outside ?? 0) : 0;
+      if (q.regime === "micro" && (!Number.isFinite(outside) || outside < 0))
+        throw Error("Autres loyers du foyer invalides.");
+      const over = q.regime === "micro" && exceeds(rent + outside, rules.bareLimit);
+      if (q.scope !== "other" && q.switchReal === true && year > 1 && over && !realFrom) realFrom = year;
       const appliedRegime = realFrom ? "real" : q.regime;
       const warning =
         furnished && exceeds(rent, rules.professional) && exceeds(rent, q.professionalIncome)
           ? "LMP possible. Vérifiez les autres revenus professionnels du foyer. Le LMP est exclu."
           : over && !realFrom
-            ? "Micro-foncier dépassé. Simulez le réel."
+            ? (outside ? "Micro-foncier dépassé avec les autres loyers du foyer (" +
+              (rent + outside).toLocaleString("fr-FR",{maximumFractionDigits:2}) +
+              " € pour un plafond de 15 000 €). Examinez le réel." : "Micro-foncier dépassé. Simulez le réel.")
             : q.regime === "bic" &&
                 receipts.length >= 2 &&
                 receipts.slice(-2).every((r) => exceeds(r, rules.furnishedLimit))

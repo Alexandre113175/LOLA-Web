@@ -239,6 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const inputs = root.matches("input[type=number]") ? [root] : root.querySelectorAll("input[type=number]");
     for (const el of inputs) {
+      if (el.closest("#vc-budget, #vc-demo")) continue; // Validation native et valueAsNumber.
       el.type = "text";
       el.dataset.grouped = "true";
       el.inputMode = "decimal";

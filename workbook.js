@@ -13,7 +13,7 @@ window.LolaWorkbook = (() => {
       Array.from({ length: size }, (_, i) => (n >>> (8 * i)) & 255)));
     const word = n => [n, 2], long = n => [n, 4];
     for (const [path, content] of Object.entries(files)) {
-      const data = encode(content), name = encode(path);
+      const data = content instanceof Uint8Array ? content : encode(content), name = encode(path);
       let crc = -1;
       for (const value of data) {
         crc ^= value;
@@ -65,7 +65,7 @@ window.LolaWorkbook = (() => {
       <mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>
       <pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
       <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
-      <headerFooter><oddFooter>&amp;LLOLA · Simulation&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
+      <headerFooter><oddFooter>&amp;LVilla Candia · LOLA · V19&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
   }
 
   function create(sheets) {
@@ -89,5 +89,5 @@ window.LolaWorkbook = (() => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
-  return Object.freeze({ create, download });
+  return Object.freeze({ create, download, archive });
 })();

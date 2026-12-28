@@ -5,44 +5,55 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>LOLA · Villa Candia</title>
-    <link rel="stylesheet" href="style.css?v=17.0.0" />
-    <link rel="stylesheet" href="studio.css?v=17.0.0" media="screen" />
-    <link rel="stylesheet" href="parcours.css?v=17.0.0" media="screen" />
-    <link rel="stylesheet" href="rivage.css?v=17.0.0" />
-    <link rel="stylesheet" href="atelier.css?v=17.0.0" media="screen" />
-    <link rel="stylesheet" href="candia.css?v=17.0.0" />
-    <link rel="stylesheet" href="lecture.css?v=17.0.0" />
+    <link rel="stylesheet" href="style.css?v=19.0.0" />
+    <link rel="stylesheet" href="studio.css?v=19.0.0" media="screen" />
+    <link rel="stylesheet" href="parcours.css?v=19.0.0" media="screen" />
+    <link rel="stylesheet" href="rivage.css?v=19.0.0" />
+    <link rel="stylesheet" href="atelier.css?v=19.0.0" media="screen" />
+    <link rel="stylesheet" href="candia.css?v=19.0.0" />
+    <link rel="stylesheet" href="lecture.css?v=19.0.0" />
     <meta name="theme-color" content="#14171c" />
-    <script defer src="fiscality.js?v=17.0.0"></script>
-    <script defer src="finance.js?v=17.0.0"></script>
-    <script defer src="storage.js?v=17.0.0"></script>
-    <script defer src="charts.js?v=17.0.0"></script>
-    <script defer src="scenarios.js?v=17.0.0"></script>
-    <script defer src="market.js?v=17.0.0"></script>
-    <script defer src="bid.js?v=17.0.0"></script>
-    <script defer src="energy.js?v=17.0.0"></script>
-    <script defer src="tools.js?v=17.0.0"></script>
-    <script defer src="studio.js?v=17.0.0"></script>
-    <script defer src="workbook.js?v=17.0.0"></script>
-    <script defer src="credit.js?v=17.0.0"></script>
-    <script defer src="resistance.js?v=17.0.0"></script>
-    <script defer src="parcours.js?v=17.0.0"></script>
-    <script defer src="secteur.js?v=17.0.0"></script>
-    <script defer src="notaire.js?v=17.0.0"></script>
-    <link rel="stylesheet" href="fiscal.css?v=17.0.0" />
-    <script defer src="arbitrage.js?v=17.0.0"></script>
-    <script defer src="fiscal-ui.js?v=17.0.0"></script>
-    <script defer src="app.js?v=17.0.0"></script>
-    <script defer src="interface.js?v=17.0.0"></script>
-    <script defer src="portfolio.js?v=17.0.0"></script>
-    <script defer src="projects.js?v=17.0.0"></script>
-    <script defer src="candia.js?v=17.0.0"></script>
-    <script defer src="tests.js?v=17.0.0"></script>
+    <script defer src="fiscality.js?v=19.0.0"></script>
+    <script defer src="finance.js?v=19.0.0"></script>
+    <script defer src="storage.js?v=19.0.0"></script>
+    <script defer src="charts.js?v=19.0.0"></script>
+    <script defer src="scenarios.js?v=19.0.0"></script>
+    <script defer src="market.js?v=19.0.0"></script>
+    <script defer src="bid.js?v=19.0.0"></script>
+    <script defer src="energy.js?v=19.0.0"></script>
+    <script defer src="tools.js?v=19.0.0"></script>
+    <script defer src="studio.js?v=19.0.0"></script>
+    <script defer src="workbook.js?v=19.0.0"></script>
+    <script defer src="credit.js?v=19.0.0"></script>
+    <script defer src="resistance.js?v=19.0.0"></script>
+    <script defer src="parcours.js?v=19.0.0"></script>
+    <script defer src="secteur.js?v=19.0.0"></script>
+    <script defer src="notaire.js?v=19.0.0"></script>
+    <link rel="stylesheet" href="fiscal.css?v=19.0.0" />
+    <script defer src="arbitrage.js?v=19.0.0"></script>
+    <script defer src="fiscal-ui.js?v=19.0.0"></script>
+    <link rel="stylesheet" href="villa.css?v=19.0.0" />
+    <script defer src="villa.js?v=19.0.0"></script>
+    <script defer src="arbitrages.js?v=19.0.0"></script>
+    <script defer src="rapport.js?v=19.0.0"></script>
+    <script defer src="presentation.js?v=19.0.0"></script>
+    <script defer src="documents.js?v=19.0.0"></script>
+    <script defer src="app.js?v=19.0.0"></script>
+    <script defer src="interface.js?v=19.0.0"></script>
+    <script defer src="portfolio.js?v=19.0.0"></script>
+    <script defer src="projects.js?v=19.0.0"></script>
+    <script defer src="candia.js?v=19.0.0"></script>
+    <script defer src="tests.js?v=19.0.0"></script>
     <script>
       // Diagnostic visible si un fichier a été tronqué ou est manquant.
       window.addEventListener("load", function () {
         const missing = [];
         if (typeof Fiscality === "undefined") missing.push("fiscality.js");
+        if (!window.Villa) missing.push("villa.js");
+        if (!window.Arbitrages) missing.push("arbitrages.js");
+        if (!window.VillaReport) missing.push("rapport.js");
+        if (!window.VillaMeeting) missing.push("presentation.js");
+        if (!window.VillaDocs) missing.push("documents.js");
         if (!window.Finance) missing.push("finance.js");
         if (!window.LolaStorage) missing.push("storage.js");
         if (!window.LolaCharts) missing.push("charts.js");
@@ -85,6 +96,7 @@
         <nav aria-label="Espaces" id="spaces">
           <button data-page="project">Projet</button><button data-page="summary">Synthèse</button
           ><button data-page="analysis">Analyse</button>
+          <button type="button" class="vc-compare" id="compare-all" aria-haspopup="dialog">Comparer</button>
         </nav>
         <div id="rail-tools">
           <div class="rail-hint">Outils</div>
@@ -124,6 +136,7 @@
           </button>
         </div>
         <div class="rail-bottom">
+          <button id="vc-docs" type="button" aria-label="Documents" title="Documents" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8 M8 16h6"/></svg><span>Documents</span></button>
           <button type="button" id="finder-open" aria-label="Accès rapide" title="Accès rapide" aria-haspopup="dialog">
             <span>Accès rapide</span><kbd>⌘ K</kbd>
           </button>
@@ -151,7 +164,7 @@
               <button id="menu-sheet" aria-haspopup="dialog">Fiche de décision A4<small>Sans budget du foyer</small></button>
               <button id="import-project-button">Importer un projet</button
               ><button id="export-project">Exporter le projet<small>JSON privé · revenus inclus</small></button
-              ><button id="print-project">Imprimer la vue complète<small>Données personnelles visibles</small></button
+              ><button class="vc-present">Présenter au client<small>Essai privé, sans revenus</small></button><button id="print-project">Imprimer la vue complète<small>Données personnelles visibles</small></button
               ><button id="reset-project">Réinitialiser</button>
             </div>
           </details>
@@ -159,6 +172,7 @@
       </div>
     </header>
     <main id="main-content" tabindex="-1">
+      <div id="vc-context" hidden></div>
       <div id="tax-summary">
         <details id="tax-context" hidden>
           <summary><span id="tax-context-title"></span></summary>
@@ -845,7 +859,7 @@
             ><button data-scroll="section-personal">Budget<span class="wide-label"> personnel</span></button>
           </nav>
           </details>
-          <div class="report-tools"></div>
+          <div class="report-tools"><button class="vc-present" type="button">Présenter</button></div>
           <div id="reading-progress" class="reading-progress" aria-hidden="true"><span></span></div>
         </div>
 
@@ -866,12 +880,12 @@
             <div class="overview-primary">
               <div class="overview-metric overview-gain">
                 <div class="overview-metric-label">
-                  <span>Enrichissement net</span
+                  <span>Gain net</span
                   ><button
                     type="button"
                     class="metric-help overview-help"
                     data-metric="gain"
-                    aria-label="Comprendre : Enrichissement net"
+                    aria-label="Comprendre : Gain net"
                   >
                     ?
                   </button>
@@ -881,12 +895,12 @@
               </div>
               <div class="overview-metric overview-break-even">
                 <div class="overview-metric-label">
-                  <span>Seuil de rentabilité</span
+                  <span>Équilibre à la revente</span
                   ><button
                     type="button"
                     class="metric-help overview-help"
                     data-metric="breakeven"
-                    aria-label="Comprendre : Seuil de rentabilité"
+                    aria-label="Comprendre : Équilibre à la revente"
                   >
                     ?
                   </button>
@@ -917,6 +931,7 @@
               </details>
               <button type="button" id="compare-assumptions">Tester les hypothèses →</button>
             </section>
+            <div id="vc-insight" hidden></div>
             <div id="tax-orientation" hidden></div>
             <div id="impact" hidden></div>
 
@@ -1292,7 +1307,7 @@
       </section>
       <footer class="site-footer">
         <a href="#spaces">Retour à la navigation ↑</a> <strong>LOLA</strong> ·
-        <span id="app-version">V17.0.0</span>
+        <span id="app-version">V19.0.0</span>
         <p>Simulation indicative. Les hypothèses ne garantissent aucun rendement.</p>
       </footer>
     </main>
@@ -1335,6 +1350,191 @@
         </div>
       </div>
     </dialog>
+    <dialog id="meeting19" aria-label="Présentation client"><div></div></dialog>
+<template id="report-design">
+<style>
+.frame{--ink:#242421;--green:#204e45;--terra:#913e25;--ivory:#f6f3eb;--muted:#665f56;--line:#dcd6c9;--gold:#ab8654;--serif:Newsreader,Georgia,serif}
+*{box-sizing:border-box}.frame,h1,h2,h3,p,dl,dd,figure{margin:0}.frame{color:var(--ink);background:#eeeae2;font:500 15px/1.5 Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,.serif,.brand{font-family:var(--serif);font-weight:440;letter-spacing:-.03em;line-height:1.04}
+.brand,.row,.logo,.tags{display:flex;align-items:center}.brand{gap:.32em;font-size:28px;white-space:nowrap;letter-spacing:-.018em}.brand svg{height:1em;width:auto;margin-top:-.15em}
+.row{justify-content:space-between;gap:12px}.logo{gap:7px}.logo svg{width:26px;height:26px}.eyebrow,.logo{font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+a,button,input,select{font:inherit;color:inherit}button,a,summary,select{cursor:pointer}button{border:none;background:none;padding:0}a{text-decoration:none}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #c49751;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+strong{font-weight:790}small{font-size:.87em;color:var(--muted)}
+.hero{background:linear-gradient(90deg,rgba(20,19,17,.92),rgba(22,21,19,.68) 36%,rgba(17,21,24,.11) 85%),var(--bay) center 55%/cover;color:#fffcf6}
+[hidden]{display:none!important}
+
+
+.frame{font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+article{width:210mm;height:296mm;position:relative;background:#fffefa;padding:0 12.5mm;break-after:page;margin:auto}article:last-child{break-after:auto}
+header{height:76px;border-bottom:1px solid var(--line)}header .brand{font-size:27px}header .logo{color:#625747}header .logo i{height:15px;border-right:1px solid #c8b695;margin:0 9px}
+.hero{margin:0 -12.5mm;padding:31px 12.5mm 26px;background-position:50% 49%}
+h1{font-size:42px;margin:9px 0 6px}.hero p{font-size:14px}.hero .eyebrow{color:#f4dfbb}
+h2{font-size:26px;margin:26px 0 12px}.lead{display:grid;grid-template-columns:1fr 1fr;padding:20px 0 17px;border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
+.lead>div+div{padding-left:34px;border-left:1px solid var(--line)}.lead b{font-size:14px}.lead .serif{font-size:39px;margin:9px 0 3px}.lead small{font-size:12px}
+.dot{display:inline-grid;place-items:center;margin-right:8px;color:white;width:22px;height:22px;border-radius:100%;font-size:12px;background:var(--green)}.b{background:#8c553a}
+.notice{padding:15px 20px;background:#efece2;font-size:13px;line-height:1.55;border-left:3px solid var(--gold);margin-top:17px}
+table{width:100%;border-collapse:collapse;line-height:1.25}td,th{padding:7px 8px;text-align:right;border-bottom:1px solid #e8e4da}th:first-child,td:first-child{text-align:left;padding-left:0;width:52%}td:nth-child(2),th:nth-child(2){width:24%}
+tr.group th{padding-top:17px;padding-bottom:7px}tr.group th:first-child{font:500 21px/1.1 var(--serif);letter-spacing:-.02em}em{font:450 18px var(--serif);color:#85602d;margin-right:9px}td:not(:first-child){font-weight:660}tr.imp td{font-weight:800;color:var(--green)}
+.footnote{font-size:11.5px;line-height:1.55;color:var(--muted);margin:14px 0}
+footer{position:absolute;left:12.5mm;right:12.5mm;bottom:23px;border-top:1px solid #c9c1ac;padding-top:13px;font-size:11px;color:#655f55}
+.second h1{margin-top:25px}.second h2{margin-top:19px}.second .notice{margin:12px 0 15px}.second td,.second th{padding-top:8px;padding-bottom:8px}
+.chart{background:#f8f6f0;padding:17px 18px 8px;margin:16px 0 12px}.chart svg{display:block;width:100%}.chart strong{font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:21px 0 8px}.pair section{border-top:2px solid #254d45;padding-top:16px}.pair section+section{border-color:#9c6545}.pair h3{font-size:21px;margin-bottom:8px}.pair p{font-size:13px;line-height:1.55}
+.second table td:first-child,.second table th:first-child{width:43%}.second table td:nth-child(2),.second table th:nth-child(2){width:19%}.second th{font-size:11.5px;color:#625b50}.second tr.imp{background:#edf1eb}.second .case td:first-child,.second .case th:first-child{width:36%}.second .case td,.second .case th{padding:7px 6px}
+
+.lead>div{min-width:0}.lead .serif{font-size:clamp(22px,4.6vw,36px);overflow-wrap:anywhere}
+article:not(.size-2) .lead .serif{font-size:25px}article:not(.size-2) .lead>div+div{padding-left:12px}
+article:not(.size-2) .lead small{font-size:10px}
+article:not(.size-2) td,article:not(.size-2) th{font-size:12px}
+article:not(.size-2) :is(td,th):first-child{width:34%}
+article:not(.size-2) :is(td,th):nth-child(2){width:auto}
+article:not(.size-2) .chart svg{height:204px}
+article.second .group th:first-child{font:650 13px Manrope}
+article.second .group th{padding-top:6px}
+article.second .notice{font-size:12.5px}
+article.second td{padding:7px 5px}
+article.second h1{font-size:37px}
+article.second section>p:first-of-type{font-size:12px}
+article.second .chart svg{max-height:232px}
+article.second section{line-height:1.45}
+article .hero{background-color:#2b2924}
+
+</style><div class="frame"></div>
+</template>
+<template id="meeting-design">
+<style>
+.frame{--ink:#242421;--green:#204e45;--terra:#913e25;--ivory:#f6f3eb;--muted:#665f56;--line:#dcd6c9;--gold:#ab8654;--serif:Newsreader,Georgia,serif}
+*{box-sizing:border-box}.frame,h1,h2,h3,p,dl,dd,figure{margin:0}.frame{color:var(--ink);background:#eeeae2;font:500 15px/1.5 Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,.serif,.brand{font-family:var(--serif);font-weight:440;letter-spacing:-.03em;line-height:1.04}
+.brand,.row,.logo,.tags{display:flex;align-items:center}.brand{gap:.32em;font-size:28px;white-space:nowrap;letter-spacing:-.018em}.brand svg{height:1em;width:auto;margin-top:-.15em}
+.row{justify-content:space-between;gap:12px}.logo{gap:7px}.logo svg{width:26px;height:26px}.eyebrow,.logo{font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+a,button,input,select{font:inherit;color:inherit}button,a,summary,select{cursor:pointer}button{border:none;background:none;padding:0}a{text-decoration:none}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #c49751;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+strong{font-weight:790}small{font-size:.87em;color:var(--muted)}
+.hero{background:linear-gradient(90deg,rgba(20,19,17,.92),rgba(22,21,19,.68) 36%,rgba(17,21,24,.11) 85%),var(--bay) center 55%/cover;color:#fffcf6}
+[hidden]{display:none!important}
+
+
+.frame{background:#f6f4ee}header{color:#fffaf0;background:#191a1d}
+.wrap{width:min(1160px,91vw);margin:auto}header .wrap{height:78px}header .brand{font-size:29px}header .logo{margin-left:21px;padding-left:22px;border-left:1px solid #fff4;color:#ebd5b0;font-size:13px}
+header a{display:flex;align-items:center;gap:12px;border:1px solid #fff5;padding:11px 20px;border-radius:32px;font-size:14px}header a:hover{background:#ffffff18}
+header a svg{width:18px}main{padding:32px 0}
+.pills{display:flex;padding:4px;background:#eae7df;border-radius:40px;gap:3px;white-space:nowrap;align-items:center;width:fit-content}
+.pills button{padding:9px 18px;font-size:14px;border-radius:34px;color:#625b50;font-weight:690}
+.pills button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 2px 6px #352d1713}
+.switch .pills:first-child button[aria-pressed=true]{background:#302720;color:white}
+#panel{border-radius:24px;overflow:hidden;background:#fffefa;margin:20px auto 26px;box-shadow:0 5px 22px #241c1309;border:1px solid #32201112}
+.hero{padding:36px 45px 32px;position:relative;background-position:center 55%}
+.hero .eyebrow{color:#f5e1c4;font-size:12px;letter-spacing:.13em}
+.hero h1{margin-top:42px;font:550 18px/1.4 Manrope;letter-spacing:0}
+#gain{display:block;font:435 clamp(56px,6.6vw,96px)/1 var(--serif);margin:10px 0 2px;letter-spacing:-.05em}
+.hero p{font-size:15px;line-height:1.55}.hero p strong{color:#f8e3b8}
+#effect{display:inline-block;margin-top:12px;border-bottom:1px solid #eee6d0a6;color:#fffbef;font-size:14px;padding-bottom:2px}
+.metric{display:grid;grid-template-columns:repeat(3,1fr);padding:26px 8px}
+.metric button{text-align:left;padding:2px 36px;display:grid;gap:10px}
+.metric button+button{border-left:1px solid var(--line)}
+.metric .serif{font-size:clamp(29px,3vw,42px);white-space:nowrap}
+.metric button>span:first-child{font-size:14px;font-weight:650;color:#5a5348}
+.metric button>span:last-child{font-size:14px;color:var(--green);font-weight:720}
+.metric button:hover span:last-child{text-decoration:underline;text-underline-offset:5px}
+#neg{padding:7px 4px}h2{font-size:31px}#reset{font-size:14px;text-decoration:underline;text-underline-offset:4px;color:#594f45;padding:8px}
+.range{display:grid;grid-template-columns:168px auto 230px;align-items:center;gap:32px;margin:17px 0}
+.range output{font:500 32px/1.1 var(--serif);display:block;margin-top:5px}
+.range>div:nth-child(3){border-left:1px solid #d5cabc;padding-left:30px}
+#price{accent-color:#30584a;margin:0;width:100%;height:28px;cursor:ew-resize}
+.foot{border-top:1px solid var(--line);margin-top:18px;padding:17px 0;font-size:13px;color:var(--muted);line-height:1.6}
+dialog{background:#fffdf7;margin:0 0 0 auto;max-height:100dvh;height:100dvh;border:0;padding:0;width:min(562px,100%);max-width:100%;color:var(--ink);box-shadow:-10px 0 45px #17181521;overscroll-behavior:contain}
+dialog::backdrop{background:#14130f69}.frame:has(dialog[open]){overflow:hidden}
+dialog .top{background:#201f1d;color:white;padding:13px 35px;position:sticky;top:0;z-index:2}
+#close{font-size:27px;font-weight:400;border-radius:50%;border:1px solid #fff7;line-height:1;width:42px;height:42px}
+#body{padding:29px 35px 38px}
+#body h2{font-size:36px}dialog p{font-size:14px;line-height:1.6;color:#645c52;margin-top:8px}
+#period{margin:19px 0 23px;display:flex;gap:10px;justify-content:space-between}
+#period button,#period select{font-size:13px;font-weight:700}
+#period button{padding:9px 13px}select{border:1px solid #c9c1b2;border-radius:30px;padding:8px 10px;background:transparent}
+#mainSum{font-size:49px;line-height:1;color:#264f44;margin-top:4px}
+#mainSum small{font:600 15px Manrope;letter-spacing:0}
+.bar{margin:18px 0 10px;height:11px;background:#bd9360;display:flex;border-radius:10px;overflow:hidden}
+.bar i{display:block;background:#295749;border-right:2px solid #fff}
+.key{font-size:13px;font-weight:650;gap:5px;flex-wrap:wrap}
+.key span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:100%;background:#295749;margin-right:6px}
+.key span+span:before{background:#bd9360}
+dl{margin:20px 0 0}
+dl .row,details summary{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e4ded2;font-size:14px;gap:9px;padding:10px 0}
+dd,summary b{font-weight:720;white-space:nowrap}dl .total{color:var(--green);font-weight:750;border-color:#b9b2a1}
+#net{background:var(--green);color:white;margin-top:8px;padding:15px;border-radius:9px;font-size:16px}
+#net dd{font-size:19px}details summary{list-style:none}summary::-webkit-details-marker{display:none}
+summary span:before{content:'＋';color:var(--green);font-weight:750;padding-right:6px}details[open] summary span:before{content:'−'}
+.sub{padding:0 14px;background:#f4f1e9}
+.sub .row{font-size:13px}
+.note{border-left:2px solid var(--gold);padding:2px 0 2px 15px;margin-top:20px;line-height:1.6;font-size:14px}
+#sheet h3{margin-top:22px;font-size:25px}#sheet .caption{font-size:12px;margin-top:16px}
+@media(min-width:700px) and (prefers-reduced-motion:no-preference){dialog[open]{animation:in .19s ease-out}@keyframes in{from{transform:translateX(60px);opacity:0}}}
+@media(max-width:950px){.hero{padding:32px}.metric button{padding:2px 20px}.range{grid-template-columns:135px auto 160px;gap:22px}.range>div:nth-child(3){padding-left:17px}.range output{font-size:26px}.metric button>span:first-child{font-size:13px}.metric .serif{font-size:27px}}
+@media(max-width:730px){.wrap{width:93%}header .brand{font-size:23px}header a{padding:10px 13px;font-size:12px;gap:7px}header a svg,header .logo,header a span{display:none}header .wrap{height:66px}
+main{padding:18px 0}.switch{gap:4px;flex-wrap:wrap}.switch .pills{gap:0;padding:3px}.switch .pills button{font-size:12px;padding:10px 8px}.switch .pills:first-child button{min-width:40px}
+.mobileHide{display:none}#panel{margin:16px auto;border-radius:17px}.hero{padding:24px 18px;background-image:linear-gradient(90deg,#181715cf,#201c165e),var(--bay)}
+.hero .eyebrow{font-size:10px}.hero h1{margin-top:33px;font-size:15px}#gain{font-size:clamp(42px,12vw,65px);margin:12px 0}.hero p,#effect{font-size:13px}
+.metric{grid-template-columns:1fr;padding:0 18px}.metric button{padding:16px 0;grid-template-columns:auto auto;gap:4px 8px;align-items:center}.metric button+button{border:0;border-top:1px solid var(--line)}.metric button>span:last-child{font-size:12px}.metric .serif{grid-row:1/3;grid-column:2;justify-self:end;font-size:clamp(19px,5.8vw,27px)}
+#neg h2{font-size:25px}#reset{font-size:12px;padding:7px 0}.range{grid-template-columns:1fr 1fr;gap:12px}.range>div:nth-child(2){grid-area:2/1/3/3}.range output{font-size:25px}.range small{font-size:12px}
+#body{padding:22px 18px}dialog .top{padding:11px 18px}#body h2{font-size:30px}#period{flex-wrap:wrap;gap:4px}#period .pills button,#period select{font-size:12px;padding:9px}#net{padding:11px;font-size:14px}#net dd{font-size:17px}.key{font-size:12px}#mainSum{font-size:41px}}
+
+#print19{margin-top:19px}#include{width:18px;height:18px;vertical-align:middle;accent-color:var(--green)}.frame{min-height:100dvh}.frame .wrap{width:min(1160px,91%)}
+#finish, #papers{border:1px solid #fff6;padding:10px 16px;border-radius:26px;font-size:14px}
+#finish:hover,#papers:hover{background:#ffffff24}.tabs{display:flex;gap:8px}
+#prop{overflow-wrap:anywhere;letter-spacing:.1em}#gain,.metric .serif{overflow-wrap:anywhere;white-space:normal}
+#initial{display:block;color:#716451;margin-top:3px;font-size:12px}
+#try-price{width:100%;font:500 27px var(--serif);padding:10px 0 3px;color:#2e2821;background:transparent;border:0;border-bottom:1px solid #aca38f;min-height:44px}
+#more{margin-top:16px;border-top:1px solid var(--line)}#more summary{padding:14px 0}
+#more summary:after{content:"＋"}#more[open] summary:after{content:"−"}
+.edits{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:13px;margin:12px 0}
+label{font-size:14px;min-width:0}input:not([type=range]):not([type=checkbox]):not(#try-price){background:white;border:1px solid #b6ac98;border-radius:10px;padding:10px 12px;width:100%;font-size:16px;display:block;margin:7px 0}
+.solid,#against,#comparison{border-radius:26px;padding:12px 17px;background:#254b40;color:white;font-size:14px;font-weight:650}
+#against,#comparison{color:var(--ink);background:transparent;border:1px solid #96876d}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}#msg:not(:empty),#error{color:#8c4028;margin:9px 0;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;border-bottom:1px solid var(--line);padding:12px 4px}th:first-child{text-align:left}
+#choices{flex-wrap:wrap}#sheet{overscroll-behavior:contain}
+@media(max-width:730px){.frame .wrap{width:93%}#finish,#papers{padding:9px 10px;font-size:12px}
+#try-price{font-size:22px}#panel .metric .serif{max-width:44vw;text-align:right}#choices{margin-right:auto}.actions button{flex:auto}
+#more summary{font-size:14px}#sheet table{font-size:12px}}
+@media(max-width:384px){header .brand{font-size:20px}#finish,#papers{padding:8px}#neg h2{font-size:22px}}
+
+</style><div class="frame"><header><div class="wrap row"><div class="tags"><span class="brand"><svg width="32" height="37" viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8" />
+            </svg>Villa Candia</span><div class="logo"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg> LOLA</div></div>
+<div class="tabs"><button id="papers">Documents</button><button id="finish" autofocus>Fermer</button></div></div></header>
+<main class="wrap">
+<div class="switch row"><div class="pills" id="choices"></div><div class="pills"><button id="before">Avant impôt</button><button id="after">Après impôt</button></div></div>
+<section id="panel" aria-label="Résultats du projet">
+<div class="hero"><div class="eyebrow" id="prop"></div>
+<h1 id="target"></h1><div id="gain" aria-live="polite"></div><p id="legend"></p>
+<button id="effect"></button></div>
+<div class="metric">
+<button id="detail"><span id="kind">Effort mensuel · an 1</span><span class="serif" id="month"></span><span>Voir le détail &nbsp;<svg style="width:13px;height:13px;vertical-align:middle" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M2 8H14M8 3L13 8L8 13"/></svg></span></button>
+<button id="tri"><span>TRI investisseur</span><span class="serif" id="irr"></span><span>Comprendre &nbsp;<svg style="width:13px;height:13px;vertical-align:middle" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M2 8H14M8 3L13 8L8 13"/></svg></span></button>
+<button id="breakeven"><span>Équilibre à la revente</span><span class="serif" id="be"></span><span>Voir les étapes &nbsp;<svg style="width:13px;height:13px;vertical-align:middle" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M2 8H14M8 3L13 8L8 13"/></svg></span></button>
+</div></section>
+<section id="neg"><div class="row"><h2>Tester une offre</h2><button id="reset">Réinitialiser l’essai</button></div>
+
+<div class="range">
+<label>Prix proposé (€)<input type="number" min=".01" step=".01" required id="try-price"></label>
+<div><input aria-label="Ajuster le prix en euros" type="range" id="price"><div class="row"><small id="min"></small><small id="max"></small></div></div>
+<div><small id="impactLabel"></small><output for="price" id="impact"></output></div></div>
+<div id="conditions"></div><span id="initial"></span>
+<details id="more"><summary>Ajuster l’apport, le loyer et le crédit</summary>
+<div class="edits"><label>Apport (€)<input required id="try-equity" type="number" min="0" step="any"></label><label>Loyer HC (€)<input required id="try-rent" type="number" min="0" step="any"></label><label>Taux du crédit (%)<input required id="try-rate" type="number" min="0" step="any"></label><label>Crédit (ans)<input required id="try-years" type="number" min="1" step="1"></label><label>Détention (ans)<input required id="try-horizon" type="number" min="1" step="1"></label>
+</div></details><div role="status" id="msg"></div>
+<div class="actions"><button id="comparison">Comparatif PDF</button><button id="against">Comparer à l’original</button><button class="solid" id="save">Enregistrer une variante</button></div>
+</section>
+<p class="foot">Les essais conservent la valeur initiale du bien et les frais fixés en euros. L’apport est plafonné au coût du projet. Les changements restent temporaires jusqu’à l’enregistrement d’une copie.</p>
+</main><dialog id="sheet" aria-labelledby="heading"><div class="top row"><div class="logo"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg> <span id="where"></span></div><button id="close" aria-label="Fermer">×</button></div><div id="body">
+<h2 id="heading"></h2><p id="periodTitle"></p>
+<div id="period"><div class="pills"><button id="first">Année 1</button><button id="mean">Moyenne 15 ans</button></div><select id="year" aria-label="Choisir une année"></select></div>
+<div id="content"></div></div></dialog>
+</div>
+</template>
+    <dialog id="vc-dialog" aria-labelledby="vc-title"><div class="vc-top"><span>Villa Candia</span><button aria-label="Fermer" id="vc-close" type="button">×</button></div><div id="vc-content"></div></dialog>
     <dialog id="library" aria-labelledby="library-title">
       <div class="dialog-header">
         <h2 id="library-title">Mes simulations</h2>
@@ -1350,6 +1550,8 @@
           <button type="button" id="resume-draft">Reprendre →</button>
         </div>
         <form id="snapshot">
+          <div id="case-create"><label>Dossier <input id="case-name" list="case-names" autocomplete="off" maxlength="58" placeholder="Ex. Dossier 001"></label>
+          <datalist id="case-names"></datalist><label>Projet ou série <input id="case-series" autocomplete="off" maxlength="60" placeholder="Ex. Chartrons"></label></div>
           <label id="snapshot-label" for="snapshot-name">Enregistrer le projet en cours</label>
           <div class="library-input">
             <input
@@ -1376,7 +1578,7 @@
             <button type="button" id="amounts" aria-pressed="false">Masquer les montants</button>
             <input id="shelf-filter" type="search" placeholder="Nom ou ville" aria-label="Rechercher par nom ou ville" autocomplete="off">
           </div>
-          <div id="shelf-list"></div>
+          <select id="case-filter" aria-label="Filtrer par dossier"></select><div id="shelf-list"></div>
           <p id="shelf-empty" role="status"></p>
           <button type="button" id="start-empty" hidden>Commencer mon projet →</button>
         </section>
@@ -1393,6 +1595,9 @@
           </div>
           <div id="saved-actions" hidden role="group" aria-label="Actions sur le projet choisi">
             <button id="export-saved">Exporter en JSON</button>
+            <button id="case-move">Classer</button>
+            <button id="case-present">Présenter</button>
+            <button id="case-docs">Documents</button>
             <button id="copy-saved">Dupliquer</button>
             <button id="rename-saved">Renommer</button>
             <button id="delete-saved">Supprimer</button>

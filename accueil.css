@@ -200,3 +200,10 @@ body:has(dialog[open]) {overflow:hidden}
   .choice .poster.scene-2:before {background-position:0,0,65% 52%}
   .choice .poster:before {background-size:cover}
 }
+.compare-home:hover {text-decoration:underline;text-underline-offset:5px}
+@media (max-width:950px) {header nav .how {display:none}}
+@media (max-width:560px) {
+  header nav {gap:12px}
+  header nav .compare-home {font-size:13px}
+  header nav .library span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}

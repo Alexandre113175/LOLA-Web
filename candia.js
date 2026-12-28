@@ -43,9 +43,9 @@ window.Candia = (() => {
     $("show-ledger").hidden = !p.price;
     if (!p.price) return;
     const metrics = [
-      ["cashflow", effort ? "Effort / mois · an 1" : "Solde / mois · an 1", money(Math.abs(a.cf_month))],
-      ["irr", "TRI annuel", percent(a.irr)],
-      ["grossyield", "Brut sur coût", percent(a.gross_yield)]
+      ["cashflow", effort ? "Effort mensuel · an 1" : "Solde mensuel · an 1", money(Math.abs(a.cf_month))],
+      ["irr", "TRI investisseur", percent(a.irr)],
+      ["grossyield", "Rendement brut sur coût", percent(a.gross_yield)]
     ];
     $("key-results").innerHTML = metrics.map(([key, label, value]) =>
       `<button data-metric="${key}" type="button"><span>${label} ⓘ</span><strong>${value}</strong></button>`

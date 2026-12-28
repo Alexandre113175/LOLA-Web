@@ -244,7 +244,7 @@
         "Enrichissement en cas de vente",
         `Cession hypothétique chaque mois sur ${n} ${n === 1 ? "an" : "ans"}, ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}. ${threshold}`,
         monthlyLabels,
-        [s("Enrichissement net", a.saleGains.slice(0, n * 12 + 1), "#173f35")],
+        [s("Gain net", a.saleGains.slice(0, n * 12 + 1), "#173f35")],
         a.be,
       );
       line(
@@ -260,15 +260,15 @@
       );
       line(
         "enrichment-chart",
-        "Enrichissement net",
+        "Gain net",
         (a.be == null
           ? "Aucun seuil de rentabilité nominale identifié."
           : a.be === 0
             ? "Le seuil est atteint dès l’acquisition."
-            : `Premier seuil atteint après ${window.LolaApp?.format?.duration?.(a.be) ?? a.be + " mois"}${a.be > n * 12 ? ", au-delà de la détention choisie" : ""}.`) +
+            : `Équilibre à la revente atteint après ${window.LolaApp?.format?.duration?.(a.be) ?? a.be + " mois"}${a.be > n * 12 ? ", au-delà de la détention choisie" : ""}.`) +
           (p.afterTax ? " Gain après fiscalité estimée." : " Gain avant fiscalité."),
         labels,
-        [s("Enrichissement net", [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])],
+        [s("Gain net", [a.initial_gain, ...annual(a.gain_series, n).slice(1)], palette[0])],
       );
       line(
         "cashflow-evolution-chart",

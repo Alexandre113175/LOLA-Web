@@ -681,6 +681,7 @@
                 // Lecture facultative en une passe, sans charger le foyer dans la liste.
                 ...(summary ? {
                     city: String(project.data.inputs?.city || ""),
+                    dossier: project.data.dossier || null,
                     price: Number(project.data.inputs?.price) || null
                 } : {})
 

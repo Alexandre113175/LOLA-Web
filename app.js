@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V17.0.0
+ Web V19.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -817,10 +817,10 @@ document.addEventListener("DOMContentLoaded", () => {
         percent(p.required_return) + " par an</small>" : ""}
       <details class="preview-more" ${$("quick-preview").querySelector(".preview-more[open]") ? "open" : ""}>
         <summary>Coût et rentabilité locative</summary>
-        <div class="estimate-row"><span>Coût initial total</span><b>${ready ? money(a.total) : "—"}</b></div>
-        ${indicator("grossyield", "Brute sur coût immobilier", percent(a.gross_yield))}
+        <div class="estimate-row"><span>Coût initial du projet</span><b>${ready ? money(a.total) : "—"}</b></div>
+        ${indicator("grossyield", "Rendement brut sur coût", percent(a.gross_yield))}
         ${ready && a.acquisition_cost !== p.price
-          ? '<div class="estimate-row"><span>Brute sur prix seul</span><b>' + percent(a.gross_price) + '</b></div>' : ""}
+          ? '<div class="estimate-row"><span>Rendement brut sur prix seul</span><b>' + percent(a.gross_price) + '</b></div>' : ""}
         ${indicator("netyield", "Nette de charges", percent(a.net_yield))}
         ${ready ? '<small class="quick-note">' + escape(LolaScenarios.rentalReading(state.result).note) + '</small>' : ""}
       </details>
@@ -954,7 +954,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-editing]").forEach((el) => delete el.dataset.editing);
     positions.clear();
     rendered.clear();
-    fiscalWarning = "";
+    fiscalWarning = state.taxNotice || "";
+    state.taxNotice = "";
     clearTimeout(updateTimer);
     draft = JSON.parse(JSON.stringify(state.inputs));
     panel.classList.remove("dirty");
@@ -1400,7 +1401,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ],
     },
     gain: {
-      title: "Enrichissement net",
+      title: "Gain net",
       paragraphs: [
         "Valeur nette terminale + cash-flows cumulés − apport initial.",
         "Le remboursement du capital n'est pas déduit une seconde fois : il réduit déjà la dette restante.",
@@ -1412,11 +1413,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ["Excédents encaissés", signed(a.distributions)],
         ["Apport", signed(-a.equity)],
         ["Efforts cumulés", signed(-a.effort)],
-        ["Enrichissement net", signed(a.gain)],
+        ["Gain net", signed(a.gain)],
       ],
     },
     breakeven: {
-      title: "Seuil de rentabilité nominale",
+      title: "Équilibre à la revente",
       paragraphs: [
         "C’est le premier mois où la valeur nette du projet, ajoutée aux flux de trésorerie déjà encaissés, couvre tout le capital personnel engagé.",
         "Le calcul est réalisé mensuellement, selon les paramètres de valorisation, de financement et de sortie du projet. Le seuil suppose toujours une cession, même si le bilan conserve le bien. En mode fiscal, la projection s’arrête à la dernière année éligible.",
@@ -1425,7 +1426,7 @@ document.addEventListener("DOMContentLoaded", () => {
       formula: "Premier mois m avec : valeur nette terminale(m) + cash-flows cumulés(m) − apport ≥ 0",
       calculation: (a, p) => {
         const rows = [
-          ["Premier seuil", duration(a.be)],
+          ["Équilibre à la revente", duration(a.be)],
           ["Seuil durable sur la projection", duration(a.stable)],
           ["Projection calculée", duration(a.limit * 12)],
         ];
@@ -1978,8 +1979,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <tbody>
       ${row("Solde par mois", "Moyenne · an 1", t.beforeMonth, t.afterMonth)}
       ${row("Gain net", (a.inputs.sell ? "Revente à " : "Sans vente · ") + durationLabel, t.beforeGain, t.afterGain)}
-      <tr><th scope="row">TRI annuel</th><td>${percent(pre.irr)}</td><td>${percent(a.irr)}</td></tr>
-      <tr><th scope="row">Premier seuil<small>Sur la durée choisie</small></th><td>${first(pre)}</td><td>${first(a)}</td></tr>
+      <tr><th scope="row">TRI investisseur</th><td>${percent(pre.irr)}</td><td>${percent(a.irr)}</td></tr>
+      <tr><th scope="row">Équilibre à la revente<small>Sur la durée choisie</small></th><td>${first(pre)}</td><td>${first(a)}</td></tr>
       </tbody></table></div>`;
   }
 
@@ -2499,7 +2500,7 @@ document.addEventListener("DOMContentLoaded", () => {
           : a.be > p.horizon * 12
             ? `Au-delà de la détention choisie (${duration(p.horizon * 12)})`
             : a.stable !== a.be
-              ? `Premier seuil · ${a.stable === null ? "non durable" : "durable après " + duration(a.stable)}`
+              ? `Équilibre à la revente · ${a.stable === null ? "non durable" : "durable après " + duration(a.stable)}`
               : "Premier mois sans perte nominale",
     );
     text(
@@ -2544,7 +2545,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     lead(
       "wealth",
-      "Enrichissement net",
+      "Gain net",
       signed(a.gain),
       `À ${duration(p.horizon * 12)} · ${p.afterTax ? "après fiscalité estimée" : "avant fiscalité"}`,
       [
@@ -2737,7 +2738,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ["Efforts de trésorerie cumulés", signed(-a.effort)],
         ["Capitaux personnels engagés hors sortie", signed(-a.equity - a.effort), "subtotal"],
         ["Excédents de trésorerie encaissés", signed(a.distributions)],
-        ["Enrichissement net", signed(a.gain), "total", "gain"],
+        ["Gain net", signed(a.gain), "total", "gain"],
       ])}
       <details class="detail-panel">
         <summary>Origine économique du gain</summary>
@@ -2747,7 +2748,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ${statement("", [
             ["Contributions positives", signed(bridge.positive)],
             ["Contributions négatives", signed(bridge.negative)],
-            ["Enrichissement net", signed(bridge.total), "total"],
+            ["Gain net", signed(bridge.total), "total"],
           ])}
         </div>
       </details>
@@ -3207,11 +3208,11 @@ document.addEventListener("DOMContentLoaded", () => {
     $("risk-scenarios").tabIndex = -1;
     html("risk-scenarios", `<h3>Comparer les chocs sur ${duration(p.horizon * 12)}</h3>
       ${table(["Indicateur", ...cases.map(x => x.label)], [
-        line("Enrichissement net", x => signed(x.a.gain), "subtotal"),
+        line("Gain net", x => signed(x.a.gain), "subtotal"),
         line("VAN à " + percent(p.required_return), x => signed(x.a.van)),
         line("TRI investisseur", x => percent(x.a.irr)),
         line("Valeur du bien à terme", x => money(x.a.value)),
-        line("Cash-flow mensuel · an 1", x => signed(x.a.cf_month)),
+        line("Solde mensuel · an 1", x => signed(x.a.cf_month)),
         line("Mois le plus défavorable", x => signed(x.a.worst_month)),
         line("Liquidités nécessaires après apport", x => incomeKnown ? money(x.needed) : "À vérifier", "subtotal"),
       ])}
@@ -3929,6 +3930,7 @@ document.addEventListener("DOMContentLoaded", () => {
       optimization,
     } = state;
     return {
+      dossier: state.dossier || null,
       inputs,
       residence,
       buyLater,
@@ -3964,6 +3966,18 @@ document.addEventListener("DOMContentLoaded", () => {
       residence: Finance.normalize({ ...data.residence, afterTax: false, fiscal: null }),
       buyLater: data.buyLater === true,
     };
+    next.dossier = window.Villa?.record(data.dossier) || null;
+    // Une ancienne simulation incompatible conserve ses entrées. Le calcul fiscal
+    // est suspendu dans la copie de travail, jamais remplacé dans la bibliothèque.
+    next.taxNotice = "";
+    if (next.inputs.afterTax && next.inputs.fiscal?.regime === "micro" && next.inputs.fiscal.scope === "other") {
+      try { Finance.projection(next.inputs,{limit: next.inputs.horizon}); }
+      catch (error) {
+        if (!/autres loyers/i.test(error.message)) throw error;
+        next.inputs.afterTax = false;
+        next.taxNotice = taxFallback(error);
+      }
+    }
     const provision = next.inputs.rentProvision;
     if (!Number.isFinite(provision) || provision < 0 || !Number.isSafeInteger(Math.round(provision * 100)))
       delete next.inputs.rentProvision;
@@ -4024,6 +4038,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!state.result) return;
     try {
       taxSummary();
+      window.Villa?.context(state);
       renderFocus();
       const empty = !state.inputs.price;
       const project = state.inputs;
@@ -4217,7 +4232,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V17.0.0");
+  text("app-version", "V19.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

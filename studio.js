@@ -161,13 +161,13 @@ window.LolaStudio = (() => {
         <span class="live-state">${f.incomplete ? 'Estimation provisoire' : 'Estimation'}</span>
         <button type="button" class="edit-period" data-edit="horizon" aria-label="Modifier la durée de détention">${term}${icon("down")}</button>
       </div>
-      <button class="trend-name" type="button" data-metric="gain">Enrichissement net ${info}</button>
+      <button class="trend-name" type="button" data-metric="gain">Gain net ${info}</button>
       <strong>${f.signed(a.gain)}</strong>
       <small>${f.fiscalWarning ? 'Fiscalité suspendue · ' : ''}${mode} · ${note.toLowerCase()}</small>
       ${chart(a, 'project', f)}
       <div class="preview-grid">
-        ${metric("cashflow", "Flux / mois · an 1", f.signed(a.cf_month))}
-        ${metric("irr", "TRI annuel", f.percent(a.irr))}
+        ${metric("cashflow", "Solde mensuel · an 1", f.signed(a.cf_month))}
+        ${metric("irr", "TRI investisseur", f.percent(a.irr))}
         ${metric("breakeven", p.sell ? "Seuil" : "Seuil si vente", f.duration(a.be) + (a.be > p.horizon * 12 ? " (hors durée)" : ""))}
       </div>
     </div>`;
@@ -303,7 +303,7 @@ window.LolaStudio = (() => {
   function start() {
     const app = window.LolaApp;
     if (!app?.ready) return;
-    for (const btn of document.querySelectorAll("#spaces button")) {
+    for (const btn of document.querySelectorAll("#spaces button[data-page]")) {
       btn.insertAdjacentHTML("afterbegin", icon(btn.dataset.page));
     }
     $("finder-open").insertAdjacentHTML("afterbegin", icon("search"));

@@ -1,4 +1,4 @@
-/* LOLA V17.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V19.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -106,7 +106,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (Math.abs(gapFlat) >= 0.5 && Math.abs(gapBase) >= 0.5 && Math.sign(gapFlat) !== Math.sign(gapBase))
         notes.push("À prix stables, l’ordre des gains s’inverse. Vérifiez les hypothèses de valorisation.");
     }
-    const gap = comparable ? first.result.gain - second.result.gain : null;
+    const gap = comparable ? second.result.gain - first.result.gain : null;
     // Ces avertissements restent à l’écran. Ils sont exclus des exports PDF et CSV.
     const privateNotes = [];
     if (!sameBudget(x,y))
@@ -118,25 +118,25 @@ document.addEventListener("DOMContentLoaded", () => {
     return { first, second, notes, gap, privateNotes };
   }
 
-  // Décomposition du gain, pas une estimation causale. Toute variation est A moins B.
+  // Décomposition du gain, pas une estimation causale. Toute variation est B moins A.
   // L'effort moyen est la somme des seuls déficits, étalée sur la détention.
   function comparisonBreakdown({ first, second, gap }) {
     if (gap == null) return null;
     const [a, b] = [first.result, second.result];
-    const flat = first.flat.gain - second.flat.gain;
+    const flat = second.flat.gain - first.flat.gain;
     const components = [
-      ["Valeur nette à la sortie", a.exit - b.exit],
-      ["Flux cumulés hors sortie", (a.distributions - a.effort) - (b.distributions - b.effort)],
-      ["Apport initial soustrait", b.equity - a.equity],
+      ["Valeur nette à la sortie", b.exit - a.exit],
+      ["Flux cumulés hors sortie", (b.distributions - b.effort) - (a.distributions - a.effort)],
+      ["Apport initial soustrait", a.equity - b.equity],
     ];
     const main = components.reduce((x, y) => Math.abs(x[1]) >= Math.abs(y[1]) ? x : y);
     const reversal = Math.abs(flat) >= 0.5 && Math.abs(gap) >= 0.5 && Math.sign(flat) !== Math.sign(gap);
     const lead = Math.abs(gap) < 0.5 ? "Moins de 0,50 € d’écart entre les gains."
-      : (gap > 0 ? "A" : "B") + (first.result.gain < 0 && second.result.gain < 0
+      : (gap > 0 ? "B" : "A") + (first.result.gain < 0 && second.result.gain < 0
         ? " limite la perte de " : " présente un gain supérieur de ") + money(Math.abs(gap)) + ".";
     const detail = reversal ? "À prix stables, l’ordre s’inverse. Vérifiez la revalorisation."
       : Math.abs(main[1]) < 0.5 ? "Comparez les besoins de trésorerie."
-      : "Principal écart A − B · " + main[0].toLowerCase() + " (" + signed(main[1]) + ").";
+      : "Principal écart B − A · " + main[0].toLowerCase() + " (" + signed(main[1]) + ").";
     return { components, flat, reversal, lead, detail };
   }
 
@@ -144,7 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { first, second, gap } = pair;
     const row = (label, unit, get, fmt, delta = signed) => {
       const values = [first, second].map(({ inputs, result }) => get(result, inputs));
-      const diff = gap == null || !values.every(Number.isFinite) ? null : values[0] - values[1];
+      const diff = gap == null || !values.every(Number.isFinite) ? null : values[1] - values[0];
       return { label, unit, values, cells: values.map(v => v == null ? "—" : fmt(v)),
         diff, delta: diff == null ? "—" : delta(diff) };
     };
@@ -153,9 +153,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return [
       row("Gain net", "€", a => a.gain, signed),
       row("Effort moyen", "€/mois", (a, p) => a.effort / (p.horizon * 12), money),
-      row("Brut sur coût", "%", a => a.gross_yield, percent, points),
-      row("TRI annuel", "%", a => a.irr, percent, points),
-      row("Premier seuil", "mois", (a, p) => a.be != null && a.be <= p.horizon * 12 ? a.be : null, duration, months),
+      row("Rendement brut sur coût", "%", a => a.gross_yield, percent, points),
+      row("TRI investisseur", "%", a => a.irr, percent, points),
+      row("Équilibre à la revente", "mois", (a, p) => a.be != null && a.be <= p.horizon * 12 ? a.be : null, duration, months),
     ];
   }
 
@@ -189,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const lines = parts && [...parts.components, ["Gain net", pair.gap], ["Gain à prix stables", parts.flat]];
     return (parts ? '<details><summary>Pourquoi cet écart de gain ?</summary><dl class="pair-bridge">' +
       lines.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + signed(value) + '</dd></div>').join("") +
-      '</dl><p class="caption">Écarts A − B avant arrondi. La dernière ligne simule une évolution des prix de 0 % par an pour les deux biens. Elle ne s’ajoute pas aux autres.</p></details>' : "") +
+      '</dl><p class="caption">Écarts B − A avant arrondi. La dernière ligne simule une évolution des prix de 0 % par an pour les deux biens. Elle ne s’ajoute pas aux autres.</p></details>' : "") +
       '<details><summary>Flux annuels hors achat et sortie</summary>' + table(annual, "Trésorerie nette") + '</details>';
   }
 
@@ -214,9 +214,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return { label, unit, values, cells: values.map(v => v == null ? "—" : format(v)) };
     }
     return [
-      row("Enrichissement net", "€", a => a.gain, signed),
-      row("Cash-flow mensuel · an 1", "€/mois", a => a.cf_month, signed),
-      row("Premier seuil", "", threshold),
+      row("Gain net", "€", a => a.gain, signed),
+      row("Solde mensuel · an 1", "€/mois", a => a.cf_month, signed),
+      row("Équilibre à la revente", "", threshold),
       row("TRI investisseur", "%", a => a.irr ?? "Indéterminé",
         v => typeof v === "number" ? percent(v) : v),
       row("Objectif de rendement", "", (_, p, d) =>
@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row("Pic d’effort mensuel", "€", a => a.worst_effort, money),
       row("Prix d’achat", "€", a => a.price, money),
       row("Valeur initiale du bien", "€", a => a.market, money),
-      row("Coût total initial", "€", a => a.total, money),
+      row("Coût initial du projet", "€", a => a.total, money),
       row("Emprunt", "€", a => a.debt, money),
       row("Durée du prêt", "ans", (a, p) => a.debt ? p.years : null, years),
       row("Taux hors assurance", "%", (a, p) => a.debt ? p.rate : null, percent),
@@ -238,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row("Fiscalité", "", (_, p) => title(p)),
       row("Impôts du projet, cession incluse", "€", (a, p) => p.afterTax ? a.taxTotal : "Exclus",
         v => typeof v === "number" ? money(v) : v),
-      row("Valeur nette à la sortie", "€", a => a.exit, money),
+      row(first.inputs.sell && second.inputs.sell ? "Produit net de cession" : "Valeur nette à la sortie", "€", a => a.exit, money),
       row("Cash-flow cumulé hors sortie", "€", a => a.distributions - a.effort, signed),
       row("Gain à prix stable", "€", (_, p, d) => d.flat.gain, signed),
       row("VAN", "€", a => a.van, signed),
@@ -254,7 +254,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["Durée de détention", "ans", horizon, horizon],
       ...comparisonRows(pair).map(r => [r.label, r.unit, ...r.values]),
       ["Rendement cible", "%", pair.first.inputs.required_return, pair.second.inputs.required_return],
-      ...keyRows(pair).map(r => ["Écart A − B · " + r.label, r.unit === "%" ? "points" : r.unit, r.diff, ""]),
+      ...keyRows(pair).map(r => ["Écart B − A · " + r.label, r.unit === "%" ? "points" : r.unit, r.diff, ""]),
       [comparisonMessage(pair), "", "", ""],
       ["Effort moyen = déficits cumulés divisés par les mois de détention. Seuil comparé pendant la détention uniquement.", "", "", ""],
       ...pair.notes.map(note => [note, "", "", ""]),
@@ -279,7 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function comparisonHTML(pair, names) {
     const { first, notes } = pair;
     const rows = comparisonRows(pair, Boolean(names));
-    const heading = "Enrichissement net à " + years(first.inputs.horizon);
+    const heading = "Gain net à " + years(first.inputs.horizon);
     const table = (list, label) => `<table class="variant-table" aria-label="${label}">
       <thead><tr><th scope="col">${label}</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
       <tbody>${list.map(r => `<tr><th scope="row">${escape(r.label)}</th>${r.cells.map(v => `<td>${escape(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -288,14 +288,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const warning = notes.filter(n => !n.startsWith("À prix stables")).map(escape).join(" ");
     // Les quatre repères du premier tableau ne sont pas répétés.
     // Conserver toutefois la date de vente hypothétique au-delà de la détention.
-    const extra = rows.filter(r => !["Enrichissement net", "TRI investisseur", "Rendement brut sur coût"].includes(r.label) &&
-      (r.label !== "Premier seuil" || r.cells.some(c => c.includes("hors détention") || c.includes("Non atteint"))));
+    const extra = rows.filter(r => !["Gain net", "TRI investisseur", "Rendement brut sur coût"].includes(r.label) &&
+      (r.label !== "Équilibre à la revente" || r.cells.some(c => c.includes("hors détention") || c.includes("Non atteint"))));
     const details = '<details><summary>Hypothèses et résultats détaillés</summary>' +
       table(extra, "Indicateurs") + '<p class="caption">' + scope + '</p></details>';
     const highlights = keyRows(pair);
     const guide = "L’effort moyen répartit les déficits sur toute la détention. Écarts calculés avant arrondi." +
       (highlights.some(r => r.diff == null) ? " Un tiret indique un seuil hors horizon, un TRI indisponible ou un écart non comparable." : "");
-    const tableHead = '<thead><tr><th scope="col">Repères</th><th scope="col">A</th><th scope="col">B</th><th scope="col">A − B</th></tr></thead>';
+    const tableHead = '<thead><tr><th scope="col">Repères</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A</th></tr></thead>';
     const compareTable = '<table class="variant-table pair-quick" aria-label="Comparaison à horizon commun">' +
       tableHead + '<tbody>' + highlights.slice(1).map(r => '<tr><th scope="row">' + r.label +
         (r.unit === "€/mois" ? ' / mois' : '') + '</th>' + [...r.cells, r.delta].map(v => '<td>' + escape(v) +
@@ -314,7 +314,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let activePair, trial, comparing = false;
   // Comparaison à l'horizon de A. Les noms et alertes de budget ne quittent pas la fenêtre.
   const multi = $("multi-panel");
-  let matrix;
+  let matrix, meetingReport;
+  function printMeeting(m) {
+    meetingReport=m;
+    printDocument();
+  }
+  window.addEventListener("afterprint",()=>{meetingReport=null;});
+  $("meeting19").addEventListener("close",()=>{meetingReport=null;});
   const letters = "ABCD";
   function compareMany(inputs) {
     if (inputs.length < 2 || inputs.length > 4) throw Error("Choisissez deux à quatre projets.");
@@ -330,11 +336,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const comparable = !pair || pair.gap != null;
       const initial = inputs[i].horizon ?? Finance.defaults().horizon;
       const durationChanged = horizon !== initial;
-      const notes = pair ? pair.notes.map(s => s.replace(/\bB\b/g,letters[i])) : [];
+      const notes = pair ? pair.notes.filter(s=>!s.includes("Le capital non mobilisé")).map(s => s.replace(/\bB\b/g,letters[i])) : [];
       const unchecked = app.reviewFields(d.inputs,d.result).filter(([key]) => key !== "salary");
       const provisional = unchecked.length > 0;
       return { d, issues, comparable, durationChanged, provisional, notes, initial,
-        delta: pair && comparable ? -pair.gap : null, label: letters[i] };
+        delta: pair && comparable ? pair.gap : null, label: letters[i] };
     });
     const row = (label, unit, get, format = money) => {
       const values = columns.map(c => get(c.d.result, c.d.inputs, c));
@@ -348,12 +354,14 @@ document.addEventListener("DOMContentLoaded", () => {
       row("Effort moyen / mois", "€/mois", (a,p) => a.effort / (12*p.horizon)),
       row("Apport mobilisé", "€", a => a.equity),
       row("TRI investisseur", "%", a => Number.isFinite(a.irr) ? a.irr : null, percent),
-      row("Premier seuil", "mois", (a,p) => a.be != null && a.be <= p.horizon*12 ? a.be : "Non atteint",
+      row("Équilibre à la revente", "mois", (a,p) => a.be != null && a.be <= p.horizon*12 ? a.be : "Non atteint",
         v => typeof v === "number" ? duration(v) : v),
       row("Effort maximal", "€/mois", a => a.worst_effort),
       row("Gain à prix stable", "€", (a,p,c) => c.d.flat.gain, signed),
       row("Effet fiscal total", "€", (a,p) => p.afterTax ? -a.taxTotal : null, signed),
       row("Rendement brut sur coût", "%", a => a.gross_yield, percent),
+      row("Rendement cible", "%/an", (a,p) => p.required_return, percent),
+      row("Valeur actuelle nette", "€", a => a.van, signed),
       row("Prix d’achat", "€", (a,p) => p.price),
       row("Loyer mensuel HC", "€/mois", (a,p) => p.rent),
       row("Vacance (mois/an)", "mois/an", (a,p) => p.vacancy, number),
@@ -374,31 +382,24 @@ document.addEventListener("DOMContentLoaded", () => {
     return { columns, rows, horizon, warning };
   }
 
-  function matrixTable(m,rows) {
-    return `<table aria-label="Indicateurs à durée identique"><thead><tr><th scope="col">Indicateur</th>
-      ${m.columns.map(c=>'<th scope="col">'+c.label+'</th>').join("")}</tr></thead>
-      <tbody>${rows.map(r=>'<tr><th scope="row">'+r.label+'</th>'+r.cells.map(v=>'<td>'+escape(v)+'</td>').join("")+'</tr>').join("")}</tbody></table>`;
+  function exportedRows(m) {
+    return m.includeBudget ? [...Villa.budgetRows(m),...m.rows] : m.rows;
   }
-  function matrixPaper(m) {
-    return `<article class="multi-paper"><div class="sheet-brand"><strong>LOLA</strong>
-      <span>Arbitrage · ${new Date().toLocaleDateString("fr-FR")}</span></div>
-      <h2>Comparaison sur ${years(m.horizon)}</h2>
-      <p>Écart de gain = gain du projet − gain de A. ${m.warning}</p>
-      ${matrixTable(m,m.rows)}
-      <p>L’effort moyen répartit les seuls déficits sur tous les mois. Le seuil est limité à la détention.
-      Le tiret indique une valeur indisponible ou sans objet.</p>
-      <p>Simulation indicative · Les ressources, les contraintes du foyer et les noms sont exclus du document.
-      Vérifiez la faisabilité séparément. Règles fiscales constantes en projection.</p></article>`;
+  function exportNote(m) {
+    if(!m.includeBudget)return "Budget exclu. Vérifier la faisabilité séparément.";
+    const o=m.options;
+    return "Hors réserve · "+money(o.initial)+" puis "+money(o.monthly)+"/mois à "+percent(o.rate)+" net. Patrimoine indisponible si déficit non couvert.";
   }
   function exportMatrix(m) {
     LolaWorkbook.download([{
       name: "Arbitrage", title: "LOLA   /   Comparaison sur " + years(m.horizon),
-      note: "Écart = projet − A. " + m.warning + " Hors budget personnel. Effort moyen hors excédents.",
+      note: "Écart = projet − A. " + exportNote(m)+" "+m.warning,
       headings: ["Indicateur", "Unité", ...m.columns.map(c=>c.label)],
-      rows: m.rows.map(r=>[r.label, r.unit, ...r.values]), widths: [32,14,...m.columns.map(()=>24)],
-    }],"LOLA-comparaison");
+      rows: exportedRows(m).map(r=>[r.label, r.unit, ...r.values]), widths: [42,14,...m.columns.map(()=>24)],
+    },...Arbitrages.sheets(m)],"Villa-Candia-comparaison");
   }
   function hideMatrix() {
+    library.classList.remove("vc-wide");
     multi.hidden = true;
     matrix = null;
     multi.replaceChildren();
@@ -414,35 +415,24 @@ document.addEventListener("DOMContentLoaded", () => {
     return inputs.map((p,i) => i ? { ...p, ...values } : p);
   }
 
-  function matrixReading(m) {
-    if (m.columns.some(c => !c.comparable || c.provisional)) {
-      return "Vérifiez les hypothèses, le mode de sortie et le cadre fiscal avant de rapprocher les résultats.";
-    }
-    const leaders = (index, label, best) => {
-      const row = m.rows[index];
-      if (!row.values.every(Number.isFinite)) return "";
-      const value = best(...row.values);
-      const formatted = row.cells[row.values.indexOf(value)];
-      const tags = m.columns.filter((c,i) => row.cells[i] === formatted).map(c => c.label);
-      return label + " · <strong>" + tags.join(" et ") + " (" + formatted + ")</strong>";
-    };
-    return [leaders(3, "Effort moyen le plus faible", Math.min),
-      leaders(5, "TRI le plus élevé", Math.max), leaders(0, "Gain le plus élevé", Math.max)]
-      .filter(Boolean).join(" &nbsp; / &nbsp; ") + "<br>Vérifiez les apports et le budget de chaque projet avant de choisir.";
-  }
-
   function openMatrix() {
-    const items = store.listProjects();
-    if (app.state.inputs.price) items.push({ id:"", name:"Projet en cours" });
+    let items = store.listProjects({summary:true});
+    const group=$("case-filter").value;
+    if(group) items=items.filter(i=>i.dossier?.folder===group);
+    if (app.state.inputs.price && (!group || app.state.dossier?.folder===group)) items.push({ id:"", name:"Projet en cours" });
     const chosen = items.find(item=>item.id === left.value) || items[0];
     if (!chosen || items.length < 2) throw Error("Enregistrez une autre simulation à comparer.");
     $("library-main").hidden = true;
-    $("library-title").textContent = "Comparer plusieurs projets";
+    $("library-status").textContent="";
+    $("library-alert").textContent="";
+    library.classList.add("vc-wide");
+    $("library-title").textContent = "Comparer les investissements";
     multi.hidden = false;
-    multi.innerHTML = `<button id="multi-back" type="button">← Retour</button>
-      <label class="multi-pick">Référence A<select id="multi-reference"></select></label>
+    multi.innerHTML = `<button id="multi-back" type="button">← Mes simulations</button>
+      <div class="vc-choose"><label class="multi-pick">Référence A<select id="multi-reference"></select></label>
       <details id="multi-options"><summary>Choisir les alternatives</summary>
-      <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset></details>
+      <fieldset><legend>Jusqu’à trois alternatives</legend><div id="multi-list"></div></fieldset></details></div>
+      ${Villa.compareControls(Finance.normalize(snapshot(chosen.id).inputs))}
       <label class="alignment"><input type="checkbox" id="align-matrix">
       <span>Reprendre le budget, le rendement cible, le plafond d’effort, les critères bancaires, la croissance du prix et le mode de sortie de A. Apports, crédits et fiscalités propres à chaque projet. Sans modifier les sauvegardes.</span></label>
       <div id="multi-note" role="status"></div><div id="multi-results"></div>`;
@@ -461,7 +451,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     const list = $("multi-list");
+    let pending;
     function update() {
+      clearTimeout(pending);
       matrix = null;
       const host = $("multi-results");
       host.replaceChildren();
@@ -470,46 +462,54 @@ document.addEventListener("DOMContentLoaded", () => {
       const names = active.map(id=>items.find(x=>x.id===id).name);
       $("multi-options").querySelector("summary").textContent = "Alternatives · " + selected.size + " sur 3";
       try {
-        const originals = active.map(id => snapshot(id).inputs);
+        const copies = active.map(id => snapshot(id));
+        const originals = copies.map(item=>item.inputs);
+        const suspended = copies.flatMap((item,i)=>item.taxNotice?[letters[i]]:[]);
         const aligned = $("align-matrix").checked;
-        matrix = compareMany(aligned ? alignInputs(originals) : originals);
+        const options=Villa.readBudget();
+        const adjusted=(aligned ? alignInputs(originals) : originals).map((p,i)=>{
+          if(options.tax==="after" && !p.fiscal?.regime)
+            throw Error(letters[i]+" · Configurez la fiscalité avant cette comparaison.");
+          return {...p,horizon:options.years,afterTax:options.tax==="keep"?p.afterTax:options.tax==="after"};
+        });
+        matrix=compareMany(adjusted);
+        matrix.options=options;
+        for(const c of matrix.columns) {
+          const d=c.d;
+          if(app.reviewFields(d.inputs,d.result).some(([key])=>key==="salary"))
+            c.issues=[...c.issues,"Revenus du foyer à renseigner pour vérifier le financement."];
+        }
+        matrix.budget=Villa.forecast(matrix,options);
+        matrix.columns.forEach((c,i)=>{
+          c.initial=originals[i].horizon;
+          c.durationChanged=c.initial!==options.years;
+        });
+        const durationRow=matrix.rows.find(r=>r.label==="Durée initiale");
+        durationRow.values=originals.map(p=>p.horizon);
+        durationRow.cells=durationRow.values.map(years);
+        matrix.warning=(suspended.length?"Calcul fiscal suspendu pour "+suspended.join(", ")+". ":"")+
+          "Apports et crédits propres à chaque projet. "+(matrix.budget.valid?"":"Écarts suspendus. ")+
+          (matrix.columns.some(c=>c.durationChanged)?"Horizons recalés sur la durée commune. ":"")+
+          (matrix.columns.slice(1).some(c=>!sameBudget(matrix.columns[0].d.inputs,c.d.inputs))?"Budgets d’origine différents. ":"");
         if (aligned) matrix.warning = "Budget, critères bancaires, effort cible, rendement cible, croissance et sortie alignés sur A. " + matrix.warning;
         const m = matrix;
         $("multi-note").textContent = "Horizon commun · " + years(m.horizon) + " · Écarts par rapport à A";
-        const cards = m.columns.map((c,i)=>{
-          const mode = title(c.d.inputs) + (c.d.inputs.sell ? " · vente" : " · conservation");
-          const context = c.durationChanged ? " · initialement " + years(c.initial) : "";
-          const delta = !i ? "Référence" : c.comparable ? signed(c.delta) + " par rapport à A" : "Écart suspendu";
-          const flags = c.issues.map(issue => issue === "Pic supérieur à la limite choisie" ?
-            "Effort maximal " + money(c.d.result.worst_effort) + " pour une limite de " + money(c.d.inputs.effort_target) : issue);
-          if (c.provisional) flags.push("Hypothèses à vérifier");
-          if (!c.comparable) {
-            const reference = m.columns[0].d.inputs;
-            if (reference.sell !== c.d.inputs.sell) flags.unshift("Vente et conservation ne sont pas comparables");
-            if (reference.afterTax !== c.d.inputs.afterTax) flags.unshift("Mode fiscal différent de A");
-            else if (c.notes.some(n => n.startsWith("Foyers"))) flags.unshift("Foyer ou méthode fiscale différents de A");
-          }
-          return `<div class="multi-line">
-            <div><strong>${c.label} · ${escape(names[i])}</strong><small>${escape(mode+context)}</small></div>
-            <div><small>Gain net</small><strong>${m.rows[0].cells[i]}</strong><small>${delta}</small></div>
-            <div><small>Solde / mois · an 1</small><strong>${m.rows[2].cells[i]}</strong></div>
-            <div><small>Apport</small><strong>${m.rows[4].cells[i]}</strong></div>
-            ${flags.length ? '<p>'+escape(flags.join(" · "))+'</p>' : ""}
-          </div>`;
-        }).join("");
-        const notes = Array.from(new Set(m.columns.flatMap(c=>c.notes)));
-        const budgets = m.columns.slice(1).filter(c=>!sameBudget(m.columns[0].d.inputs,c.d.inputs)).map(c=>c.label);
-        host.innerHTML = `<div id="multi-reading">${matrixReading(m)}</div><div id="multi-glance">${cards}</div>
-          <p class="caption">${m.warning} ${budgets.length ? "Budget du foyer différent pour "+budgets.join(", ")+"." : ""}</p>
-          <details id="multi-detail"><summary>Comparer les chiffres et les hypothèses</summary>
-          <div class="decision-grid" tabindex="0" role="region" aria-label="Comparaison détaillée défilante">
-          ${matrixTable(m,m.rows)}</div>
-          <p>Effort moyen calculé sur les mois déficitaires répartis sur la détention. Tiret si sans objet ou indisponible. Le seuil est limité à la durée retenue.</p>
-          ${notes.length ? "<ul>"+notes.map(n=>"<li>"+escape(n)+"</li>").join("")+"</ul>" : ""}</details>
-          <div class="pair-tools"><button id="multi-xlsx">Télécharger Excel</button><button id="multi-print">Imprimer / PDF</button></div>
-          <p class="caption">Exports par lettre, sans noms, revenus ni alertes du foyer. Les résultats fiscaux restent visibles.</p>`;
+        host.innerHTML=Villa.comparison(m,names);
+        if($("focus-label")) $("focus-label").hidden=true;
+        $("vc-export-budget").onchange=e=>{
+          m.includeBudget=e.target.checked;
+          if($("focus-label"))$("focus-label").hidden=!m.includeBudget;
+        };
+        const privacy=$("vc-public").checked;
+        multi.querySelector(".vc-choose").hidden=privacy;
+        if(privacy) $("vc-export-budget").closest("label").hidden=true;
         $("multi-xlsx").onclick = guard(()=>exportMatrix(m));
         $("multi-print").onclick = printDocument;
+        $("multi-meeting").onclick=guard(()=>VillaMeeting.start(
+          copies.map((c,i)=>({...c,inputs:adjusted[i]})),{budget:options,
+            onSave:()=>{catalogue=store.listProjects({summary:true});}
+          }));
+        if($("focus19")) $("focus19").onchange=e=>m.focusIndex=Number(e.target.value);
       } catch (e) {
         matrix = null;
         $("multi-note").textContent = e.message;
@@ -533,14 +533,30 @@ document.addEventListener("DOMContentLoaded", () => {
       update();
     }
     $("align-matrix").onchange = update;
+    $("vc-budget").oninput = e => {
+      if(e.target.type!=="number")return;
+      clearTimeout(pending);
+      matrix=null;
+      $("multi-results").replaceChildren();
+      $("multi-note").textContent="Mise à jour des résultats…";
+      pending=setTimeout(()=>{if(list.isConnected)update();},230);
+    };
+    $("vc-budget").onchange = () => {
+      clearTimeout(pending);
+      $("vc-origin").textContent="Hypothèses communes de la séance, hors réserve. Les copies sont inchangées.";
+      multi.querySelector(".vc-choose").hidden=$("vc-public").checked;
+      update();
+    };
     let previous = ref.value;
     ref.onchange = () => {
       if (selected.delete(ref.value)) selected.add(previous);
       previous = ref.value;
+      $("vc-origin").textContent="Référence modifiée. Les enveloppes et l’horizon saisis sont conservés.";
       choices();
     };
     $("multi-back").onclick = () => {
       hideMatrix();
+      refresh();
       modeLayout();
       $("multi-mode").focus();
     };
@@ -549,6 +565,36 @@ document.addEventListener("DOMContentLoaded", () => {
     ref.focus({preventScroll:true});
   }
   $("multi-mode").onclick = guard(openMatrix);
+  function openComparator(){
+    if(!app.applySettings())return;
+    if(!library.open){
+      origin=$("compare-all");
+      clearMessage();
+      openLibrary();
+    }
+    if(catalogue.length+(app.state.inputs.price?1:0)>=2) guard(openMatrix)();
+    else report("Pour comparer, enregistrez une première simulation puis ajustez le brouillon ou importez des projets.");
+  }
+  $("compare-all").onclick=openComparator;
+  $("case-filter").onchange=renderShelf;
+  $("case-move").onclick=guard(()=>{
+    const id=left.value, item=catalogue.find(x=>x.id===id);
+    const value=prompt("Nom du dossier (vide pour retirer du dossier)",item.dossier?.folder||"");
+    if(value===null)return;
+    const data=store.loadProject(id);
+    const dossier={...(Villa.record(item.dossier)||Villa.nextRecord("",item.name,catalogue)),folder:value.trim().slice(0,58)};
+    ensureWrite(store.saveProject(item.name,{...data,dossier},id)?.persisted);
+    $("case-filter").value="";
+    refresh(id);
+    report("Classement enregistré. Les hypothèses restent inchangées.");
+  });
+  $("case-present").onclick=guard(()=>{
+    const id=left.value;
+    VillaMeeting.start([snapshot(id)],{onSave:()=>refresh(id)});
+  });
+  $("case-docs").onclick=guard(()=>VillaDocs.open(snapshot(left.value)));
+  if(new URLSearchParams(location.search).get("ouvrir")==="comparer")
+    window.addEventListener("load",()=>{history.replaceState(null,"",location.pathname);openComparator();});
 
   const editor = $("pair-edit"), trialForm = $("pair-trial");
   const trialKeys = ["rent", "vacancy", "rate", "growth"];
@@ -584,7 +630,9 @@ document.addEventListener("DOMContentLoaded", () => {
     resetActions();
     shelf.replaceChildren();
     const query = fold(filter.value.trim());
-    const matches = catalogue.filter(item => fold(item.name + " " + item.city).includes(query));
+    const folder=$("case-filter").value;
+    const matches = catalogue.filter(item => (!folder || item.dossier?.folder===folder) &&
+      fold([item.name,item.city,item.dossier?.series,item.dossier?.folder,item.dossier?.ref].join(" ")).includes(query));
     $("shelf-total").textContent = String(catalogue.length);
     filter.hidden = !catalogue.length;
     $("start-empty").hidden = catalogue.length > 0 || !!app.state.inputs.price;
@@ -597,7 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row.className = "shelf-row";
       row.dataset.id = item.id;
       const date = new Date(item.updatedAt);
-      const info = ["LOLA", item.city, !masked && item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)];
+      const info = ["LOLA",item.dossier?.folder,item.dossier?.series,Villa.code(Villa.record(item.dossier)),item.city, !masked && item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)];
       const open = document.createElement("button"), more = document.createElement("button");
       open.type = more.type = "button";
       open.className = "shelf-open";
@@ -666,7 +714,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("pair-start-guide").hidden = !comparing || hasA || !app.state.inputs.price;
     $("open-holdings").disabled = action !== "save";
     $("library-switch").hidden = action !== "save";
-    $("multi-mode").hidden = catalogue.length < 2;
+    $("multi-mode").hidden = catalogue.length+(app.state.inputs.price?1:0)<2;
     $("multi-mode").disabled = action !== "save";
     $("pair-mode").disabled = action !== "save";
     editor.hidden = !comparing || !hasA;
@@ -774,6 +822,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function edit(mode) {
     action = mode;
+    const currentRecord=mode==="save" ? app.state.dossier : Villa.record(catalogue.find(x=>x.id===left.value)?.dossier);
+    $("case-create").hidden=mode==="rename";
+    $("case-name").value=currentRecord?.folder || "";
+    $("case-series").value=currentRecord?.series || "";
     modeLayout();
     const current = left.selectedOptions[0]?.text || "";
     const labels = {
@@ -797,6 +849,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function refresh(id = left.value, other = right.value, direct = false) {
     const items = store.listProjects({ summary: true });
     catalogue = items;
+    const options=$("case-filter"), prev=options.value;
+    const folders=[...new Set(items.map(x=>Villa.record(x.dossier)?.folder).filter(Boolean))].sort();
+    options.replaceChildren(new Option("Tous les dossiers",""));
+    $("case-names").replaceChildren();
+    for(const f of folders) {
+      options.add(new Option(f,f));
+      $("case-names").append(new Option(f,f));
+    }
+    options.value=folders.includes(prev)?prev:"";
+    options.hidden=!folders.length;
     filter.value = "";
     renderShelf();
     left.replaceChildren();
@@ -850,10 +912,16 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       if (action === "save" && !app.state.inputs.price)
         throw Error("Renseignez le prix du bien dans Projet avant d’enregistrer une copie.");
-      const result =
-        action === "copy"
-          ? store.duplicateProject(previous, label)
-          : store.saveProject(label, app.projectData());
+      const original=action==="copy" ? store.loadProject(previous) : app.projectData();
+      if(!original) throw Error("Projet introuvable.");
+      const dossier=Villa.nextRecord($("case-name").value.trim(),$("case-series").value.trim()||label,catalogue);
+      const result=store.saveProject(label,{...original,dossier});
+      if(result?.persisted && action==="save") {
+        app.state.dossier=dossier;
+        app.persist();
+        Villa.context(app.state);
+      }
+      $("case-filter").value="";
       ensureWrite(result?.persisted);
       id = result.id;
       other = previous;
@@ -1324,7 +1392,7 @@ document.addEventListener("DOMContentLoaded", () => {
         a.debt ? years(p.years) + " · " + percent(p.rate) : "Sans emprunt",
       ],
       [a.ins ? "Échéance initiale assurée" : "Échéance initiale hors assurance", money(a.payment + a.ins), a.debt > 0],
-      ["Coût initial total", money(a.total)],
+      ["Coût initial du projet", money(a.total)],
     ]);
     const report = expenseReport(d);
     const operatingRows = block("02 · Revenus et dépenses", [
@@ -1358,7 +1426,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>LOLA</strong><span class="sheet-ref"></span><span>${date} · V17.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V19.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1373,8 +1441,8 @@ document.addEventListener("DOMContentLoaded", () => {
         ? " Retour en perte, puis équilibre durable à " + duration(a.stable) + "."
         : " Un retour en perte est simulé après ce seuil.") : "";
     const kpis = [
-      ["Enrichissement net", signed(a.gain)],
-      ["Solde / mois · an 1", signed(a.cf_month)],
+      ["Gain net", signed(a.gain)],
+      ["Solde mensuel · an 1", signed(a.cf_month)],
       ["TRI investisseur", irr(a)],
       ["Équilibre si revente", threshold(a)],
     ];
@@ -1400,7 +1468,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
       <div class="sheet-terms">
         <p>${p.afterTax ? "¹ Impôts déjà déduits des flux ou de la cession. " : ""}${method}</p>
-        <p>Premier seuil = première revente simulée sans perte nominale.${crossing} ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
+        <p>Équilibre à la revente = première revente simulée sans perte nominale.${crossing} ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
         <p>Simulation indicative. Le gain est arrondi à l’euro après calcul. Ni rendement garanti ni accord de crédit. Budget et revenus personnels omis.</p>
       </div>
     </section>${expensePage(d, report, brand, mode, caution)}`;
@@ -1439,7 +1507,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       $("sheet-content").innerHTML = sheetHTML(app.state.result);
       if (app.state.inputs.city) Secteur.load().then(updateSheetOptions);
-      $("sheet-reference").value = "";
+      $("sheet-reference").value = Villa.code(app.state.dossier);
       // Le choix d’une fiche courte ne vaut que pour la fiche ouverte.
       $("sheet-detail").checked = true;
       updateSheetOptions();
@@ -1459,15 +1527,21 @@ document.addEventListener("DOMContentLoaded", () => {
       delete panel.dataset.printExpanded;
     }
     $("print-copy").replaceChildren();
-    document.documentElement.classList.remove("print-sheet-only", "print-summary-extra");
+    document.documentElement.classList.remove("print-sheet-only", "print-summary-extra", "print-arbitrage");
   }
   function preparePrint() {
-    if (document.documentElement.classList.contains("print-fiscal")) return;
+    if (document.documentElement.matches(".print-fiscal,.print-villa")) return;
     clearPrint();
     const paper = $("print-copy");
     const sheet = $("sheet").open;
+    if ($("meeting19").open) {
+      if(meetingReport)return VillaReport.mount(paper,meetingReport);
+      paper.textContent="Pour imprimer cet essai, sélectionnez Documents dans la présentation.";
+      document.documentElement.classList.add("print-sheet-only");return;
+    }
     if (library.open && !multi.hidden) {
-      paper.innerHTML = matrix ? matrixPaper(matrix) : "<p>Comparaison incomplète. Impression suspendue.</p>";
+      if(matrix)return VillaReport.mount(paper,matrix);
+      paper.innerHTML = "<p>Comparaison incomplète. Impression suspendue.</p>";
       document.documentElement.classList.add("print-sheet-only");
       return;
     }
@@ -1481,12 +1555,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (library.open && $("holdings").hidden && transfer.hidden && activePair) {
-      const date = new Date().toLocaleDateString("fr-FR");
-      paper.innerHTML = `<article class="pair-page"><div class="sheet-brand">
-        <strong>LOLA</strong><span>Comparaison de projets · ${date} · V17.0.0</span></div>
-        ${comparisonHTML(activePair)}</article>`;
-      document.documentElement.classList.add("print-sheet-only");
-      return;
+      const m=compareMany([activePair.first.inputs,activePair.second.inputs]);
+      m.warning="Le placement des capitaux n’est pas inclus dans cette étude.";
+      return VillaReport.mount(paper,m);
     }
     if (sheet) {
       updateSheetOptions();
@@ -1563,5 +1634,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ printMeeting, openComparator, alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });

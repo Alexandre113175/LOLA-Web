@@ -103,7 +103,7 @@
     const figures = [
       ["Cash-flow / mois · an 1", b.cf_month, f.cash],
       [sale + " à " + duration(p.horizon * 12), b.exit, f.exit],
-      ["Enrichissement net", b.gain, f.gain],
+      ["Gain net", b.gain, f.gain],
     ];
     const detail = [
       ["Travaux initiaux", a.works, b.works],

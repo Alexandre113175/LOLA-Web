@@ -255,7 +255,7 @@ window.FiscalUI = (() => {
     function compareTable(rows, mode="main") {
       const selectedRow=rows.find(x=>x.regime===selected);
       const matrix=[
-        ["Solde / mois · an 1",a=>signed(a.cf_month)],
+        ["Solde mensuel · an 1",a=>signed(a.cf_month)],
         ["Pic d’effort / mois",a=>money(a.worst_effort)],
         ["Impôts locatifs cumulés",a=>money(a.taxTotal-a.saleTax)],
         ["Impôt de cession",a=>a.inputs.sell?money(a.saleTax):"Sans vente"],

@@ -234,7 +234,7 @@
           ["Loyers encaissés · an 1", a.annual[0].rent, b.annual[0].rent],
           ["Cash-flow / mois · an 1", a.cf_month, b.cf_month, signed],
           ["Pic d’effort", a.worst_effort, b.worst_effort],
-          ["Enrichissement net", a.gain, b.gain, signed],
+          ["Gain net", a.gain, b.gain, signed],
           ["VAN", a.van, b.van, signed],
         ];
         const warnings = ["Comparaison conditionnelle à la même date de bail. Aucun changement de classe ni loyer n’est garanti."];

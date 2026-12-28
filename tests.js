@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V17.0.0
+   Web V19.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "17.0.0";
+  const VERSION = "19.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1616,7 +1616,7 @@
     });
     check("Comparaison · ordre des gains inversé sans appréciation", () => {
       const d = LolaProjects.compare(cash, {...cash, rent: 600, growth: 0});
-      assert(d.gap > 0 && d.notes.some(n => n.includes("s’inverse")), "Inversion non signalée");
+      assert(d.gap < 0 && d.notes.some(n => n.includes("s’inverse")), "Inversion non signalée");
     });
     check("Gain nominal positif et rendement exigé non atteint", () => {
       const d = Finance.analyze(cash);
@@ -1736,9 +1736,9 @@
         "Mélange de modes.",
       );
     });
-    check("Écart A − B à horizon commun et sans modification", () => {
+    check("Écart B − A à horizon commun et sans modification", () => {
       const pair = LolaProjects.compare(sample, { ...sample, rent: 400, horizon: 10 });
-      close(pair.gap, 3600);
+      close(pair.gap, -3600);
       assert(pair.second.inputs.horizon === 3 && sample.rent === 500, "Horizon ou référence modifiés");
     });
     check("Écart masqué si les sorties ou les foyers divergent", () => {
@@ -1770,10 +1770,10 @@
         const pair = LolaProjects.compare(x, y);
         const diff = LolaProjects.comparisonBreakdown(pair);
         // B rembourse 6 000 € sur le crédit de 20 000 € et perçoit 3 600 € de plus.
-        close(diff.components[0][1], 14000 * direction);
-        close(diff.components[1][1], 2400 * direction);
-        close(diff.components[2][1], -20000 * direction);
-        close(pair.gap, -3600 * direction);
+        close(diff.components[0][1], -14000 * direction);
+        close(diff.components[1][1], -2400 * direction);
+        close(diff.components[2][1], 20000 * direction);
+        close(pair.gap, 3600 * direction);
         close(diff.components.reduce((s, c) => s + c[1], 0), pair.gap);
       }
     });
@@ -1784,7 +1784,7 @@
       const rows = LolaProjects.keyRows(pair);
       close(rows[1].values[0], 100);
       close(rows[1].values[1], 50);
-      close(rows[1].diff, 50);
+      close(rows[1].diff, -50);
       assert(rows[4].diff == null && rows[4].values[1] === 0, "Seuil absent ou acquis dès l’achat mal interprété");
       const mixed = LolaProjects.compare(sample, { ...sample, capex_events: [[1, 12000]] });
       assert(mixed.second.result.gain > 0 && LolaProjects.keyRows(mixed)[1].values[1] > 0, "Effort effacé");
@@ -1793,8 +1793,8 @@
       const a = { ...sample, notary: 5 };
       const pair = LolaProjects.compare(a, { ...a, rent: 250 });
       const rows = LolaProjects.keyRows(pair);
-      close(rows[2].diff, 3000 / 126000 * 100);
-      close(rows[4].diff, -12);
+      close(rows[2].diff, -3000 / 126000 * 100);
+      close(rows[4].diff, 12);
       const short = LolaProjects.compare({ ...a, horizon: 1 }, { ...a, rent: 250 });
       assert(LolaProjects.keyRows(short)[4].diff == null, "Écart hors détention");
     });
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V17.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V19.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2351,6 +2351,138 @@
         "Essentiels absents ou dans le désordre.",
       );
     });
+    const sample18 = {price:100000, equity:100000, rent:500, horizon:1, sell:true};
+    const micro18 = {...sample18, rent:1000, afterTax:true,
+      fiscal:{regime:"micro", tmi:30, scope:"other", outside:3000}};
+    check("V18 · Micro-foncier, autres loyers et plafond exact", () => {
+      close(Finance.projection(micro18,{limit:1}).ledger.rows[0].base,8400);
+    });
+    check("V18 · Micro, dépassement du foyer en année 2", () => {
+      let rejected = false;
+      try { Finance.projection({...micro18,horizon:2,rent_growth:1},{limit:2}); }
+      catch(e) { rejected = /autres loyers/i.test(e.message) && /2/.test(e.message); }
+      assert(rejected,"Plafond du foyer ignoré");
+    });
+    check("V18 · Import incompatible, copie préservée", () => {
+      const inputs = {...micro18, rent:1001};
+      const next = LolaApp.prepareProject({inputs});
+      assert(!next.inputs.afterTax && next.taxNotice && inputs.afterTax,"Import non protégé");
+      close(next.inputs.fiscal.outside,3000);
+    });
+    check("V18 · Placement à 0 % et réconciliation du gain", () => {
+      const a=Finance.projection(sample18), z=Villa.balance(a,120000,200,0);
+      close(z.account,28400);
+      close(z.wealth,128400);
+      close(z.wealth-z.invested,a.gain);
+    });
+    check("V18 · Placement au taux annuel effectif et flux en fin de mois", () => {
+      const a=Finance.projection({...sample18,rent:0});
+      close(Villa.balance(a,120000,0,4).wealth,120800);
+      close(Villa.balance({...a,cf:[...Array(11).fill(0),100]},120000,0,4).wealth,120900);
+    });
+    check("V18 · Besoin temporaire non financé", () => {
+      const a=Finance.projection(sample18);
+      assert(Villa.balance(a,99999,0,0).first===0,"Apport non couvert ignoré");
+      const b=Villa.balance({...a,cf:[0,-2,...Array(10).fill(50)]},100001,0,0);
+      assert(b.wealth===null && b.first===2,"Déficit masqué par des revenus futurs");
+    });
+    check("V18 · Même sens des écarts en duo et en matrice", () => {
+      const b={...sample18,rent:600}, pair=LolaProjects.compare(sample18,b);
+      close(pair.gap,1200);
+      close(LolaProjects.compareMany([sample18,b]).columns[1].delta,1200);
+      close(LolaProjects.keyRows(pair)[0].diff,1200);
+    });
+    check("V18 · Pas de classement entre vente et conservation", () => {
+      const m=LolaProjects.compareMany([sample18,{...sample18,sell:false}]);
+      const b=Villa.forecast(m,{initial:120000,monthly:200,rate:1});
+      assert(!b.valid && !b.order.length,"Comparaison trompeuse");
+    });
+    check("V18 · Les revenus restent dans le dossier privé", () => {
+      const d=Finance.analyze({...sample18,salary:5123.45});
+      assert(!JSON.stringify(VillaDocs.catalog(d)).includes("5123.45"),"Revenu dans le dossier client");
+      assert(JSON.stringify(VillaDocs.catalog(d,true)).includes("5123.45"),"Revenu privé absent");
+    });
+    check("V18 · Dossier, référence stable et versions indépendantes", () => {
+      const dossier=Villa.nextRecord("A","Bien",[]);
+      const b=Villa.nextRecord("A","Bien",[{dossier}]), c=Villa.nextRecord("B","Bien",[{dossier}]);
+      assert(dossier.rev===1 && b.rev===2 && b.ref===dossier.ref && c.ref!==b.ref,"Version erronée");
+    });
+    const offer19={price:100000,rent:600,years:20,horizon:2,equity:25000,rate:0};
+    check("V19 · Offre à valeur initiale constante",()=>{
+      const v=VillaMeeting.trial(offer19,{price:90000});
+      close(v.market,100000);
+      close(v.debt,65000);
+      close(offer19.price,100000);
+      assert(!Object.hasOwn(offer19,"market_value"),"Original modifié");
+    });
+    check("V19 · Apport plafonné lorsque le prix baisse",()=>{
+      const v=VillaMeeting.trial({...offer19,equity:100000},{price:80000});
+      close(v.equity,80000);
+      close(v.debt,0);
+    });
+    check("V19 · Moyenne arrêtée à la revente malgré 20 ans de prêt",()=>{
+      const a=Finance.projection({...offer19,rent_growth:10});
+      const z=Arbitrages.flow(a);
+      close(z.rev,630);close(z.net,317.5);
+      close(Arbitrages.flow(a,2).net,347.5);
+    });
+    check("V19 · Mensualité décomposée, travaux et impôt",()=>{
+      const d=Finance.projection({...offer19,rate:3,insurance:.26,exceptional:1100,
+        afterTax:true,fiscal:{regime:"micro",tmi:11}});
+      const z=Arbitrages.flow(d,1);
+      close(z.principal+z.interest+z.insurance,z.loan);
+      close(z.rev-z.operating-z.extra-z.loan-z.tax,d.cf_month);
+    });
+    check("V19 · Absence de loyers et de charges",()=>{
+      const z=Arbitrages.flow(Finance.projection({...sample18,rent:0}));
+      close(z.share,0);close(z.net,0);
+    });
+    const asset19=(equity,exit,cf=Array(12).fill(0))=>({inputs:{horizon:1},equity,exit,cf});
+    const pool19={initial:50000,monthly:200,rate:3};
+    check("V19 · Égalité à 3 % net",()=>{
+      const s=Arbitrages.sensitivity(asset19(0,0),asset19(10000,10300),pool19);
+      close(s.roots[0],3);
+      close(s.points[0],300);close(s.points[100],-200);
+    });
+    check("V19 · Pas de taux unique sur deux flux identiques",()=>{
+      const v=asset19(16000,22000);
+      const s=Arbitrages.sensitivity(v,v,pool19);
+      assert(s.equal&&s.roots.length===0,"Taux artificiel");
+    });
+    check("V19 · Aucun croisement entre 0 et 5 %",()=>{
+      const s=Arbitrages.sensitivity(asset19(0,0),asset19(10000,11000),pool19);
+      assert(!s.roots.length&&!s.equal,"Croisement artificiel");
+    });
+    check("V19 · Plusieurs points de bascule",()=>{
+      // Écart final = 10000 (x − 1,001)(x − 1,003), x facteur mensuel.
+      const cf=Array(12).fill(0);
+      cf[9]=10000;cf[10]=-20040;cf[11]=10040.03;
+      const s=Arbitrages.sensitivity(asset19(0,0),asset19(0,0,cf),pool19);
+      assert(s.roots.length===2,"Une racine manque");
+      close(s.roots[0],100*(1.001**12-1));
+      close(s.roots[1],100*(1.003**12-1));
+    });
+    check("V19 · Exclure les budgets non finançables",()=>{
+      const s=Arbitrages.sensitivity(asset19(0,0),asset19(10000,10300),{...pool19,initial:5000});
+      assert(s.blocked&&!s.roots.length,"Classement non financé");
+    });
+    check("V19 · Comparatif sans consentement au partage du budget",()=>{
+      const m=LolaProjects.compareMany([sample18,{...sample18,rent:620}]);
+      m.options={...pool19,initial:127456};
+      m.budget=Villa.forecast(m,m.options);
+      m.sensitivities=Arbitrages.analyze(m);
+      const html=VillaReport.overview(m);
+      assert(!/127.456|Patrimoine final à budget égal/.test(html)&&!Arbitrages.sheets(m).length,"Divulgation");
+      m.includeBudget=true;
+      assert(Arbitrages.sheets(m)[0].rows.length===101&&VillaReport.overview(m).includes("Patrimoine final à budget égal"),"Étude absente");
+    });
+    check("V19 · Pas de placement comparé entre horizons différents",()=>{
+      let thrown=false;
+      try{Arbitrages.sensitivity(asset19(0,0),{...asset19(0,0),inputs:{horizon:2}},pool19);}
+      catch{thrown=true;}
+      assert(thrown,"Durées incompatibles");
+    });
+
     const fixture17 = {price:180000,equity:188000,works:8000,charges:100,
       rent:1200,rent_growth:5,horizon:3,afterTax:true,
       fiscal:{regime:"micro",tmi:30,switchReal:true,eligibleWorks:8000,scope:"new"}};
