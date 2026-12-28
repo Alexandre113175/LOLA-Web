@@ -1,4 +1,4 @@
-/* LOLA V23.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V24.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -390,25 +390,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const o=m.options;
     return "Hors réserve · "+money(o.initial)+" puis "+money(o.monthly)+"/mois à "+percent(o.rate)+" net. Patrimoine indisponible si déficit non couvert.";
   }
+  function selectionSheet(m){
+    if(!m.selection||m.selection.join()===Villa.presets.Essentiel.join())return [];
+    const keys=m.selection.filter(k=>m.includeBudget||k<24||k===30);
+    if(!keys.length)return [];
+    return [{name:"Ma sélection",title:"Indicateurs retenus · "+years(m.horizon),
+      note:exportNote(m),headings:["Indicateur","Unité",...m.columns.map(c=>c.label)],
+      rows:Villa.metricRows(m,keys).map(r=>[r.label,r.unit,...r.values]),
+      widths:[42,14,...m.columns.map(()=>24)]}];
+  }
   function exportMatrix(m) {
     LolaWorkbook.download([{
       name: "Arbitrage", title: "LOLA   /   Comparaison sur " + years(m.horizon),
       note: "Écart = projet − A. " + exportNote(m)+" "+m.warning,
       headings: ["Indicateur", "Unité", ...m.columns.map(c=>c.label)],
       rows: exportedRows(m).map(r=>[r.label, r.unit, ...r.values]), widths: [42,14,...m.columns.map(()=>24)],
-    },...Arbitrages.sheets(m)],"Villa-Candia-comparaison");
-  }
-  let stopCompareLayout;
-  function hideMatrix() {
-    stopCompareLayout?.();
-    stopCompareLayout=null;
-    library.classList.remove("vc-wide");
-    multi.classList.remove("without-picture");
-    multi.onkeydown=null;
-    multi.hidden = true;
-    matrix = null;
-    multi.replaceChildren();
-    $("library-main").hidden = false;
+    },...selectionSheet(m),...Arbitrages.sheets(m)],"Villa-Candia-comparaison");
   }
   // Ne modifier ni les enregistrements ni le régime fiscal pour homogénéiser
   // des hypothèses. Les foyers incompatibles restent signalés par compare().
@@ -420,36 +417,79 @@ document.addEventListener("DOMContentLoaded", () => {
     return inputs.map((p,i) => i ? { ...p, ...values } : p);
   }
 
-  function openMatrix() {
-    let items = store.listProjects({summary:true});
-    const group=$("case-filter").value;
-    if(group) items=items.filter(i=>i.dossier?.folder===group);
-    if (app.state.inputs.price && (!group || app.state.dossier?.folder===group)) items.push({ id:"", name:"Projet en cours" });
-    const chosen = items.find(item=>item.id === left.value) || items[0];
-    if (!chosen || items.length < 2) throw Error("Enregistrez une autre simulation à comparer.");
-    $("library-main").hidden = true;
-    $("library-status").textContent="";
-    $("library-alert").textContent="";
-    library.classList.add("vc-wide");
-    $("library-title").textContent = "Comparateur";
-    multi.hidden = false;
-    multi.innerHTML = `<nav class="vc-nav" aria-label="Villa Candia">
-      <div class="vc-nav-inner">
-        <a class="vc-brand" href="./index.html"><svg viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8"/>
-        </svg>Villa Candia</a>
-        <button id="vc-menu" type="button" aria-controls="vc-links" aria-expanded="false" aria-label="Menu">
-          <svg width="25" height="22" viewBox="0 0 25 22" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h23M1 11h23M1 18h23"/></svg>
-        </button>
-        <div id="vc-links">
-          <button type="button" id="vc-return">${document.body.classList.contains("from-house")?"Simulateurs":"← LOLA"}</button>
-          <span aria-current="page">Comparer</span>
-          <button id="multi-back" type="button">Mes projets</button>
-          <button id="vc-documents" type="button" aria-expanded="false" aria-controls="tools19">Documents <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10"/></svg></button>
-        </div>
-      </div>
-    </nav>
-    <div class="vc-desk">
+  // Les choix de biens et le budget restent en mémoire dans cet onglet.
+  // Seules les références des lignes à afficher persistent localement.
+  const layoutKey="candia.comparison.layout.v1";
+  let layout={keys:[...Villa.presets.Essentiel],lead:24};
+  try {
+    const saved=JSON.parse(localStorage.getItem(layoutKey));
+    if (Array.isArray(saved?.keys) && saved.keys.length && saved.keys.length<=31 &&
+        saved.keys.every(k=>Number.isInteger(k)&&k>=0&&k<=30) &&
+        [0,2,4,24,30].includes(saved.lead)) layout={keys:[...new Set(saved.keys)],lead:saved.lead};
+  } catch { /* Stockage privé désactivé. */ }
+  let session, filterGroup="", startWith=null, showTools, openedFromLibrary=false;
+  function openComparator(){
+    app.showPage("compare");
+  }
+  function comparisonDocuments(){
+    if(!showTools || !matrix){
+      if($("compare-library"))$("compare-library").click();
+      else if($("multi-note"))$("multi-note").scrollIntoView({block:"center"});
+      else return false;
+      return true;
+    }
+    showTools();
+    return true;
+  }
+  function navigate(page){
+    if(page!=="compare"){
+      session?.collapse();
+      $("vc-docs").removeAttribute("aria-expanded");
+      $("vc-docs").setAttribute("aria-haspopup","dialog");
+      return;
+    }
+    const saved=store.listProjects({summary:true});
+    if(filterGroup && !saved.some(i=>i.dossier?.folder===filterGroup))filterGroup="";
+    const items=saved.filter(i=>!filterGroup||i.dossier?.folder===filterGroup);
+    if(app.state.inputs.price && (!filterGroup || app.state.dossier?.folder===filterGroup))
+      items.push({id:"",name:"Projet en cours"});
+    const signature=JSON.stringify(items);
+    if(session && session.signature===signature && startWith===null) {
+      session.resume();
+      return;
+    }
+    const previous=session?.snapshot();
+    session?.dispose();
+    session=null;
+    showTools=null;
+    matrix=null;
+    multi.replaceChildren();
+    multi.onkeydown=null;
+    multi.classList.remove("without-picture");
+    if(items.length<2){
+      multi.innerHTML=`<h1 id="compare-title">Comparateur</h1>
+        <div class="compare-empty">
+        <h2>${items.length?"Ajoutez un second projet":"Choisissez deux projets"}</h2>
+        <p>Deux à quatre simulations · même durée et même budget</p>
+        <button type="button" id="compare-library">Mes simulations</button>
+        <button type="button" id="compare-create">${app.state.inputs.price?"Modifier le projet":"Créer un projet"}</button></div>`;
+      $("compare-library").onclick=()=>{$("open-library").click();};
+      $("compare-create").onclick=()=>app.showPage("project");
+      return;
+    }
+    const wanted=startWith??previous?.ids[0];
+    const chosen=items.find(i=>i.id===wanted)||(left.value&&items.find(i=>i.id===left.value))||items[0];
+    const restore=startWith===null ? previous : null;
+    startWith=null;
+    try {
+      openMatrix(items,chosen,restore,signature);
+    } catch (e) {
+      multi.innerHTML='<h1 id="compare-title">Comparateur</h1><p role="alert"></p>';
+      multi.querySelector("p").textContent=e.message;
+    }
+  }
+  function openMatrix(items,chosen,restore,signature) {
+    multi.innerHTML=`<div class="vc-desk">
       <section id="tools19" hidden aria-label="Documents">
         <b id="vc-scope"></b>
         <div class="doc-buttons">
@@ -461,59 +501,94 @@ document.addEventListener("DOMContentLoaded", () => {
         <label class="vc-consent"><input type="checkbox" id="vc-export-budget">Inclure budget et sensibilité</label>
         <label id="focus-label" hidden>Graphique PDF<select id="focus19"></select></label>
       </section>
-      <div class="vc-caption"><h2>Comparateur</h2>
-        <button type="button" id="vc-settings" aria-expanded="false" aria-controls="vc-budget" aria-label="Réglages">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h12m4 0h4M2 12h4m4 0h12M2 18h10m4 0h6"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Réglages</span>
+      <div class="vc-caption"><h1 id="compare-title">Comparateur</h1>
+        <button type="button" id="vc-settings" aria-expanded="false" aria-controls="vc-budget" aria-label="Personnaliser">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h12m4 0h4M2 12h4m4 0h12M2 18h10m4 0h6"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Personnaliser</span>
         </button>
       </div>
       ${Villa.compareControls(Finance.normalize(snapshot(chosen.id).inputs))}
       <div id="multi-note" role="status"></div><div id="multi-results"></div>
     </div>`;
     const ref=$("multi-reference");
-    let viewIndex=0;
+    let viewIndex=restore?.view??0, section=restore?.section||"multi-options";
     const compact=matchMedia("(max-width:740px)");
     let repaint;
-    const resize=()=>{ if (matrix && library.open) repaint?.(); };
+    const resize=()=>{ if (matrix && app.state.page==="compare") repaint?.(); };
     compact.addEventListener("change",resize);
-    stopCompareLayout=()=>compact.removeEventListener("change",resize);
-    function openPanel(id,open) {
-      for(const key of ["vc-settings","vc-documents"]) {
-        const button=$(key), show=key===id && open;
-        button.setAttribute("aria-expanded",String(show));
-        $(button.getAttribute("aria-controls")).hidden=!show;
+    function pickPane(id){
+      section=id;
+      for(const btn of multi.querySelectorAll(".compose-tabs button")){
+        const target=btn.getAttribute("aria-controls");
+        btn.setAttribute("aria-pressed",String(id===target));
+        $(target).hidden=id!==target;
       }
     }
-    function menu(show) {
-      $("vc-menu").setAttribute("aria-expanded",String(show));
+    for (const btn of multi.querySelectorAll(".compose-tabs button"))
+      btn.onclick=()=>pickPane(btn.getAttribute("aria-controls"));
+    function openPanel(id,open){
+      for(const [key,panel] of [["vc-settings","vc-budget"],["vc-docs","tools19"]]){
+        const show=key===id && open;
+        $(key).setAttribute("aria-expanded",String(show));
+        $(panel).hidden=!show;
+      }
+      if(open && id==="vc-settings"){
+        pickPane($("vc-public").checked?"edit-budget":section);
+        window.scrollTo({top:0,behavior:"instant"});
+      }
     }
-    $("vc-menu").onclick=()=>menu($("vc-menu").getAttribute("aria-expanded")!=="true");
-    $("vc-return").onclick=()=>library.close();
-    for (const id of ["vc-settings","vc-documents"]) {
-      $(id).onclick=()=>{
-        const open=$(id).getAttribute("aria-expanded")!=="true";
-        openPanel(id,open);
-        menu(false);
-        library.scrollTop=0;
-        if(id==="vc-documents" && open) $("multi-meeting").focus({preventScroll:true});
-      };
-    }
-    $("vc-done").onclick=()=>{
+    function closeSettings(){
       openPanel("",false);
-      $("vc-settings").focus();
-      library.scrollTop=0;
+      $("vc-settings").focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:"instant"});
+    }
+    $("vc-settings").onclick=()=>openPanel("vc-settings",$("vc-budget").hidden);
+    showTools=()=>{
+      const opening=$("tools19").hidden;
+      openPanel("vc-docs",opening);
+      if(opening){
+        window.scrollTo({top:0,behavior:"instant"});
+        $("multi-meeting").focus({preventScroll:true});
+      }
     };
+    $("vc-done").onclick=closeSettings;
     multi.onkeydown=e=>{
-      if(e.key!=="Escape")return;
-      if($("vc-menu").getAttribute("aria-expanded")==="true"){
-        menu(false);
-        $("vc-menu").focus();
-      }else if(!$("vc-budget").hidden||!$("tools19").hidden){
-        const back=$("vc-budget").hidden?($("vc-menu").offsetWidth?"vc-menu":"vc-documents"):"vc-settings";
-        openPanel("",false);
-        $(back).focus();
-      }else return;
-      e.preventDefault();
+      if(e.key==="Escape" && (!$("vc-budget").hidden||!$("tools19").hidden)){
+        const docs=!$("tools19").hidden;
+        closeSettings();
+        if(docs)$("vc-docs").focus({preventScroll:true});
+        e.preventDefault();
+      }
     };
+    function syncLayout(){
+      $("metric-lead").value=String(layout.lead);
+      $("metric-preset").value=Object.keys(Villa.presets).find(k=>Villa.presets[k].join()===layout.keys.join())||"Personnalisé";
+      for(const box of multi.querySelectorAll("[data-metric]")){
+        box.checked=layout.keys.includes(Number(box.dataset.metric));
+        box.disabled=box.checked && layout.keys.length===1;
+      }
+      $("metric-count").textContent=layout.keys.length+(layout.keys.length===1?" indicateur":" indicateurs");
+    }
+    $("metric-editor").onchange=e=>{
+      e.stopPropagation();
+      const el=e.target;
+      if(el.id==="metric-preset"){
+        layout.keys=[...Villa.presets[el.value]];
+        layout.lead=({Trésorerie:2,Rendement:0})[el.value]??24;
+      } else if(el.id==="metric-lead")layout.lead=Number(el.value);
+      else if(el.hasAttribute("data-metric")){
+        const k=Number(el.dataset.metric);
+        layout.keys=el.checked?[...layout.keys,k]:layout.keys.filter(x=>x!==k);
+      }
+      syncLayout();
+      try { localStorage.setItem(layoutKey,JSON.stringify(layout)); } catch {}
+      viewIndex=0;
+      if(matrix){
+        matrix.selection=layout.keys;
+        matrix.lead=layout.lead;
+        repaint();
+      }
+    };
+
     function showView(idx) {
       viewIndex=idx;
       for(const el of multi.querySelectorAll("[data-view-index]"))
@@ -562,6 +637,20 @@ document.addEventListener("DOMContentLoaded", () => {
         // Une copie invalide reste désélectionnable. update() donne le motif du refus.
       }
     }
+    const fields=["vc-years","vc-capital","vc-month","vc-rate","vc-tax","align-matrix","vc-compact","vc-public","vc-diff"];
+    if(restore){
+      const ids=restore.ids.filter(id=>id!==ref.value && items.some(i=>i.id===id));
+      if(ids.length){
+        selected.clear();
+        ids.forEach(id=>selected.add(id));
+      }
+      for(const key of fields){
+        const el=$(key);
+        if(el.type==="checkbox")el.checked=restore.fields[key];
+        else el.value=restore.fields[key];
+      }
+      multi.classList.toggle("without-picture",$("vc-compact").checked);
+    }
     const list = $("multi-list");
     let pending;
     function update() {
@@ -572,11 +661,12 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const input of list.querySelectorAll("input")) input.disabled = !input.checked && selected.size >= 3;
       const active = [ref.value, ...selected];
       const names = active.map(id=>items.find(x=>x.id===id).name);
-      $("multi-options").hidden=$("vc-public").checked;
-      $("vc-documents").disabled=true;
+      multi.querySelector('[aria-controls="multi-options"]').disabled=$("vc-public").checked;
+      if($("vc-public").checked && section==="multi-options")pickPane("edit-budget");
       $("vc-export-budget").checked=false;
       $("focus-label").hidden=true;
       try {
+        if(active.length<2)throw Error("Sélectionnez une alternative.");
         const copies = active.map(id => snapshot(id));
         const originals = copies.map(item=>item.inputs);
         const suspended = copies.flatMap((item,i)=>item.taxNotice?[letters[i]]:[]);
@@ -612,6 +702,12 @@ document.addEventListener("DOMContentLoaded", () => {
         // Seule la vue change au redimensionnement. Documents et calculs
         // portent sur la sélection complète, indiquée dans Documents.
         m.sensitivities=Arbitrages.analyze(m);
+        m.selection=layout.keys;
+        m.lead=layout.lead;
+        if(!$("metric-preset")){
+          $("metric-editor").innerHTML=Villa.metricEditor(m,layout.keys);
+          syncLayout();
+        }
         repaint=()=>{
           let shown=m;
           if(compact.matches && active.length>2){
@@ -629,7 +725,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         repaint();
         const privacy=$("vc-public").checked;
-        $("vc-documents").disabled=false;
+
         $("vc-scope").textContent="Tous les projets · "+active.length;
         $("vc-export-budget").closest("label").hidden=privacy;
         $("focus19").replaceChildren();
@@ -647,8 +743,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if($("focus19")) $("focus19").onchange=e=>m.focusIndex=Number(e.target.value);
       } catch (e) {
         matrix = null;
-        $("vc-documents").disabled=true;
+
         $("multi-note").textContent = e.message;
+        if(!$("metric-preset"))$("metric-editor").textContent="Choisissez deux projets valides.";
       }
     }
     function choices() {
@@ -673,9 +770,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if(e.target.type!=="number")return;
       clearTimeout(pending);
       matrix=null;
-      $("vc-documents").disabled=true;
+
       $("multi-results").replaceChildren();
-      $("multi-note").textContent="Mise à jour des résultats…";
+      $("multi-note").textContent="Actualisation…";
       pending=setTimeout(()=>{if(list.isConnected)update();},230);
     };
     $("vc-budget").onchange = e => {
@@ -696,28 +793,37 @@ document.addEventListener("DOMContentLoaded", () => {
       $("vc-origin").textContent="Budget et durée conservés.";
       choices();
     };
-    $("multi-back").onclick = () => {
-      hideMatrix();
-      refresh();
-      modeLayout();
-      $("multi-mode").focus();
+    let draft=app.state.result;
+    session={
+      signature,
+      resume(){
+        $("vc-docs").removeAttribute("aria-haspopup");
+        $("vc-docs").setAttribute("aria-expanded",String(!$("tools19").hidden));
+        if(draft!==app.state.result){
+          draft=app.state.result;
+          update();
+        } else resize();
+      },
+      collapse(){openPanel("",false);},
+      snapshot(){
+        return {ids:[ref.value,...selected],section,view:viewIndex,
+          fields:Object.fromEntries(fields.map(key=>[key,$(key).type==="checkbox"?$(key).checked:$(key).value]))};
+      },
+      dispose(){clearTimeout(pending);compact.removeEventListener("change",resize);}
     };
+    pickPane($("vc-public").checked?"edit-budget":section);
+    $("vc-docs").removeAttribute("aria-haspopup");
+    $("vc-docs").setAttribute("aria-expanded","false");
     choices();
-    library.scrollTop = 0;
-    $("vc-settings").focus({preventScroll:true});
   }
-  $("multi-mode").onclick = guard(openMatrix);
-  function openComparator(){
-    if(!app.applySettings())return;
-    if(!library.open){
-      origin=$("compare-all");
-      clearMessage();
-      openLibrary();
-    }
-    if(catalogue.length+(app.state.inputs.price?1:0)>=2) guard(openMatrix)();
-    else report("Pour comparer, enregistrez une première simulation puis ajustez le brouillon ou importez des projets.");
-  }
-  $("compare-all").onclick=openComparator;
+  $("multi-mode").onclick=()=>{
+    filterGroup=$("case-filter").value;
+    startWith=left.value||null;
+    openedFromLibrary=true;
+    document.body.classList.remove("from-house");
+    library.close();
+    openComparator();
+  };
   $("case-filter").onchange=renderShelf;
   $("case-move").onclick=guard(()=>{
     const id=left.value, item=catalogue.find(x=>x.id===id);
@@ -1115,7 +1221,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
   function openLibrary(id, direct = false) {
-    hideMatrix();
     comparing = direct;
     LolaPortfolio.close();
     closeTransfer(false);
@@ -1375,6 +1480,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("close-library").onclick = () => library.close();
   window.addEventListener("storage", (e) => {
+    if(!library.open && app.state.page==="compare" && (e.key==="lola.web.projects" || e.key===null))
+      navigate("compare");
     if (library.open && (e.key === "lola.web.projects" || e.key === null)) {
       library.close();
       alert("La liste a changé dans un autre onglet. Rouvrez Mes simulations pour l’actualiser.");
@@ -1536,7 +1643,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V23.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V24.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length
@@ -1653,7 +1760,7 @@ document.addEventListener("DOMContentLoaded", () => {
       paper.textContent="Pour imprimer cet essai, sélectionnez Documents dans la présentation.";
       document.documentElement.classList.add("print-sheet-only");return;
     }
-    if (library.open && !multi.hidden) {
+    if (app.state.page==="compare" && !document.querySelector("dialog[open]")) {
       if(matrix)return VillaReport.mount(paper,matrix);
       paper.innerHTML = "<p>Comparaison incomplète. Impression suspendue.</p>";
       document.documentElement.classList.add("print-sheet-only");
@@ -1728,7 +1835,10 @@ document.addEventListener("DOMContentLoaded", () => {
           location.replace("./index.html#simulateurs");
           return;
         }
-        hideMatrix();
+        const switching=openedFromLibrary;
+        openedFromLibrary=false;
+        if(app.state.page==="compare" && !switching)navigate("compare");
+        if(switching)origin=$("compare-all");
         LolaPortfolio.close();
         closeTransfer(false);
         clearTrial();
@@ -1753,5 +1863,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ printMeeting, openComparator, alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ printMeeting, openComparator, navigate, comparisonDocuments, alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });

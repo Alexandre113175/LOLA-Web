@@ -82,11 +82,17 @@ window.Villa = (() => {
   const compareControls = (p) => {
     const available=Math.max(0,p.initial_liquidity-p.minimum_reserve);
     return `<section id="vc-budget" hidden aria-label="Réglages">
+      <div class="compose-tabs" role="group" aria-label="Personnaliser">
+        <button type="button" aria-controls="multi-options" aria-pressed="true">Projets</button>
+        <button type="button" aria-controls="metric-editor" aria-pressed="false">Indicateurs</button>
+        <button type="button" aria-controls="edit-budget" aria-pressed="false">Budget</button>
+      </div>
+      <div id="metric-editor" hidden></div>
       <div id="multi-options">
         <label class="multi-pick">Référence<select id="multi-reference"></select></label>
         <fieldset><legend>Alternatives · 3 maximum</legend><div id="multi-list"></div></fieldset>
       </div>
-      <div id="edit-budget">
+      <div id="edit-budget" hidden>
         <div class="vc-settings">
           <label>Horizon (ans)<input id="vc-years" type="number" step="1" min="1" max="50" value="${p.horizon}"></label>
           <label>Capital hors réserve (€)<input id="vc-capital" type="number" min="0" step="any" value="${+available.toFixed(2)}"></label>
@@ -97,15 +103,13 @@ window.Villa = (() => {
         <p class="vc-note" id="vc-origin">Budget de la référence · hors réserve.</p>
         <label class="alignment"><input type="checkbox" id="align-matrix">
           <span>Aligner foyer, objectifs, critères bancaires, croissance et sortie sur la référence</span></label>
-      </div>
-      <div id="matrix-view">
         <div class="vc-switches">
           <label><input type="checkbox" id="vc-diff"> Différences seulement</label>
           <label><input type="checkbox" id="vc-compact"> Masquer la photo</label>
           <label><input type="checkbox" id="vc-public"> Masquer les identités</label>
         </div>
       </div>
-      <button id="vc-done" type="button">Terminé</button>
+      <div class="compose-footer"><button id="vc-done" type="button">Voir la comparaison</button></div>
     </section>`;
   };
   function readBudget() {
@@ -167,6 +171,53 @@ window.Villa = (() => {
     return Math.abs(delta)<.5 ? "0 €" : LolaApp.format.signed(delta);
   }
 
+  // Les clés de présentation pointent vers des lignes existantes du modèle.
+  // Une sélection ne contient ni identifiant de projet ni montant du foyer.
+  const metrics = [
+    ["Patrimoine", [24,25,26,27,28,29]],
+    ["Achat et crédit", [13,4,16,17]],
+    ["Trésorerie", [14,15,2,30,3,7]],
+    ["Rendement", [0,1,5,10,11,12]],
+    ["Revente", [6,8,18,20]],
+    ["Fiscalité et hypothèses", [9,21,19,22,23]]
+  ];
+  const presets = {
+    Essentiel: [24,0,4,30,5,6],
+    Trésorerie: [4,14,2,30,3,7],
+    Rendement: [10,5,11,12,0,8],
+    Patrimoine: [24,25,26,27,28,29,6]
+  };
+  function metricRows(m,keys) {
+    const pool=[...m.rows,...budgetRows(m),{...essentials(m)[3],unit:"€/mois",label:"Effort mensuel · an 1"}];
+    return keys.map(k=>pool[k]);
+  }
+  function metricEditor(m,selected) {
+    const rows=metricRows(m,Array.from({length:31},(_,i)=>i));
+    return `<div class="metric-top">
+      <label>Modèle<select id="metric-preset">
+        ${Object.keys(presets).map(name=>`<option>${name}</option>`).join("")}
+        <option disabled>Personnalisé</option></select></label>
+      <label>Écart affiché<select id="metric-lead">
+        <option value="24">Patrimoine final</option><option value="0">Gain net</option>
+        <option value="4">Apport</option><option value="2">Solde mensuel · an 1</option>
+        <option value="30">Effort mensuel · an 1</option>
+      </select></label>
+      <output id="metric-count" aria-live="polite"></output>
+    </div><div class="metric-list">${metrics.map(([title,keys])=>`<fieldset>
+      <legend>${title}</legend>${keys.map(k=>`<label>
+        <input type="checkbox" data-metric="${k}" ${selected.includes(k)?"checked":""}>
+        ${esc(rows[k].label)}</label>`).join("")}</fieldset>`).join("")}</div>`;
+  }
+  function metricHeadline(m) {
+    const key=m.lead??24;
+    if(key===24)return ["Patrimoine à "+m.horizon+(m.horizon===1?" an":" ans"),spread(m)];
+    const row=metricRows(m,[key])[0];
+    const [a,b]=row.values;
+    const label=key===0 ? "Gain net à "+m.horizon+(m.horizon===1?" an":" ans") : row.label;
+    return [label, m.budget.valid && Number.isFinite(a) && Number.isFinite(b)
+      ? LolaApp.format.signed(b-a)+(row.unit==="€/mois"?" / mois":"") : "Écart suspendu"];
+  }
+
   function comparison(m,names) {
     const anonymous=$("vc-public").checked, diffOnly=$("vc-diff").checked;
     const {columns,rows:r,budget:b}=m;
@@ -225,13 +276,16 @@ window.Villa = (() => {
       return [];
     });
     const study=Arbitrages.interactive(m);
+    const [heading,amount]=metricHeadline(m);
+    const custom=m.selection && m.selection.join()!==presets.Essentiel.join();
+    const short=custom?metricRows(m,m.selection):essentials(m);
     return `<div id="multi-reading" aria-live="polite">
-        <span>Patrimoine à ${m.horizon} ${m.horizon===1?"an":"ans"}</span>
-        <strong class="${!b.valid||b.base.slice(0,2).some(x=>x.first!==null)?"no-gap":""}">${esc(spread(m))}</strong>
+        <span>${esc(heading)}</span>
+        <strong class="${!b.valid||b.base.slice(0,2).some(x=>x.first!==null)?"no-gap":""}">${esc(amount)}</strong>
         <div>${labels[1]} vs ${labels[0]}</div>
       </div>
       <div class="matrix-tabs" role="group" aria-label="Niveau de détail">
-        <button type="button" data-view-index="0" aria-controls="vc-short">Essentiel</button>
+        <button type="button" data-view-index="0" aria-controls="vc-short">${custom?"Ma sélection":"Essentiel"}</button>
         <button type="button" data-view-index="1" aria-controls="vc-long">Analyse détaillée</button>
         <span>Budget égal · ${tax}${diffOnly?" · Écarts seuls":""}${$("align-matrix").checked?" · Aligné sur A":""}</span>
       </div>
@@ -239,7 +293,7 @@ window.Villa = (() => {
       <div id="vc-matrix" tabindex="0" role="region" aria-label="Comparaison sur ${m.horizon} ${m.horizon===1?"an":"ans"}">
         <table aria-label="Projets à budget commun">
           <thead><tr><th scope="col"><span class="sr-only">Indicateur</span></th>${cols}</tr></thead>
-          <tbody id="vc-short">${renderRows(essentials(m))||empty}</tbody>
+          <tbody id="vc-short">${renderRows(short)||empty}</tbody>
           <tbody id="vc-long" hidden>${all||empty}</tbody>
         </table>
       </div>
@@ -255,5 +309,5 @@ window.Villa = (() => {
         </details>
       </div>`;
   }
-  return {esc,record,nextRecord,code,caption,context,balance,forecast,stress,compareControls,readBudget,orientation,budgetRows,comparison,essentials,spread};
+  return {esc,record,nextRecord,code,caption,context,balance,forecast,stress,compareControls,readBudget,orientation,budgetRows,comparison,essentials,spread,presets,metricRows,metricHeadline,metricEditor};
 })();

@@ -20,7 +20,7 @@ window.Candia = (() => {
     restoring = true;
     try {
       if (routes.has(view)) app.showAnalysis(view);
-      else app.showPage(view === "summary" ? view : "project");
+      else app.showPage(["summary","compare"].includes(view) ? view : "project");
     } finally {
       restoring = false;
     }
@@ -140,15 +140,20 @@ window.Candia = (() => {
       const button = link && $(link.dataset.scroll)?.querySelector(".question button");
       if (button) expand(button);
     }, true);
-    matchMedia("(max-width:850px)").addEventListener("change", event => {
+    matchMedia("(max-width:929px)").addEventListener("change", event => {
       if (LolaApp.state.page !== "project") return;
       const target = event.matches ? document.querySelector("#page-project .intro") : $("preview");
       target.prepend(document.querySelector(".utilities"));
     });
+    document.querySelector(".site-footer a").addEventListener("click",event=>{
+      event.preventDefault();
+      window.scrollTo({top:0,behavior:"instant"});
+      document.querySelector("#spaces [aria-current]")?.focus({preventScroll:true});
+    });
     initialized = true;
     if (location.protocol !== "file:") {
       const view = location.hash.slice(1);
-      const current = routes.has(view) || view === "summary" ? view : "project";
+      const current = routes.has(view) || ["summary","compare"].includes(view) ? view : "project";
       history.replaceState({candia: current}, "", location.href);
       if (current !== "project") restoreView();
       window.addEventListener("popstate", restoreView);

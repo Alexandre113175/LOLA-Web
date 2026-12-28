@@ -4,6 +4,7 @@
 window.LolaStudio = (() => {
   const $ = id => document.getElementById(id);
   const paths = {
+    compare: "M3 7h18l-4-4M21 17H3l4 4",
     project: "M3 9.5 12 2l9 7.5V21H3ZM9 21v-8h6v8",
     summary: "M3 3h7v8H3ZM14 3h7v5h-7ZM3 15h7v6H3ZM14 12h7v9h-7Z",
     analysis: "M3 3v18h18M6 15l5-6 4 3 6-8m-5 0h5v5",
@@ -34,9 +35,12 @@ window.LolaStudio = (() => {
     $("project-compare").hidden = main === "summary";
     for (const id of ["files"]) $(id).open = false;
     $("summary-compare").hidden = main !== "summary";
+    // Comparer possède ses propres hypothèses communes. Le sélecteur
+    // fiscal du brouillon reste dans le dernier espace visité.
+    if(main==="compare")return;
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
-    const host = main === "project" && !matchMedia("(max-width:850px)").matches ? $("preview") : intro;
+    const host = main === "project" && !matchMedia("(max-width:929px)").matches ? $("preview") : intro;
     if (tools.parentElement !== host) host.prepend(tools);
     // Garder le bandeau fiscal visible et adjacent au mode sélectionné.
     if (intro.nextElementSibling !== $("tax-summary")) intro.after($("tax-summary"));
@@ -209,7 +213,7 @@ window.LolaStudio = (() => {
       ["Simuler une offre", "Prix · négociation", () => study("optimization", "offer-lab")],
       ["DPE et rénovation", "Travaux · bail", () => study("risk", "energy-lab")],
       ["Fiscalité et revenus", "Foyer · impôts", () => $("configure-tax").click()],
-      ["Comparer des projets", "Deux à quatre simulations", () => $(app.state.page === "summary" ? "summary-compare" : "project-compare").click()],
+      ["Comparer des projets", "Deux à quatre simulations", () => $("compare-all").click()],
       ["Mes simulations", "Enregistrer · portefeuille", () => $("open-library").click()],
       ["Fiche de décision", "PDF · dépenses", () => $("open-sheet").click()],
       ["TRI et valeur actuelle nette", "Diagnostic · VAN", () => study("performance", "investment-diagnostic")],

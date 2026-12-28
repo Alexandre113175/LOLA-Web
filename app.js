@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V23.0.0
+ Web V24.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -1111,7 +1111,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const sections = ["performance", "funding", "sale", "scenarios", "accounts", "risk", "optimization", "strategy"];
   const route = () => (state.page === "analysis" ? state.analysis : state.page);
   function showPage(page, scroll = true, analysis = state.analysis) {
-    if (!["summary", "analysis", "strategy", "project"].includes(page) || !applySettings()) return;
+    if (!["summary", "analysis", "strategy", "project", "compare"].includes(page) || !applySettings()) return;
     if (page === "strategy") analysis = "strategy";
     if (page === "analysis" && analysis === "strategy") page = "strategy";
     const prior = route();
@@ -1129,7 +1129,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const main = page === "strategy" ? "analysis" : page;
     LolaStudio.navigate(main, analysis);
     renderFocus();
-    for (const key of ["summary", "analysis", "strategy", "project"])
+    for (const key of ["summary", "analysis", "strategy", "project", "compare"])
       $("page-" + key).hidden = key !== page && key !== main;
     for (const key of sections) if (key !== "strategy") $("analysis-" + key).hidden = !state.inputs.price || analysis !== key;
     $("investment-diagnostic").hidden = !state.inputs.price || analysis !== "performance";
@@ -1146,6 +1146,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (page === "analysis" && analysis === "optimization") window.LolaTools?.refreshBidMarket();
       requestCharts();
     }
+    window.LolaProjects?.navigate(page);
     window.Candia?.navigate(page, analysis);
     if (page !== "project") $("field-return")?.remove();
     if (scroll) {
@@ -1155,6 +1156,7 @@ document.addEventListener("DOMContentLoaded", () => {
       window.scrollTo({ top: y, behavior: "instant" });
       if (!document.activeElement?.getClientRects().length || y > 100) {
         const title = $("page-" + main).querySelector("h1");
+        if (!title) return;
         title.tabIndex = -1;
         title.focus({ preventScroll: true });
       }
@@ -2986,6 +2988,7 @@ document.addEventListener("DOMContentLoaded", () => {
       bind(id, "click", () => {
         showPage("analysis", false, tab);
         const title = $("analysis-" + tab).querySelector("h2");
+        if (!title) return;
         title.tabIndex = -1;
         title.focus({ preventScroll: true });
         title.scrollIntoView({ block: "start", behavior: "instant" });
@@ -4207,7 +4210,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V23.0.0");
+  text("app-version", "V24.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

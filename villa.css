@@ -89,21 +89,21 @@
     .mast .rail-bottom :is(#finder-open,#files summary,#vc-docs),.mast #rail-tools #open-library {padding:0;width:38px;min-width:38px;height:40px;min-height:40px}
   }
   @media(max-width:355px){.house-back .module-mark svg{display:none}.mast #spaces button{font-size:11.5px}}
-  #vc-dialog,#library.vc-wide {padding:0;background:#fcfaf6;border:none;max-width:98vw;max-height:96dvh;
+  #vc-dialog {padding:0;background:#fcfaf6;border:none;max-width:98vw;max-height:96dvh;
     width:min(895px,96vw);border-radius:21px;color:#2d2620;font:500 15px/1.5 Manrope,sans-serif;overflow:auto;
     overscroll-behavior:contain;box-shadow:0 24px 90px #17151430}
   #vc-dialog::backdrop {background:#17141188;backdrop-filter:blur(7px)}
   #vc-dialog.vc-stage {width:min(1120px,96vw)}
-  #vc-dialog .vc-top,#library.vc-wide>.dialog-header {position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+  #vc-dialog .vc-top,#page-compare.vc-wide>.dialog-header {position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
     padding:11px clamp(15px,3vw,40px);background:#211c19;color:white;font:450 26px var(--serif)}
   #vc-dialog .vc-top button {background:none;border:1px solid #fff6;color:white;border-radius:50%;width:42px;padding:0;font:22px Manrope}
   #vc-content {padding:clamp(15px,3vw,38px)}
   #vc-title {font:440 clamp(30px,3vw,46px)/1.07 var(--serif);margin:0 0 12px}
-  #vc-dialog button,#library.vc-wide button,#case-docs,#case-move {min-height:42px;padding:9px 14px;
+  #vc-dialog button,#page-compare.vc-wide button,#case-docs,#case-move {min-height:42px;padding:9px 14px;
     background:#fff;border:1px solid #d6cec5;color:#44372d;font:650 14px Manrope,sans-serif;border-radius:24px}
-  #vc-dialog button:hover,#library.vc-wide button:hover {background:#eee7dd;color:#29201c}
-  #vc-dialog #vc-pack,#vc-dialog button[aria-pressed=true],#library.vc-wide #multi-xlsx {background:#392e25;color:white}
-  #vc-dialog button:focus-visible,#library.vc-wide :focus-visible {outline:3px solid #a87b41;outline-offset:1px}
+  #vc-dialog button:hover,#page-compare.vc-wide button:hover {background:#eee7dd;color:#29201c}
+  #vc-dialog #vc-pack,#vc-dialog button[aria-pressed=true],#page-compare.vc-wide #multi-xlsx {background:#392e25;color:white}
+  #vc-dialog button:focus-visible,#page-compare.vc-wide :focus-visible {outline:3px solid #a87b41;outline-offset:1px}
   #vc-content .vc-note,#multi-panel .vc-note {color:#60564d;font-size:14px;line-height:1.5;margin:8px 0 14px}
   .vc-actions,.vc-tabs,.vc-switches,.vc-consent {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:15px 0}
   #vc-list .vc-line {display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #dfd9cf}
@@ -111,7 +111,7 @@
   #vc-list small,#vc-matrix small {display:block;color:#716354;font:500 13px/1.45 Manrope,sans-serif}
   #vc-list .vc-line button {padding:8px 13px}
   #vc-list .vc-line button:first-of-type {border:0;background:none;text-decoration:underline;text-underline-offset:4px}
-  #vc-dialog input[type=checkbox],#library.vc-wide input[type=checkbox] {width:18px;height:18px;min-height:18px;flex-shrink:0;accent-color:#382e24}
+  #vc-dialog input[type=checkbox],#page-compare.vc-wide input[type=checkbox] {width:18px;height:18px;min-height:18px;flex-shrink:0;accent-color:#382e24}
   #vc-preview {overflow:auto;scroll-margin-top:85px}
   #vc-preview:not(:empty) {margin-top:24px}
   #vc-dialog #vc-raw,#vc-dialog #vc-comparison-doc {margin-top:8px;border:0;padding-left:0;background:none;text-align:left}
@@ -133,39 +133,36 @@
   #vc-live dt {font-size:13px}
   #vc-demo .vc-settings {grid-template-columns:repeat(6,minmax(0,1fr));margin-top:25px}
   #try-bid {accent-color:#79634b;width:100%}
-  #library.vc-wide {width:min(1700px,96vw);height:94dvh;padding-bottom:28px}
-  #library.vc-wide #multi-panel {padding:0 clamp(14px,3vw,44px);max-width:100%}
-  #library.vc-wide .dialog-header h2 {color:white;font-size:clamp(23px,2.3vw,34px)}
-  #library.vc-wide #multi-back {background:none;border:0;padding-left:0}
-  #library.vc-wide #multi-options {align-self:end;margin:0;padding:0}
-  #library.vc-wide #multi-options summary {padding:11px 15px;font-size:15px;border:1px solid var(--border);background:white;border-radius:10px}
+  #page-compare.vc-wide #multi-panel {padding:0 clamp(14px,3vw,44px);max-width:100%}
+  #page-compare.vc-wide #multi-options {align-self:end;margin:0;padding:0}
+  #page-compare.vc-wide #multi-options summary {padding:11px 15px;font-size:15px;border:1px solid var(--border);background:white;border-radius:10px}
   .vc-switches {gap:16px}
   .vc-switches label,.vc-consent {display:flex;align-items:center;gap:9px;font-size:14px;cursor:pointer}
-  #library.vc-wide #multi-reading {display:flex;align-items:center;gap:18px;border-radius:14px;
+  #page-compare.vc-wide #multi-reading {display:flex;align-items:center;gap:18px;border-radius:14px;
     padding:20px 26px;background:linear-gradient(110deg,#352a22,#493c31);color:#fffaf0;margin:13px 0}
   #multi-reading strong {font:450 25px/1.15 var(--serif);min-width:26%}
   #multi-reading span {font:500 14px/1.5 Manrope}
   #vc-matrix {max-height:65dvh;overflow:auto;scrollbar-gutter:stable;border-block:1px solid #d7cdbf;background:white}
   #vc-matrix table {width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:810px;font-variant-numeric:tabular-nums}
-  #library #vc-matrix :is(td,th) {padding:12px 17px;text-align:right;font-size:15px;color:#352a20;background:white;white-space:normal;
+  #page-compare #vc-matrix :is(td,th) {padding:12px 17px;text-align:right;font-size:15px;color:#352a20;background:white;white-space:normal;
     border-bottom:1px solid #eee8df;overflow-wrap:anywhere;vertical-align:middle}
-  #library #vc-matrix tr>:first-child {text-align:left;width:26%;position:sticky;left:0;z-index:1}
-  #library #vc-matrix thead th {position:sticky;top:0;z-index:2;background:#f6f1e9}
-  #library #vc-matrix thead th:first-child {z-index:3}
+  #page-compare #vc-matrix tr>:first-child {text-align:left;width:26%;position:sticky;left:0;z-index:1}
+  #page-compare #vc-matrix thead th {position:sticky;top:0;z-index:2;background:#f6f1e9}
+  #page-compare #vc-matrix thead th:first-child {z-index:3}
   #vc-matrix thead b {font-weight:750}
   #vc-matrix thead span {display:block;font-size:13px;color:#755338}
-  #library #vc-matrix .vc-strong>* {font-weight:740;color:#231b13;background:#f8f5ef}
-  #library #vc-matrix .vc-strong td {font:500 24px var(--serif)}
-  #vc-dialog [hidden],#library.vc-wide [hidden],#case-create[hidden],#vc-context[hidden],#case-filter[hidden] {display:none!important}
+  #page-compare #vc-matrix .vc-strong>* {font-weight:740;color:#231b13;background:#f8f5ef}
+  #page-compare #vc-matrix .vc-strong td {font:500 24px var(--serif)}
+  #vc-dialog [hidden],#page-compare.vc-wide [hidden],#case-create[hidden],#vc-context[hidden],#case-filter[hidden] {display:none!important}
   @media(max-width:880px){
     .vc-settings,#vc-demo .vc-settings {grid-template-columns:repeat(2,minmax(0,1fr))}
     #vc-live dl {grid-template-columns:repeat(2,minmax(0,1fr))}
-    #library.vc-wide #multi-reading {display:block;padding:17px}
+    #page-compare.vc-wide #multi-reading {display:block;padding:17px}
     #multi-reading strong {display:block;margin-bottom:8px}
     #vc-matrix table {table-layout:auto;min-width:100%}
-    #library #vc-matrix :is(th,td) {min-width:140px;padding:11px 9px;font-size:13px}
-    #library #vc-matrix tr>:first-child {width:118px;min-width:118px;max-width:130px}
-    #library #vc-matrix .vc-strong td {font-size:19px}
+    #page-compare #vc-matrix :is(th,td) {min-width:140px;padding:11px 9px;font-size:13px}
+    #page-compare #vc-matrix tr>:first-child {width:118px;min-width:118px;max-width:130px}
+    #page-compare #vc-matrix .vc-strong td {font-size:19px}
   }
   @media(max-width:600px){
     #vc-list .vc-line {flex-wrap:wrap}
@@ -213,8 +210,8 @@
   #rate-study svg {display:block;width:100%;max-width:640px;margin:auto}
   #rate-study p {font-size:13px;color:#635c53}
   #library #tools19 {display:flex;gap:8px;flex-wrap:wrap;margin:15px 0;justify-content:start}
-  #library.vc-wide #multi-print {background:#2c4f44;color:white}
-  #library.vc-wide #multi-xlsx {background:white;color:#352a20}
+  #page-compare.vc-wide #multi-print {background:#2c4f44;color:white}
+  #page-compare.vc-wide #multi-xlsx {background:white;color:#352a20}
   #library #focus-label select {min-height:42px}
   #case-present {border:1px solid #d6cec5;border-radius:25px;padding:10px 16px}
 }

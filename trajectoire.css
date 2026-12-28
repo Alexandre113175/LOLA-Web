@@ -294,7 +294,7 @@
 
 /* V20.2 · Le bilan, les quatre annexes et la matrice partagent la même palette. */
 @media screen {
-  #page-summary, #library.vc-wide {
+  #page-summary, #page-compare.vc-wide {
     --ink:#2c2521;--sage:#594433;--border:#e4ddd2;--cacao:#3b3028;
     --latte:#f5f0e7;--paper:#fffefa;--bronze:#735338;
     --muted:#665e56;--positive:#5b432f;--negative:#924639
@@ -426,144 +426,118 @@
   }
 }
 
-/* V23 · La bibliothèque garde le focus et la comparaison occupe tout l’écran. */
+/* V24 · Comparer utilise la navigation et la largeur du simulateur. */
 @media screen {
-  dialog#library.vc-wide:has(#multi-panel) {
-    inset:0;margin:0;padding:0;width:100%;height:100dvh;max-height:100dvh;max-width:100%;
-    border:0;border-radius:0;background:#f8f6ef;color:#291f1b;overflow:auto;scrollbar-gutter:auto
-  }
-  #library.vc-wide>.dialog-header,#library.vc-wide>#library-alert,#library.vc-wide>#library-status {display:none}
-  #library.vc-wide #multi-panel {padding:0;margin:0;color:#2e231d}
-  #library.vc-wide #multi-panel button {cursor:pointer;font:600 15px/1.35 Manrope;color:inherit;background:none;border:0;border-radius:0;padding:0;min-height:44px}
-  #library.vc-wide #multi-panel button:hover {color:#92572c}
-  #library.vc-wide #multi-panel :focus-visible {outline:3px solid #aa6839;outline-offset:2px}
-  #library.vc-wide .vc-nav {background:#15161a;color:#fffaf0}
-  #library.vc-wide .vc-nav-inner,#library.vc-wide .vc-desk {width:min(1200px,91%);margin:auto}
-  #library.vc-wide .vc-nav-inner,#library.vc-wide #vc-links {display:flex;align-items:center;justify-content:space-between}
-  #library.vc-wide .vc-nav-inner {min-height:74px;gap:clamp(36px,12vw,230px)}
-  #library.vc-wide .vc-brand {font:440 30px/1 var(--serif);display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;white-space:nowrap;letter-spacing:-.03em}
-  #library.vc-wide .vc-brand svg {width:23px;margin-top:-5px}
-  #library.vc-wide #vc-links {flex:1;align-self:stretch;justify-content:start;gap:clamp(24px,3vw,54px)}
-  #library.vc-wide #vc-links span {display:flex;align-items:center;position:relative;font-size:15px;font-weight:650}
-  #library.vc-wide #vc-links span:after {content:"";position:absolute;bottom:-13px;inset-inline:0;height:2px;background:#d9ae80}
-  #library.vc-wide #multi-panel #vc-links button {color:#fffaf0;font-weight:500;white-space:nowrap}
-  #library.vc-wide #multi-panel #vc-links button:hover {color:#edce9d}
-  #library.vc-wide #vc-documents {margin-left:auto;display:inline-flex;align-items:center;gap:6px}
-  #library.vc-wide #vc-menu {display:none}
-  #library.vc-wide .vc-caption {display:flex;justify-content:space-between;align-items:center;margin:30px 0 16px}
-  #library.vc-wide .vc-caption h2 {margin:0;color:inherit;font:435 clamp(44px,4.2vw,64px)/1 var(--serif);letter-spacing:-.045em}
-  #library.vc-wide #vc-settings {display:flex;gap:10px;align-items:center}
-  #library.vc-wide .vc-desk {padding:0 0 42px}
-  #library.vc-wide #multi-reading {
+  html {overflow-y:scroll}
+  body[data-view=compare] #vc-context {display:none}
+  #page-compare .vc-desk {width:100%;margin:auto}
+  #page-compare {font:500 15px/1.5 Manrope,sans-serif}
+  #page-compare.vc-wide #multi-panel {padding:0;margin:0;color:#2e231d}
+  #page-compare.vc-wide #multi-panel button {cursor:pointer;font:600 15px/1.35 Manrope;color:inherit;background:none;border:0;border-radius:0;padding:0;min-height:44px}
+  #page-compare.vc-wide #multi-panel button:hover {color:#92572c}
+  #page-compare.vc-wide #multi-panel :focus-visible {outline:3px solid #aa6839;outline-offset:2px}
+  #page-compare.vc-wide .vc-caption {display:flex;justify-content:space-between;align-items:center;margin:30px 0 16px}
+  #page-compare.vc-wide .vc-caption h1 {margin:0;color:inherit;font:435 clamp(44px,4.2vw,64px)/1 var(--serif);letter-spacing:-.045em}
+  #page-compare.vc-wide #vc-settings {display:flex;gap:10px;align-items:center}
+  #page-compare.vc-wide .vc-desk {padding:0 0 42px}
+  #page-compare.vc-wide #multi-reading {
     display:flex;flex-direction:column;justify-content:center;align-items:start;gap:0;min-height:clamp(216px,27vh,308px);
     padding:30px clamp(24px,3.8vw,56px);border-radius:18px;margin:0;color:#fffaf1;
     background:linear-gradient(96deg,#1f1713e0 0%,#281c16a1 36%,#25191217 78%),url(assets/cadaques.webp) center 46%/cover,#3a2a20
   }
-  #library.vc-wide #multi-panel.without-picture #multi-reading {
+  #page-compare.vc-wide #multi-panel.without-picture #multi-reading {
     min-height:0;background:#342921;padding:16px 21px;gap:6px;border-radius:12px
   }
-  #library.vc-wide #multi-panel.without-picture #multi-reading strong {font-size:35px;margin:2px 0}
-  #library.vc-wide #multi-panel.without-picture #multi-reading div {font-size:18px}
-  #library.vc-wide #multi-reading span {font:720 13px/1.4 Manrope;letter-spacing:.18em;text-transform:uppercase}
-  #library.vc-wide #multi-reading strong {font:430 clamp(64px,6.7vw,100px)/1 var(--serif);letter-spacing:-.04em;color:inherit;margin:18px 0 0;overflow-wrap:anywhere;max-width:100%}
-  #library.vc-wide #multi-reading strong.no-gap {font-size:clamp(33px,4vw,60px);margin-bottom:10px}
-  #library.vc-wide #multi-reading div {font:430 clamp(22px,2.1vw,31px)/1.12 var(--serif);overflow-wrap:anywhere;max-width:100%;text-shadow:0 1px 5px #22190f}
-  #library.vc-wide .matrix-tabs {display:flex;align-items:center;gap:32px;margin:17px 0}
-  #library.vc-wide #multi-panel .matrix-tabs button {font:540 18px/1.3 Manrope;min-height:50px;border-bottom:3px solid transparent;color:#665348}
-  #library.vc-wide #multi-panel .matrix-tabs button[aria-pressed=true] {border-color:#9c6038;color:#2b1d16;font-weight:780}
-  #library.vc-wide .matrix-tabs span {margin-left:auto;color:#564334;font-size:15px}
-  #library.vc-wide .vc-alerts,#library.vc-wide #multi-note:not(:empty) {padding:10px 15px;margin-bottom:12px;border-left:3px solid #9a5c35;color:#713d20;background:#f4ebe1;font:650 14px/1.55 Manrope}
-  #library.vc-wide #vc-matrix {background:#fffdf8;scrollbar-gutter:auto;border:1px solid #ded5c7;border-radius:16px;max-height:none;overflow:auto}
-  #library.vc-wide #vc-matrix:has(#vc-short[hidden]) {max-height:72dvh}
-  #library.vc-wide #vc-matrix table {width:100%;min-width:0;table-layout:fixed;margin:0}
-  #library.vc-wide #vc-matrix :is(td,th) {font:550 clamp(15px,1.35vw,19px)/1.35 Manrope;min-width:0;padding:14px clamp(12px,1.9vw,28px);background:#fffdf9;color:#281e19;border:0;border-bottom:1px solid #e6ddd1}
-  #library.vc-wide #vc-matrix th {font-weight:680;letter-spacing:-.025em;text-transform:none}
-  #library.vc-wide #vc-matrix thead th {background:#f8f5ed;text-align:right;padding-block:9px}
-  #library.vc-wide #vc-matrix .vc-strong>* {background:#f4ebdc;border-color:#e4d4bb}
-  #library.vc-wide #vc-matrix .vc-strong td {font:465 clamp(24px,2.45vw,36px)/1.15 var(--serif);letter-spacing:-.035em;padding-block:17px 12px}
-  #library.vc-wide #vc-matrix tbody tr:last-child>* {border:0}
+  #page-compare.vc-wide #multi-panel.without-picture #multi-reading strong {font-size:35px;margin:2px 0}
+  #page-compare.vc-wide #multi-panel.without-picture #multi-reading div {font-size:18px}
+  #page-compare.vc-wide #multi-reading span {font:720 13px/1.4 Manrope;letter-spacing:.18em;text-transform:uppercase}
+  #page-compare.vc-wide #multi-reading strong {font:430 clamp(64px,6.7vw,100px)/1 var(--serif);letter-spacing:-.04em;color:inherit;margin:18px 0 0;overflow-wrap:anywhere;max-width:100%}
+  #page-compare.vc-wide #multi-reading strong.no-gap {font-size:clamp(33px,4vw,60px);margin-bottom:10px}
+  #page-compare.vc-wide #multi-reading div {font:430 clamp(22px,2.1vw,31px)/1.12 var(--serif);overflow-wrap:anywhere;max-width:100%;text-shadow:0 1px 5px #22190f}
+  #page-compare.vc-wide .matrix-tabs {display:flex;align-items:center;gap:32px;margin:17px 0}
+  #page-compare.vc-wide #multi-panel .matrix-tabs button {font:540 18px/1.3 Manrope;min-height:50px;border-bottom:3px solid transparent;color:#665348}
+  #page-compare.vc-wide #multi-panel .matrix-tabs button[aria-pressed=true] {border-color:#9c6038;color:#2b1d16;font-weight:780}
+  #page-compare.vc-wide .matrix-tabs span {margin-left:auto;color:#564334;font-size:15px}
+  #page-compare.vc-wide .vc-alerts,#page-compare.vc-wide #multi-note:not(:empty) {padding:10px 15px;margin-bottom:12px;border-left:3px solid #9a5c35;color:#713d20;background:#f4ebe1;font:650 14px/1.55 Manrope}
+  #page-compare.vc-wide #vc-matrix {background:#fffdf8;scrollbar-gutter:auto;border:1px solid #ded5c7;border-radius:16px;max-height:none;overflow:auto}
+  #page-compare.vc-wide #vc-matrix:has(#vc-short[hidden]) {max-height:72dvh}
+  #page-compare.vc-wide #vc-matrix table {width:100%;min-width:0;table-layout:fixed;margin:0}
+  #page-compare.vc-wide #vc-matrix :is(td,th) {font:550 clamp(15px,1.35vw,19px)/1.35 Manrope;min-width:0;padding:14px clamp(12px,1.9vw,28px);background:#fffdf9;color:#281e19;border:0;border-bottom:1px solid #e6ddd1}
+  #page-compare.vc-wide #vc-matrix th {font-weight:680;letter-spacing:-.025em;text-transform:none}
+  #page-compare.vc-wide #vc-matrix thead th {background:#f8f5ed;text-align:right;padding-block:9px}
+  #page-compare.vc-wide #vc-matrix .vc-strong>* {background:#f4ebdc;border-color:#e4d4bb}
+  #page-compare.vc-wide #vc-matrix .vc-strong td {font:465 clamp(24px,2.45vw,36px)/1.15 var(--serif);letter-spacing:-.035em;padding-block:17px 12px}
+  #page-compare.vc-wide #vc-matrix tbody tr:last-child>* {border:0}
   @media(min-width:981px) and (max-height:1000px){
-    #library.vc-wide #vc-matrix :is(td,th) {padding-block:10px}
-    #library.vc-wide #vc-matrix .vc-strong td {padding-block:14px 9px}
-    #library.vc-wide #multi-reading {min-height:clamp(185px,24vh,240px);padding-block:20px}
-    #library.vc-wide .vc-caption {margin:20px 0 11px}
-    #library.vc-wide .matrix-tabs {margin:12px 0}
+    #page-compare.vc-wide #vc-matrix :is(td,th) {padding-block:10px}
+    #page-compare.vc-wide #vc-matrix .vc-strong td {padding-block:14px 9px}
+    #page-compare.vc-wide #multi-reading {min-height:clamp(185px,24vh,240px);padding-block:20px}
+    #page-compare.vc-wide .vc-caption {margin:20px 0 11px}
+    #page-compare.vc-wide .matrix-tabs {margin:12px 0}
   }
-  #library.vc-wide #vc-matrix tr>:first-child {width:26%;text-align:left}
-  #library.vc-wide .column-name {position:relative;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:44px}
-  #library.vc-wide .column-name b {font-weight:760;overflow-wrap:anywhere}
-  #library.vc-wide .column-name:has(select:not([hidden])):after {content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);flex:none;margin-right:3px}
-  #library.vc-wide .column-name:focus-within {outline:2px solid #aa6839;border-radius:5px}
-  #library.vc-wide #vc-matrix .column-name select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0}
-  #library.vc-wide #vc-matrix .sr-only {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  #library.vc-wide #vc-long :is(td,th) {font-size:15px}
-  #library.vc-wide #vc-long .vc-group th {text-align:left;background:#eee7da;color:#61432c;font-weight:780}
-  #library.vc-wide #vc-matrix .col-ref {font-size:13px;font-weight:570;color:#714f38}
-  #library.vc-wide #multi-panel #vc-budget,#library.vc-wide #tools19 {padding:20px 0 25px;margin:0 0 20px;border-block:1px solid var(--border)}
-  #library.vc-wide #tools19 {display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0;font:550 14px/1.4 Manrope}
-  #library.vc-wide #tools19 .doc-buttons {display:flex;gap:8px;flex-wrap:wrap}
-  #library.vc-wide #tools19 #focus-label {display:flex;align-items:center;gap:12px}
-  #library.vc-wide #multi-panel :is(#tools19 button,#vc-done) {border:1px solid #c9b9a2;border-radius:27px;padding:8px 18px}
-  #library.vc-wide #multi-panel :is(#vc-done,#multi-meeting) {background:#392e25;color:white}
-  #library.vc-wide #multi-panel button:disabled {opacity:.55}
-  #library.vc-wide #vc-done {margin-top:14px}
-  #library.vc-wide #multi-options {display:grid;grid-template-columns:1fr 2fr;gap:22px;align-items:start}
-  #library.vc-wide #multi-options fieldset {margin:0;padding:0;border:0;min-width:0}
-  #library.vc-wide #multi-options legend {font:650 13px Manrope;color:#4f443c}
-  #library.vc-wide :is(#multi-list,.vc-switches,.alignment) {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
-  #library.vc-wide #multi-list {padding-top:6px;max-height:150px;overflow:auto}
-  #library.vc-wide #vc-budget .alignment {display:flex;flex-direction:row;align-items:center;flex-wrap:nowrap;min-height:44px}
-  #library.vc-wide .vc-switches label {min-height:44px}
-  #library.vc-wide .vc-analysis details {border-bottom:1px solid var(--border);padding:10px 0;font:500 14px/1.55 Manrope}
-  #library.vc-wide .vc-analysis summary {cursor:pointer}
-  #library.vc-wide .vc-analysis li {margin:5px 0}
+  #page-compare.vc-wide #vc-matrix tr>:first-child {width:26%;text-align:left}
+  #page-compare.vc-wide .column-name {position:relative;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:44px}
+  #page-compare.vc-wide .column-name b {font-weight:760;overflow-wrap:anywhere}
+  #page-compare.vc-wide .column-name:has(select:not([hidden])):after {content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);flex:none;margin-right:3px}
+  #page-compare.vc-wide .column-name:focus-within {outline:2px solid #aa6839;border-radius:5px}
+  #page-compare.vc-wide #vc-matrix .column-name select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0}
+  #page-compare.vc-wide #vc-matrix .sr-only {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #page-compare.vc-wide #vc-long :is(td,th) {font-size:15px}
+  #page-compare.vc-wide #vc-long .vc-group th {text-align:left;background:#eee7da;color:#61432c;font-weight:780}
+  #page-compare.vc-wide #vc-matrix .col-ref {font-size:13px;font-weight:570;color:#714f38}
+  #page-compare.vc-wide #tools19 {padding:20px 0 25px;margin:0 0 20px;border-block:1px solid var(--border)}
+  #page-compare.vc-wide #tools19 {display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0;font:550 14px/1.4 Manrope}
+  #page-compare.vc-wide #tools19 .doc-buttons {display:flex;gap:8px;flex-wrap:wrap}
+  #page-compare.vc-wide #tools19 #focus-label {display:flex;align-items:center;gap:12px}
+  #page-compare.vc-wide #multi-panel :is(#tools19 button,#vc-done) {border:1px solid #c9b9a2;border-radius:27px;padding:8px 18px}
+  #page-compare.vc-wide #multi-panel :is(#vc-done,#multi-meeting) {background:#392e25;color:white}
+  #page-compare.vc-wide #multi-panel button:disabled {opacity:.55}
+  #page-compare.vc-wide #vc-done {margin-top:14px}
+  #page-compare.vc-wide #multi-options {display:grid;grid-template-columns:1fr 2fr;gap:22px;align-items:start}
+  #page-compare.vc-wide #multi-options fieldset {margin:0;padding:0;border:0;min-width:0}
+  #page-compare.vc-wide #multi-options legend {font:650 13px Manrope;color:#4f443c}
+  #page-compare.vc-wide :is(#multi-list,.vc-switches,.alignment) {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+  #page-compare.vc-wide #multi-list {padding-top:6px;max-height:150px;overflow:auto}
+  #page-compare.vc-wide #vc-budget .alignment {display:flex;flex-direction:row;align-items:center;flex-wrap:nowrap;min-height:44px}
+  #page-compare.vc-wide .vc-switches label {min-height:44px}
+  #page-compare.vc-wide .vc-analysis details {border-bottom:1px solid var(--border);padding:10px 0;font:500 14px/1.55 Manrope}
+  #page-compare.vc-wide .vc-analysis summary {cursor:pointer}
+  #page-compare.vc-wide .vc-analysis li {margin:5px 0}
   @media(max-width:980px) {
-    #library.vc-wide .vc-nav-inner {gap:45px}
-    #library.vc-wide #vc-matrix :is(th,td) {padding:12px 8px;font-size:14px}
-    #library.vc-wide #vc-matrix .vc-strong td {font-size:22px}
-    #library.vc-wide .column-name {gap:6px}
-    #library.vc-wide .column-name:has(select:not([hidden])):after {width:7px;height:7px}
-    #library.vc-wide .vc-settings {grid-template-columns:repeat(2,minmax(0,1fr))}
-    #library.vc-wide .vc-settings label:last-child {grid-column:1/-1}
+    #page-compare.vc-wide #vc-matrix :is(th,td) {padding:12px 8px;font-size:14px}
+    #page-compare.vc-wide #vc-matrix .vc-strong td {font-size:22px}
+    #page-compare.vc-wide .column-name {gap:6px}
+    #page-compare.vc-wide .column-name:has(select:not([hidden])):after {width:7px;height:7px}
+    #page-compare.vc-wide .vc-settings {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #page-compare.vc-wide .vc-settings label:last-child {grid-column:1/-1}
   }
   @media(max-width:740px) {
-    #library.vc-wide .vc-nav-inner,#library.vc-wide .vc-desk {width:92%}
-    #library.vc-wide .vc-nav-inner {flex-wrap:wrap;min-height:64px;gap:0}
-    #library.vc-wide .vc-brand {font-size:26px}
-    #library.vc-wide #vc-menu {display:grid;place-items:center;width:44px}
-    #library.vc-wide #vc-menu[aria-expanded=false]+#vc-links,#library.vc-wide #vc-links span {display:none}
-    #library.vc-wide #vc-links {flex:0 0 100%;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:6px 0}
-    #library.vc-wide #vc-documents {margin:0}
-    #library.vc-wide #multi-panel #vc-links button {font-size:14px}
-    #library.vc-wide .vc-caption {margin:18px 0 10px}
-    #library.vc-wide .vc-caption h2 {font-size:40px}
-    #library.vc-wide #multi-panel #vc-settings {width:44px;justify-content:center}
-    #library.vc-wide #vc-settings span {display:none}
-    #library.vc-wide #multi-reading {min-height:196px;border-radius:14px;padding:23px 18px;background-position:60% 48%}
-    #library.vc-wide #multi-panel.without-picture #multi-reading {
+    #page-compare.vc-wide .vc-caption {margin:18px 0 10px}
+    #page-compare.vc-wide .vc-caption h1 {font-size:40px}
+    #page-compare.vc-wide #multi-reading {min-height:196px;border-radius:14px;padding:23px 18px;background-position:60% 48%}
+    #page-compare.vc-wide #multi-panel.without-picture #multi-reading {
     min-height:0;background:#342921;padding:16px 21px;gap:6px;border-radius:12px
   }
-  #library.vc-wide #multi-panel.without-picture #multi-reading strong {font-size:35px;margin:2px 0}
-  #library.vc-wide #multi-panel.without-picture #multi-reading div {font-size:18px}
-  #library.vc-wide #multi-reading span {font-size:11px;letter-spacing:.14em}
-    #library.vc-wide #multi-reading strong {font-size:clamp(42px,13vw,68px);margin-top:14px}
-    #library.vc-wide #multi-reading div {font-size:22px}
-    #library.vc-wide .matrix-tabs {gap:10px 24px;flex-wrap:wrap;margin:15px 2px 12px}
-    #library.vc-wide #multi-panel .matrix-tabs button {font-size:16px;min-height:43px}
-    #library.vc-wide .matrix-tabs span {flex-basis:100%;font-size:13px}
-    #library.vc-wide #vc-matrix tr>:first-child {width:32%}
-    #library.vc-wide #vc-matrix :is(th,td) {font-size:clamp(12px,3.5vw,16px);padding:11px 6px}
-    #library.vc-wide #vc-matrix thead th {padding-block:3px}
-    #library.vc-wide #vc-matrix .vc-strong td {font-size:clamp(17px,5vw,24px)}
-    #library.vc-wide #multi-panel #multi-options {grid-template-columns:100%;gap:14px}
-    #library.vc-wide #multi-list {gap:0 12px}
-    #library.vc-wide #multi-panel .vc-settings {gap:10px}
-    #library.vc-wide #multi-panel #tools19 {gap:12px}
+  #page-compare.vc-wide #multi-panel.without-picture #multi-reading strong {font-size:35px;margin:2px 0}
+  #page-compare.vc-wide #multi-panel.without-picture #multi-reading div {font-size:18px}
+  #page-compare.vc-wide #multi-reading span {font-size:11px;letter-spacing:.14em}
+    #page-compare.vc-wide #multi-reading strong {font-size:clamp(42px,13vw,68px);margin-top:14px}
+    #page-compare.vc-wide #multi-reading div {font-size:22px}
+    #page-compare.vc-wide .matrix-tabs {gap:10px 24px;flex-wrap:wrap;margin:15px 2px 12px}
+    #page-compare.vc-wide #multi-panel .matrix-tabs button {font-size:16px;min-height:43px}
+    #page-compare.vc-wide .matrix-tabs span {flex-basis:100%;font-size:13px}
+    #page-compare.vc-wide #vc-matrix tr>:first-child {width:32%}
+    #page-compare.vc-wide #vc-matrix :is(th,td) {font-size:clamp(12px,3.5vw,16px);padding:11px 6px}
+    #page-compare.vc-wide #vc-matrix thead th {padding-block:3px}
+    #page-compare.vc-wide #vc-matrix .vc-strong td {font-size:clamp(17px,5vw,24px)}
+    #page-compare.vc-wide #multi-panel #multi-options {grid-template-columns:100%;gap:14px}
+    #page-compare.vc-wide #multi-list {gap:0 12px}
+    #page-compare.vc-wide #multi-panel .vc-settings {gap:10px}
+    #page-compare.vc-wide #multi-panel #tools19 {gap:12px}
   }
   @media(max-width:365px) {
-    #library.vc-wide #multi-panel #tools19 button {padding:7px 10px;font-size:13px}
-    #library.vc-wide #vc-matrix :is(th,td) {padding-inline:4px}
-    #library.vc-wide #multi-panel #vc-links button {font-size:12px}
+    #page-compare.vc-wide #multi-panel #tools19 button {padding:7px 10px;font-size:13px}
+    #page-compare.vc-wide #vc-matrix :is(th,td) {padding-inline:4px}
   }
 }
 :is(#sheet,#print-copy) .expense-page {--sage:#60452e;--ink:#332a23}
@@ -572,3 +546,78 @@
 :is(#sheet,#print-copy) .expense-page .expense-table tbody tr.subtotal>* {background:#f4efe5;color:#593f29}
 :is(#sheet,#print-copy) .expense-page .expense-table :is(thead th,tbody tr.expense-item th) {color:#504336}
 :is(#sheet,#print-copy) .expense-page .sheet-equation {background:#f7f3eb;border-color:#96704d;color:#352a20}
+
+@media screen {
+  #page-compare #multi-panel .vc-caption {margin-top:0;padding-top:24px}
+  #page-compare #multi-panel .vc-caption h1 {margin:0}
+  #page-compare .column-name b,#page-compare .vc-alerts {overflow-wrap:anywhere}
+  #page-compare #vc-matrix:has(#vc-short tr:nth-child(10)) {max-height:72dvh}
+  #page-compare #multi-panel .compose-tabs button:disabled {cursor:default}
+  #page-compare #multi-panel .vc-analysis .vc-notes p {line-height:1.55}
+  @media(max-width:740px) {
+    body .mast {top:0}
+    html {scroll-padding-top:110px}
+    #page-compare .metric-list {scroll-padding-top:4px}
+    #page-compare #vc-matrix {scroll-padding-top:82px}
+  }
+  @media(min-width:851px) and (max-width:929px){
+    #main-content #page-project > .intro {padding:14px 0 0;justify-content:center}
+  }
+  #page-compare #multi-panel #vc-settings {border:1px solid #d5cabc;border-radius:26px;padding:8px 17px;font-size:14px}
+  #page-compare #multi-panel #vc-settings[aria-expanded=true] {background:#392e25;color:white}
+  #page-compare #vc-settings svg {width:19px;height:19px}
+  #page-compare #multi-panel #vc-budget {margin-bottom:20px;background:#fffdf9;border:1px solid #dfd6c9;border-radius:18px;padding:0 clamp(16px,2.2vw,32px) 18px}
+  #page-compare .compose-tabs {display:flex;gap:clamp(16px,3vw,34px);border-bottom:1px solid var(--border);margin-bottom:20px}
+  #page-compare #multi-panel .compose-tabs button {padding:15px 0;border-bottom:3px solid transparent;color:#64564b}
+  #page-compare #multi-panel .compose-tabs [aria-pressed=true] {color:#261e18;font-weight:780;border-bottom-color:#94562b}
+  #page-compare .compose-footer {display:flex;justify-content:end;gap:12px;align-items:baseline;flex-wrap:wrap}
+  #page-compare .metric-top {display:flex;align-items:end;gap:16px;flex-wrap:wrap}
+  #page-compare .metric-top label {display:grid;gap:5px;font:650 13px Manrope;min-width:0}
+  #page-compare .metric-top output {padding-bottom:11px;color:#684a35;font-weight:630;margin-left:auto}
+  #page-compare .metric-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 28px;margin-top:24px}
+  #page-compare .metric-list fieldset {border:none;margin:0;padding:0;min-width:0}
+  #page-compare .metric-list legend {padding-bottom:8px;border-bottom:1px solid #e8dfd3;font:475 22px/1.1 var(--serif);width:100%;margin-bottom:6px}
+  #page-compare .metric-list label {display:flex;align-items:center;gap:10px;font:540 14px/1.4 Manrope;min-height:36px;cursor:pointer;color:#4f463e}
+  #page-compare .metric-list label:has(:checked) {font-weight:750;color:#372616}
+  #page-compare .metric-list input {margin:0}
+  #page-compare #multi-list label {line-height:1.35}
+  #page-compare #compare-title {padding:0;margin:0;font:440 clamp(36px,4vw,54px)/1.1 var(--serif);letter-spacing:-.04em}
+  #page-compare #multi-panel>#compare-title {padding:28px 0 16px}
+  #page-compare .compare-empty {padding:clamp(24px,5vw,76px);border-radius:18px;background:linear-gradient(95deg,#19130feb,#21191475),url(assets/cadaques.webp) center 47%/cover,#342920;color:#fffefa}
+  #page-compare .compare-empty h2 {margin:0;color:inherit;font:450 clamp(31px,3.8vw,52px)/1.1 var(--serif)}
+  #page-compare .compare-empty p {color:inherit;margin:10px 0 26px}
+  #page-compare #multi-panel .compare-empty button {color:#fffefa;border:1px solid #fff9;padding:10px 18px;border-radius:24px;margin:6px 6px 0 0}
+  #page-compare #multi-panel #compare-library {background:#fffefa;color:#31271f}
+  #page-compare .vc-desk .vc-analysis {margin-top:10px}
+  #page-compare #tools19 .vc-consent {display:flex;gap:8px;align-items:center}
+  #page-compare .vc-analysis .vc-notes p {margin:9px 0}
+  #page-compare #multi-panel .vc-analysis summary {font-size:15px}
+  #page-compare #multi-panel .vc-analysis svg {max-width:100%;height:auto}
+  #page-compare .vc-caption,#page-compare #vc-matrix,#page-compare .compose-tabs {scroll-margin-top:125px}
+  @media(max-width:980px) {
+    #page-compare .metric-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:740px) {
+    #page-compare #multi-panel #vc-settings {width:auto;padding:7px 12px;font-size:13px;gap:6px}
+    #page-compare #vc-settings span {display:inline}
+    #page-compare #compare-title {font-size:clamp(27px,7.6vw,41px)}
+    #page-compare #multi-panel .vc-caption {padding-top:16px}
+    #page-compare .metric-top {gap:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+    #page-compare #metric-editor select {font-size:14px;padding-inline:5px}
+    #page-compare .metric-top output {grid-column:1/-1}
+    #page-compare .metric-top label {font-size:12px}
+    #page-compare .metric-list fieldset {min-width:0}
+    #page-compare .metric-top output {padding:2px 0 0;margin:0;font-size:13px}
+    #page-compare .metric-list {grid-template-columns:100%;gap:16px;margin-top:16px;max-height:clamp(175px,calc(100dvh - 570px),410px);overflow-y:auto;scrollbar-width:thin;border-block:1px solid var(--border);padding-block:14px}
+    #page-compare .metric-list label {min-height:44px}
+    #page-compare .compose-tabs {justify-content:space-between;margin-bottom:12px;gap:6px}
+    #page-compare #multi-panel .compose-tabs button {font-size:13px}
+    #page-compare .compose-footer button {width:100%}
+    #page-compare #multi-panel #vc-budget {padding-inline:13px}
+    #page-compare #multi-panel .vc-analysis li {overflow-wrap:anywhere}
+  }
+  @media(max-width:355px) {
+    #page-compare .metric-top {grid-template-columns:100%}
+    #page-compare #vc-settings svg {display:none}
+  }
+}

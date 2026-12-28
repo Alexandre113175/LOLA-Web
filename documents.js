@@ -281,7 +281,10 @@ window.VillaDocs = (() => {
   }
   window.addEventListener("DOMContentLoaded",()=>{
     $("vc-close").onclick=()=>dialog().close();
-    $("vc-docs").onclick=()=>open();
+    $("vc-docs").onclick=()=>{
+      if (LolaApp.state.page==="compare" && window.LolaProjects?.comparisonDocuments()) return;
+      open();
+    };
     dialog().addEventListener("close",()=>{$("vc-content").replaceChildren();dialog().classList.remove("vc-stage");});
     document.querySelectorAll(".vc-present").forEach(b=>b.onclick=present);
   });

@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V23.0.0
+   Web V24.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "23.0.0";
+  const VERSION = "24.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V23.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V24.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2442,6 +2442,30 @@
       assert(!/NaN|Infinity/.test(Trajectoire.curve(d.result)) &&
         LolaProjects.sheetHTML(d).includes("non atteint sur"),"Seuil fictif");
     });
+    check("V24 · Le comparateur appartient à la navigation principale",()=>{
+      const tab=document.querySelector('#spaces [data-page="compare"]');
+      assert(tab && !tab.hasAttribute("aria-haspopup"),"Onglet absent");
+      assert(document.querySelector("#page-compare #multi-panel") && !document.querySelector("#library #multi-panel"),"Comparateur détaché");
+    });
+    check("V24 · Les quatre modèles utilisent les lignes du comparateur",()=>{
+      const m=LolaProjects.compareMany([sample18,{...sample18,rent:1900}]);
+      m.budget=Villa.forecast(m,{initial:120000,monthly:2000,rate:1});
+      for (const name of ["Essentiel","Trésorerie","Rendement","Patrimoine"]) {
+        const keys=Villa.presets[name], rows=Villa.metricRows(m,keys);
+        assert(new Set(keys).size===keys.length && rows.every(r=>r.label && r.values.length===2),name);
+      }
+      const lines=Villa.metricRows(m,[4,0,24]);
+      assert(lines[0]===m.rows[4] && lines[1]===m.rows[0] && lines[2].values[0]===m.budget.base[0].wealth,"Sélection incohérente");
+    });
+    check("V24 · Écart choisi en tête du comparateur",()=>{
+      const m=LolaProjects.compareMany([sample18,{...sample18,rent:1900}]);
+      m.budget=Villa.forecast(m,{initial:120000,monthly:2000,rate:1});
+      m.lead=0;
+      m.rows[0].values=[5800,5500];
+      assert(Villa.metricHeadline(m)[1]===LolaApp.format.signed(-300),"Sens de l’écart");
+      m.budget.valid=false;
+      assert(Villa.metricHeadline(m)[1]==="Écart suspendu","Modes incompatibles");
+    });
     check("V23 · Écart sur la référence affichée, indépendamment du classement",()=>{
       const m={budget:{valid:true,base:[10000,10500,12000].map(wealth=>({wealth,first:null}))}};
       assert(Villa.spread(m)===LolaApp.format.signed(500),"Écart hors paire");
@@ -2688,8 +2712,8 @@
       const keys = groups.flatMap(group => [...group.querySelectorAll("button")].map(b => b.dataset.analysis));
       assert(groups.length === 4 && new Set(keys).size === 8, "Analyse manquante");
     });
-    check("Trois espaces et quatre questions de synthèse", () => {
-      assert(document.querySelectorAll("#spaces [data-page]").length === 3, "Navigation incomplète.");
+    check("Quatre espaces et quatre questions de synthèse", () => {
+      assert(document.querySelectorAll("#spaces [data-page]").length === 4, "Navigation incomplète.");
       for (const section of ["acquisition", "operating", "wealth", "personal"])
         assert(
           document.querySelector("#section-" + section + " h2.question button[aria-controls]"),
