@@ -203,3 +203,91 @@
   #print-copy .cap-paper .sheet-terms p {margin-block:3pt}
   #print-copy .cap-paper .paper-hero b {font-size:25pt}
 }
+
+/* V20.1 · Lecture courte des quatre questions. */
+@media screen {
+  #main-content #page-summary>.intro {padding-block:18px 16px}
+  #main-content #page-summary #decision {padding:10px 0}
+  #main-content #page-summary #overview #decision .decision-reading {gap:6px 24px}
+  #panorama20 #cap-threshold {gap:0 5px}
+  #panorama20 #kpi-net-wealth {font-size:clamp(50px,5.75vw,94px)}
+  #main-content #key-results:not([hidden]) {padding-block:18px}
+  #main-content #key-results strong {font-size:clamp(25px,2.4vw,36px)}
+  #main-content #page-summary .summary-stack {margin-top:16px}
+  #main-content #page-summary #summary-navigation {gap:0}
+  #main-content #summary-navigation button[aria-current] {background:#3b3028}
+  #main-content #summary-navigation button:focus-visible {outline:3px solid #977144;outline-offset:1px}
+  #main-content #cap-questions {background:none;border:none;padding:0}
+  #main-content #cap-questions .financial-section[id^=section-] {padding:0;margin:0;box-shadow:none}
+  #cap-questions .cap-brief {
+    padding:25px 31px;background:#fffefa;border:1px solid #e3ded3;border-radius:17px;
+    color:#242324;font:500 15px/1.5 var(--sans);font-variant-numeric:tabular-nums
+  }
+  #cap-questions .brief-index {font:800 12px/1.5 var(--sans);letter-spacing:.12em;text-transform:uppercase;white-space:pre-wrap;color:#775f46}
+  #main-content #cap-questions .cap-brief h2 {
+    font:440 32px/1.08 var(--serif);margin:10px 0 13px;padding:0;letter-spacing:-.03em;color:#242324
+  }
+  #main-content #cap-questions .cap-brief table {display:table;table-layout:auto;border-collapse:collapse;min-width:0;width:100%;max-width:750px;margin:0}
+  #main-content #cap-questions .cap-brief :is(th,td) {
+    font:inherit;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal;
+    text-align:left;padding:9px 0;border:none;color:inherit;background:none;text-transform:none
+  }
+  #main-content #cap-questions .cap-brief td {text-align:right;padding-left:9px;min-width:7ch;font-weight:750}
+  #main-content #cap-questions .cap-brief tr {background:none;border:0;border-bottom:1px solid #e9e5dd}
+  #main-content #cap-questions .cap-brief tr:last-child {border-bottom:0}
+  #main-content #cap-questions .cap-brief tr.brief-total>* {color:#624129;font-weight:800}
+  #main-content #cap-questions .cap-brief p {max-width:75ch;color:#685e55;margin:14px 0 0;font:500 14px/1.6 var(--sans)}
+  #main-content #cap-questions .question {margin:0;padding:0}
+  #main-content #cap-questions .question button {
+    font:650 14px/1.45 var(--sans);letter-spacing:normal;color:#554333;padding:10px 0;min-height:44px;
+    display:flex;gap:8px;align-items:center;justify-content:flex-start
+  }
+  #main-content #cap-questions .question button::after {position:static;margin:0}
+  #main-content #cap-questions .question button[aria-expanded] :is(span,strong) {display:none}
+  #main-content #cap-questions .section-tools {position:static;justify-content:flex-start}
+  #main-content #cap-questions .answer:not([hidden]) {background:#fffefa;padding:16px;border-radius:16px}
+  @media(min-width:1051px) {
+    #main-content #decision #decision-note {text-align:right;max-width:none}
+  }
+  #page-summary {--sans:Manrope,system-ui,sans-serif}
+  #main-content #summary-navigation button::before {content:none}
+  #main-content #summary-navigation button {justify-content:center;text-align:center}
+  #main-content #summary-navigation button[aria-current] {text-decoration:underline;text-underline-offset:5px}
+  #main-content #decision:has(#decision-next[data-edit=effort_target]) #decision-title {display:none}
+  #main-content #decision #decision-next[data-edit=effort_target] {
+    order:-1;font:460 25px/1.15 var(--serif);margin:0;text-align:left;letter-spacing:-.02em;color:inherit
+  }
+  #main-content #decision #decision-next[data-edit=effort_target]:is(:focus-visible,:hover) {text-decoration:underline}
+  #main-content #cap-questions .question button {width:auto;max-width:100%;scroll-margin-top:114px}
+  #main-content #page-summary #overview #decision .decision-reading {display:flex}
+  #main-content #page-summary #cap-evidence {margin:0;display:block}
+  #main-content #cap-evidence #decision-more>summary {padding:10px 0;font-size:14px;color:#554333}
+  #main-content #cap-evidence #decision-more {border-top:1px solid #ded9cf;border-bottom:0}
+  #main-content #cap-evidence .cap-actions {margin:16px 0}
+  #main-content #cap-evidence #tax-orientation {margin-top:10px}
+  @media(max-width:700px) {
+    #main-content #page-summary #summary-navigation {margin-bottom:13px}
+    #main-content #page-summary #overview #decision .decision-reading {display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+    #main-content #page-summary #overview #decision #decision-note {flex:auto}
+    #main-content #decision #decision-next[data-edit=effort_target] {font-size:23px}
+    #main-content #cap-questions .cap-brief td {max-width:52vw}
+    #main-content #cap-questions .cap-brief th {width:60%}
+    #main-content #summary-navigation button {font-size:14px;min-height:44px;font-weight:750}
+    #main-content #key-results:not([hidden]) {padding-block:20px;row-gap:22px}
+    #main-content #key-results button {gap:5px}
+    #main-content #key-results button:nth-child(even) {padding:0 0 0 12px;border-left:1px solid #ded9cf}
+    #main-content #key-results strong {font-size:26px}
+    #main-content #key-results span {font-size:12px;font-weight:750}
+    #cap-questions .cap-brief {padding:18px}
+    #cap-questions .brief-index {font-size:11px}
+    #main-content #cap-questions .cap-brief h2 {font-size:26px}
+    #main-content #cap-questions .cap-brief :is(th,td) {font-size:14px}
+    #main-content #cap-questions .cap-brief p {font-size:13px}
+    #main-content #cap-questions .answer:not([hidden]) {padding:10px}
+  }
+  @media(max-width:365px) {
+    #cap-questions .cap-brief {padding:15px 13px}
+    #main-content #cap-questions .cap-brief :is(th,td) {font-size:13px}
+  }
+}
+@media print { .cap-brief {display:none} }

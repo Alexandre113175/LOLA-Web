@@ -32,8 +32,9 @@ window.Candia = (() => {
       const current = b === button;
       const section = b.closest(".financial-section");
       section.hidden = !current;
-      b.setAttribute("aria-expanded", String(current));
-      $(b.getAttribute("aria-controls")).hidden = !current;
+      // Un choix de rubrique ramène à sa lecture courte, même depuis le détail.
+      b.setAttribute("aria-expanded","false");
+      $(b.getAttribute("aria-controls")).hidden = true;
       const link = document.querySelector('#summary-navigation [data-scroll="'+section.id+'"]');
       if (current) link.setAttribute("aria-current","location");
       else link.removeAttribute("aria-current");
@@ -126,7 +127,12 @@ window.Candia = (() => {
       const open = button.getAttribute("aria-expanded") !== "true";
       button.setAttribute("aria-expanded",String(open));
       $(button.getAttribute("aria-controls")).hidden = !open;
-      if(open) window.dispatchEvent(new Event("resize"));
+      if (open) {
+        window.dispatchEvent(new Event("resize"));
+        // Un volet long doit commencer sous la navigation, fermeture comprise.
+        if (button.getBoundingClientRect().top > innerHeight / 2)
+          button.scrollIntoView({block:"start",behavior:"instant"});
+      }
     };
     expand(buttons[1]);
     document.addEventListener("click", event => {

@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V20.0.0
+   Web V20.1.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "20.0.0";
+  const VERSION = "20.1.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V20.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V20.1.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2442,6 +2442,35 @@
       assert(!/NaN|Infinity/.test(Trajectoire.curve(d.result)) &&
         LolaProjects.sheetHTML(d).includes("non atteint sur"),"Seuil fictif");
     });
+    check("V20.1 · Coût de l’achat, frais et financement",()=>{
+      const d=Finance.analyze({price:210000,notary:7.5,works:8600,bank:1250,equity:48000});
+      const rows=Trajectoire.readings(d,false).acquisition[2].filter(Boolean);
+      assert(rows.length===5 && rows.at(-1).total,"Postes nuls ou total absent");
+      close(rows.at(-1).amount,235600);
+      close(rows.slice(0,-1).reduce((s,r)=>s+r.amount,0),235600);
+      close(d.result.debt,187600);
+    });
+    check("V20.1 · Mois moyen sans emprunt, travaux et impôts absents",()=>{
+      const d=Finance.analyze({price:100000,rent:600,charges:50,equity:100000,notary:0});
+      const rows=Trajectoire.readings(d,false).operating[2].filter(Boolean);
+      assert(rows.length===3,"Décomposition inattendue");
+      close(rows[2].amount,550);
+    });
+    check("V20.1 · Horizon, excédents et déficits réconciliés",()=>{
+      const d=Finance.analyze({price:100000,rent:500,equity:100000,notary:0,capex_events:[[2,10000]],
+        growth:0,rent_growth:0,years:10,sell:true,sale_fee:5,horizon:2});
+      const rows=Trajectoire.readings(d,false).wealth[2].filter(Boolean);
+      close(rows.slice(0,-1).reduce((s,r)=>s+r.amount,0),-3000);
+      close(rows.at(-1).amount,-3000);
+    });
+    check("V20.1 · Le budget inconnu reste à compléter",()=>{
+      const d=Finance.analyze({price:100000,equity:100000,notary:0,salary:2800,living:900,rent:500,housing_rent:600});
+      const empty=Trajectoire.readings(d,false).personal[2].filter(Boolean);
+      assert(!empty.length,"Épargne inventée");
+      const rows=Trajectoire.readings(d,true).personal[2];
+      close(rows[0].amount+rows[1].amount,rows[2].amount);
+    });
+
     check("V20 · Une seule réponse visible et un seul repère de navigation",()=>{
       assert(document.querySelectorAll("#summary-navigation [aria-current]").length===1 &&
         document.querySelectorAll("#cap-questions > section:not([hidden])").length===1,"Ouverture multiple");

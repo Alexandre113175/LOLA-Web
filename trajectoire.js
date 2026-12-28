@@ -50,7 +50,7 @@ window.Trajectoire = (() => {
     const points=host.querySelector("polyline").points;
     function select(m) {
       const t=m===0?"à l’achat":"à "+f.duration(m);
-      $("cap-label").textContent=(p.sell?"Gain si revente ":"Gain sans revente ")+t+" ⓘ";
+      $("cap-label").textContent=(p.sell?"Gain si revente ":"Gain sans revente ")+t;
       $("kpi-net-wealth").textContent=f.signed(values[m]);
       $("kpi-gain-note").textContent=m===n?"":"Lecture ponctuelle · bilan et exports à "+f.duration(n);
       const pt=points.getItem(m);
@@ -67,28 +67,114 @@ window.Trajectoire = (() => {
     host.resetHorizon=()=>select(n);
   }
 
+  // Les quatre lectures reprennent les flux non arrondis du même calcul que la fiche.
+  function readings(d, budget) {
+    const {inputs:p, result:a, personal:h} = d;
+    const {money, duration} = LolaApp.format;
+    const term = duration(limit(a)), year = a.annual[0];
+    const row = (label, amount, total = false) => ({label, amount, total});
+    const optional = (label, amount) => Math.abs(amount) >= .005 ? row(label, amount) : null;
+    const gap = -a.cf_month - p.effort_target;
+    const amount = v => v < .5 ? "moins de 1 €" : money(v);
+    const vacancy = p.vacancy ? (p.vacancy_actual ? " La vacance suit le calendrier saisi." : " La vacance est lissée.") : "";
+    const monthly = gap > .005 ? "Il faut verser " + amount(gap) + " de plus que le plafond de " +
+      money(p.effort_target) + " par mois." : a.cf_month >= 0 ? "Les recettes couvrent les dépenses en moyenne sur l’année." :
+      "L’effort moyen respecte le plafond de " + money(p.effort_target) + " par mois.";
+    const peak = a.worst_effort > p.effort_target && a.worst_effort + a.cf_month > .005
+      ? " Le pic atteint " + money(a.worst_effort) +
+        (gap <= .005 ? " pour un plafond de " + money(p.effort_target) : "") + " sur la durée du projet." : "";
+    const funding = !a.debt ? "L’achat est entièrement financé par votre apport."
+      : !a.equity ? "Le prêt couvre la totalité du coût du projet."
+      : "L’apport de " + money(a.equity) + " et le prêt de " + money(a.debt) + " couvrent le coût total.";
+    const sale = !p.sell ? "La valeur conservée exclut les frais et impôts de revente."
+      : a.be == null || a.be > limit(a) ? "Aucune revente sans perte sur la période."
+      : a.be === 0 ? "Une vente immédiate couvrirait la mise."
+      : "Première revente sans perte après " + duration(a.be) + ".";
+    const savings = !p.initial_liquidity ? "Renseignez vos liquidités pour vérifier la réserve après l’achat."
+      : h.available_liquidity < 0 ? "Il manque " + amount(-h.available_liquidity) + " pour préserver votre réserve à l’achat."
+      : "La réserve de " + money(p.minimum_reserve) + " est préservée à l’achat.";
+    return {
+      acquisition: ["01   /   Financement", "Le coût de l’achat", [
+        row("Prix d’achat",p.price), optional("Frais de notaire",a.notary), optional("Frais d’agence",p.agency),
+        optional("Travaux",p.works), optional("Mobilier",p.furniture), optional("Frais de financement",p.bank),
+        row("Coût total",a.total,true)
+      ], funding],
+      operating: ["02   /   Année 1", "Le mois moyen", [
+        row("Loyers encaissés",year.rent/12), optional("Charges",-year.operating_costs/12),
+        optional("Travaux ponctuels",-year.exceptional/12), optional("Prêt et assurance",-year.debt_service/12),
+        p.afterTax && optional(year.incomeTax<0?"Économie fiscale":"IR et prélèvements sociaux",-year.incomeTax/12),
+        row("Solde mensuel",a.cf_month,true)
+      ], monthly + peak + vacancy],
+      wealth: ["03   /   Horizon de " + term, p.sell ? "Le gain à la revente" : "Le gain sans revente", [
+        row(p.sell?"Produit net de cession":"Valeur nette conservée",a.exit), optional("Apport",-a.equity),
+        optional("Effort cumulé",-a.effort), optional("Excédents cumulés",a.distributions), row("Gain net",a.gain,true)
+      ], sale + " À prix stable, le gain à " + term + " serait de " + money(d.flat.gain) + "."],
+      personal: ["04   /   Année 1", "Le budget du foyer", budget ? [
+        row("Épargne avant achat",h.savings_before), row("Solde locatif",a.cf_month),
+        row("Épargne après achat",h.savings_after,true),
+        p.initial_liquidity && row("Liquidités hors réserve à l’achat",h.available_liquidity)
+      ] : [], budget ? (h.savings_after<0 ? "Le budget mensuel devient déficitaire. " : "") + savings :
+        "Ajoutez vos revenus et vos dépenses pour connaître votre épargne mensuelle après achat."]
+    };
+  }
+
+  function showReadings(d,budget) {
+    const sections = readings(d,budget);
+    const precise = LolaProjects.precise;
+    for (const [id,[caption,title,rows,conclusion]] of Object.entries(sections)) {
+      const node = $("brief-"+id);
+      // Seuls des libellés internes et des chiffres formatés sont insérés ici.
+      const list = rows.filter(Boolean).map(({label,amount,total}) =>
+        `<tr${total?' class="brief-total"':""}><th scope="row">${label}</th><td>${precise(amount).replace("-","−")}</td></tr>`).join("");
+      node.innerHTML = `<div class="brief-index">${caption}</div><h2 id="brief-title-${id}">${title}</h2>
+        ${list?`<table aria-labelledby="brief-title-${id}"><tbody>${list}</tbody></table>`:""}<p>${conclusion}</p>`;
+    }
+    const heading = $("section-personal").querySelector(".question");
+    heading.hidden = !budget;
+    if (!budget) {
+      heading.querySelector("button").setAttribute("aria-expanded","false");
+      $("answer-personal").hidden = true;
+    }
+    $("summary-navigation").querySelector('[data-scroll="section-wealth"]').textContent =
+      "Gain à " + LolaApp.format.duration(limit(d.result));
+  }
+
+
   function metrics(d,budget) {
+    showReadings(d,budget);
     const {money,signed,percent,duration}=LolaApp.format;
     const {result:a,inputs:p}=d;
     const term=duration(limit(a));
     const metric=(attr,title,value,note)=>`<button type="button" ${attr}>
-      <span>${title} <i aria-hidden="true">ⓘ</i></span><strong>${value}</strong><small>${note}</small></button>`;
+      <span>${title}</span><strong>${value}</strong><small>${note}</small></button>`;
     $("key-results").innerHTML=
-      metric('data-metric="cashflow"',a.cf_month<0?"Effort mensuel":"Excédent mensuel",money(Math.abs(a.cf_month)),"Moyenne · année 1")+
-      metric('data-metric="irr"',"TRI investisseur",Number.isFinite(a.irr)?percent(a.irr):"Indéterminé","Sur "+term+" · cible "+percent(p.required_return))+
-      metric('data-scroll="section-wealth"',"Gain à prix stable",signed(d.flat.gain),"Sur "+term+" · sans hausse")+
-      (budget?metric('data-scroll="section-personal"',"Épargne restante",signed(d.personal.savings_after),"Par mois · année 1"):
+      metric('data-metric="cashflow"',a.cf_month<0?"Effort mensuel":"Excédent mensuel",money(Math.abs(a.cf_month)),"Année 1")+
+      metric('data-metric="irr"',"TRI investisseur",Number.isFinite(a.irr)?percent(a.irr):"Indéterminé","Sur "+term)+
+      metric('data-scroll="section-wealth"',"Gain si prix stable",signed(d.flat.gain),"Sur "+term)+
+      (budget?metric('data-scroll="section-personal"',"Épargne restante",money(d.personal.savings_after),"Par mois · année 1"):
        metric('data-scroll="section-personal"',"Budget du foyer","À préciser","Renseigner mes revenus →"));
-    $("decision-more").querySelector("summary").textContent="Comprendre le bilan · rendement brut "+percent(a.gross_yield);
+    $("decision-more").querySelector("summary").textContent="Bilan, fiscalité et hypothèses" +
+      (p.afterTax && FiscalDecision.needsProvisionReview(p) ? " · Charges récupérables à vérifier" : "");
     $("cap-gross").textContent=percent(a.gross_yield);
-    $("kpi-break-even").textContent=a.be==null||a.be>limit(a)?"Non atteint sur "+term:duration(a.be);
-    $("kpi-break-even-note").textContent="Équilibre si revente ⓘ";
-    if(p.sell && a.be!=null && a.be<=limit(a) && a.stable!==a.be)
-      $("kpi-break-even-note").textContent+=" · retour en perte possible";
-    if(a.worst_effort>p.effort_target && $("decision-next").dataset.edit==="effort_target"){
-      $("decision-title").textContent="L’effort dépasse le plafond";
-      $("decision-note").textContent="Pic de "+money(a.worst_effort)+" pour "+money(p.effort_target)+" prévus par mois. "+
-        "Cible de rendement "+(LolaScenarios.assess(d).objective?"atteinte.":"non atteinte.");
+    const reached = a.be != null && a.be <= limit(a);
+    $("kpi-break-even-note").textContent = reached
+      ? (a.be === 0 ? "Revente sans perte" : "Première revente sans perte après") : "Seuil de revente";
+    $("kpi-break-even").textContent = reached
+      ? (a.be === 0 ? "dès l’achat" : duration(a.be)) + (a.stable!==a.be ? " · perte ultérieure possible." : ".")
+      : "non atteint sur "+term+".";
+    const action = $("decision-next");
+    action.removeAttribute("title");
+    if (a.worst_effort>p.effort_target && action.dataset.edit==="effort_target") {
+      action.title = "Vérifier le plafond mensuel";
+      action.textContent = "L’effort dépasse votre plafond.";
+      const gap = -a.cf_month - p.effort_target;
+      const note = gap >= .5 ? "En année 1, comptez "+money(gap)+" de plus par mois que prévu."
+        : "Le mois le plus coûteux demande "+LolaProjects.precise(a.worst_effort)+" pour un plafond de "+money(p.effort_target)+".";
+      const target = percent(p.required_return);
+      $("decision-title").textContent="L’effort dépasse votre plafond.";
+      $("decision-note").textContent=note+" "+(Number.isFinite(a.irr)
+        ? "Le TRI "+(a.irr<p.required_return?"reste inférieur à":"atteint")+" votre objectif de "+target+"."
+        : "Le TRI est indéterminé.");
     }
   }
 
@@ -97,7 +183,7 @@ window.Trajectoire = (() => {
     $("overview-curve").resetHorizon();
     $("summary-title").title=$("summary-title").textContent;
     const hint=$("tax-orientation");
-    if (hint.firstElementChild && d.inputs.afterTax && !FiscalDecision.needsProvisionReview(d.inputs.fiscal)) {
+    if (hint.firstElementChild && d.inputs.afterTax && !FiscalDecision.needsProvisionReview(d.inputs)) {
       const el=hint.querySelector("strong");
       if(el) el.textContent="Comparaison fiscale · "+el.textContent;
     }
@@ -116,5 +202,5 @@ window.Trajectoire = (() => {
     for (const b of document.querySelectorAll("#topics button"))sel.add(new Option(b.textContent,b.dataset.analysis));
     sel.onchange=()=>LolaApp.showAnalysis(sel.value);
   });
-  return {curve,draw,metrics,update};
+  return {curve,draw,metrics,readings,update};
 })();
