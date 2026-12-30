@@ -163,127 +163,144 @@
       notify("Texte sélectionné. Choisissez Copier.");
     }
   };
-  // Le guide ne lit ni le brouillon ni le stockage. Il utilise le même calcul
-  // que Projet, avec un dossier pédagogique clairement identifié.
-  let parts = 2,
-    transfer = null;
-  const guideInputs = ["walls", "amount", "capacity", "rate"];
-  function guideExample() {
-    const base = Malraux.example();
-    const [walls, paid, available] = guideInputs.slice(0, 3).map((k) => $(k).valueAsNumber);
-    const rates = $("rate").value === "both" ? [22, 30] : [Number($("rate").value)];
-    transfer = null;
-    for (const id of [
-      "split27",
-      "right27",
-      "example",
-      "distribution",
-      "example-table",
-      "schedule27",
-      "net27",
-      "reading27",
-    ])
-      $(id).replaceChildren();
-    $("cash27").textContent = "Pouvez-vous payer le prêt sans loyer pendant le chantier ?";
-    $("take27").disabled = true;
-    $("transfer27").textContent = "Vérifiez les données de l’exemple.";
-    if (![paid, walls, available].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 1e8)) {
-      $("split27").textContent = $("net27").textContent =
-        "Renseignez trois montants en euros entiers, positifs ou nuls.";
-      return;
-    }
-    const first = Math.round((paid * base.p1) / base.works);
-    const calendars = [[paid], [first, paid - first]];
-    const amounts = calendars[parts - 1];
-    const total = walls + paid;
-    const cases = rates.map((rate) => {
-      const all = calendars.map((c) => Malraux.relief(c, rate, available));
-      const r = all[parts - 1];
-      // Capacité annuelle constante minimale qui absorbe les droits arrondis.
-      let lo = 0,
-        hi = r.right;
-      while (lo < hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (Malraux.relief(amounts, rate, mid).expired > 0) lo = mid + 1;
-        else hi = mid;
-      }
-      return { rate, all, r, threshold: lo };
-    });
-    const main = cases[0].r;
-    $("split27").innerHTML =
-      `<div class="bar27" aria-hidden="true"><i style="width:${total ? (100 * walls) / total : 0}%"></i></div><div class="barNames"><span>Murs exclus</span><span>Travaux</span></div>${lines([["Total hors frais", euro(total)]])}`;
-    $("right27").innerHTML =
-      cases
+  // Le cas de Bordeaux reste fixe pendant les essais du lecteur.
+  let parts = 1,
+    trial = null,
+    estimatedIncome = null,
+    salaryData = null;
+  const transfer = Malraux.example();
+  function perspectives(p) {
+    // Même chantier dans les trois colonnes. Aucun déficit de travaux de substitution.
+    const all = [
+      { taxed: false },
+      { taxed: true, verified: false, illustration: false },
+      { taxed: true },
+    ].map((flags) => Malraux.project({ ...p, ...flags }));
+    const row = (name, read) => [name, ...all.map(read)];
+    const labels = ["Avant impôt", "Après impôt, hors Malraux", "Après impôt, avec Malraux"];
+    const metrics = [
+      row("Gain net à la revente", (a) => sign(a.gain)),
+      row("TRI investisseur", (a) => percent(a.irr)),
+      row("Effort moyen par mois", (a) => euro(a.effort)),
+      row("Première revente sans perte", (a) => termText(a.be)),
+    ];
+    const compact = metrics
+      .map(
+        ([k, ...values]) =>
+          `<section><h4>${k}</h4>${lines(labels.map((label, j) => [label, values[j]]))}</section>`,
+      )
+      .join("");
+    return `<div class="views28"><h3>Trois lectures à ${p.years} ans</h3>${table(["Indicateur", ...labels], metrics)}<div class="viewsMobile28">${compact}</div><p class="caption">Même bien, même prêt et même date de revente. Après impôt, le calcul intègre la fiscalité des loyers et de la vente. Seule la réduction utilisée distingue les deux dernières estimations.</p></div>`;
+  }
+  function startLesson() {
+    const a = Malraux.project(transfer),
+      r = a.advantage;
+    $("storyNumbers").innerHTML = lines([
+      ["Prix d’achat", euro(transfer.price)],
+      ["Travaux éligibles", euro(transfer.works)],
+      ["Total hors frais", euro(transfer.price + transfer.works)],
+    ]);
+    $("sideStory").innerHTML = lines([
+      ["Achat", euro(transfer.price)],
+      ["Travaux", euro(transfer.works)],
+      ["Impôt par an", euro(transfer.ir)],
+    ]);
+    $("storyYears").innerHTML =
+      '<div class="annual28">' +
+      r.rows
+        .slice(0, 4)
         .map(
-          ({ r, rate }) =>
-            `<p>${euro(r.base)} retenus × ${rate} % ≈ <strong>${euro(r.right)}</strong> de réduction théorique.</p>`,
+          (v, i) =>
+            `<div><b>${transfer.year + i}</b><span>Réduction utilisée<strong>${euro(v.used)}</strong></span><span>Impôt restant<strong>${euro(transfer.ir - v.used)}</strong></span><span>Réduction reportée<strong>${euro(v.carry)}</strong></span></div>`,
         )
         .join("") +
-      '<p class="caption">Plafond de dépenses de 400 000 € supposé intégralement disponible. Droits arrondis par année.</p>';
+      "</div>";
+    $("brackets28").innerHTML = table(
+      ["Impôt par an", "Réduction utilisée", "Réduction perdue"],
+      [5000, 10000, 13500, 15000, 20000].map((ir) => {
+        const s = Malraux.relief([transfer.p1], a.taxRate, ir);
+        return [ir, s.used, s.expired].map(euro);
+      }),
+    );
+    $("net27").innerHTML = lines([
+      ["Gain net hors Malraux", sign(a.gainWithout)],
+      ["Réduction utilisée", sign(a.saving)],
+      ["Gain net à la revente", sign(a.gain)],
+    ]);
+    $("reading27").textContent =
+      `Sans la réduction, Alexandre perdrait ${euro(-a.gainWithout)}. Avec elle, le rendement annualisé atteint ${percent(a.irr)}. Le mois le plus exigeant lui demande ${euro(a.peak)}. Peut-il le financer avant le premier loyer ?`;
+    $("views28").innerHTML = perspectives(transfer);
+    $("resetGuide").onclick();
+  }
+  function paymentCase(amounts, rate, capacity) {
+    const r = Malraux.relief(amounts, rate, capacity);
+    let lo = 0,
+      hi = r.right;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (Malraux.relief(amounts, rate, mid).expired > 0) lo = mid + 1;
+      else hi = mid;
+    }
+    return { r, rate, threshold: lo };
+  }
+  function guideExample() {
+    trial = null;
+    const paid = $("amount").valueAsNumber,
+      available = $("capacity").valueAsNumber;
+    const rates =
+      $("rate").value === "both" ? [22, 30] : [$("rate").value === "dup" ? 22 : Number($("rate").value)];
+    for (const id of ["example", "distribution", "example-table", "schedule27", "transfer27"])
+      $(id).replaceChildren();
+    $("prefill28").disabled = true;
+    if (![paid, available].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 1e8)) {
+      $("example").textContent = "Indiquez deux montants en euros entiers de 0 à 100 000 000 €.";
+      return;
+    }
+    const first = Math.round((paid * 5) / 9);
+    const calendars = [[paid], [first, paid - first]];
+    const amounts = calendars[parts - 1];
+    const cases = rates.map((rate) => paymentCase(amounts, rate, available));
     $("distribution").textContent =
       parts === 1
         ? `${euro(paid)} en 2027.`
-        : `${euro(first)} en 2027 et ${euro(paid - first)} en 2028. Même répartition que dans l’exemple de référence.`;
-    $("example").innerHTML = cases
-      .map(
-        ({ rate, r, threshold }) =>
-          `<section><span>Réduction utilisée à ${rate} %</span><strong>${euro(r.used)}</strong><span>${r.expired ? euro(r.expired) + " expirent." : "Aucun droit perdu."}</span><p>Pour tout utiliser avec ce calendrier, il faudrait au moins ${euro(threshold)} d’impôt disponible chaque année.</p></section>`,
-      )
-      .join("");
-    $("example-table").innerHTML =
-      table(
-        ["Réduction utilisée", "Un an", "Deux ans"],
-        cases.map(({ rate, all }) => [rate + " %", ...all.map((r) => euro(r.used))]),
-      ) +
-      '<p class="caption">La répartition des paiements peut prolonger la période d’utilisation. Elle dépend du chantier et des dépenses réellement payées.</p>';
+        : `Hypothèse de ${euro(first)} en 2027 et ${euro(paid - first)} en 2028. Modifiable dans Projet.`;
+    $("example").innerHTML =
+      cases
+        .map(
+          ({ r, rate, threshold }) =>
+            `<section><span>Réduction utilisée à ${rate} %</span><strong>${euro(r.used)}</strong>${lines([
+              ["Réduction théorique", euro(r.right)],
+              ["Réduction perdue", euro(r.expired)],
+            ])}<p>${r.right ? "Pour tout utiliser, il faut au moins " + euro(threshold) + " d’impôt disponible par an à montant constant." : "Aucune réduction pour ces dépenses."}</p></section>`,
+        )
+        .join("") + (paid > Malraux.cap ? "<p>Seuls les premiers 400 000 € sont retenus.</p>" : "");
+    $("example-table").innerHTML = table(
+      ["Réduction utilisée", "Un an", "Deux ans"],
+      rates.map((rate) => [
+        rate + " %",
+        ...calendars.map((c) => euro(Malraux.relief(c, rate, available).used)),
+      ]),
+    );
     $("schedule27").innerHTML = cases
       .map(
         ({ rate, r }) =>
-          `<h4>Imputation à ${rate} %</h4>${table(
-            ["Année", "Droit créé", "Utilisé", "Report", "Perdu"],
-            r.rows.map((v, i) => [base.year + i, ...[v.right, v.used, v.carry, v.expired].map(euro)]),
+          `<h4>Années des revenus · ${rate} %</h4>${table(
+            ["Année", "Théorique", "Utilisée", "Reportée", "Perdue"],
+            r.rows.map((v, i) => [transfer.year + i, ...[v.right, v.used, v.carry, v.expired].map(euro)]),
           )}`,
       )
       .join("");
-    try {
-      const data = {
-        ...base,
-        price: walls,
-        works: paid,
-        p1: amounts[0],
-        p2: amounts[1] || 0,
-        ir: available,
-        plan: rates.length > 1 ? "unknown" : rates[0] === 30 ? "psmv" : "pvap",
-      };
-      const a = Malraux.project(data);
-      const scores = cases.map(({ rate, r }) => [
-        rates.length > 1 ? "Gain au taux de " + rate + " %" : "Gain net après réduction",
-        sign(a.gainWithout + r.used),
-      ]);
-      $("net27").innerHTML = lines([
-        ["Gain net hors réduction", sign(a.gainWithout)],
-        ...cases.map(({ rate, r }) => ["Réduction utilisée · " + rate + " %", sign(r.used)]),
-        ...scores,
-      ]);
-      $("reading27").textContent =
-        rates.length > 1
-          ? "Les deux hypothèses sont alternatives. Aucun taux ne sera retenu dans Projet sans choix du périmètre."
-          : a.gain < 0
-            ? "La réduction ne suffit pas à compenser la perte immobilière."
-            : a.gainWithout < 0
-              ? "Le projet ne devient positif qu’avec la réduction. Vérifiez le prix de revente et votre capacité à utiliser l’avantage."
-              : "Le résultat reste positif ou nul sans la réduction. Comparez aussi le rendement à votre objectif.";
-      $("cash27").textContent =
-        `Il faut couvrir ${euro(a.peak)} au mois le plus exigeant. Pouvez-vous payer le prêt pendant les ${a.start} mois sans loyer ?`;
-      $("take27").disabled = false;
-      $("transfer27").textContent =
-        `Bordeaux · ${euro(paid)} de travaux · ${rates.length > 1 ? "taux à confirmer" : euro(main.used) + " de réduction utilisée"}`;
-      transfer = data;
-    } catch (e) {
-      $("net27").textContent =
-        e.message +
-        " Le reste du scénario de Bordeaux est fixe. Pour ajuster l’apport, ouvrez votre projet.";
-    }
+    trial = {
+      works: paid,
+      p1: amounts[0],
+      p2: amounts[1] || 0,
+      ir: available,
+      plan: { both: "unknown", 30: "psmv", 22: "pvap", dup: "dup" }[$("rate").value],
+    };
+    $("prefill28").disabled = false;
+    $("transfer27").textContent =
+      "Nouveau dossier avant impôt. Vérifiez le périmètre et complétez le financement." +
+      (trial.plan === "unknown" ? " Le périmètre reste à confirmer." : "");
   }
   function splitPayments(count) {
     parts = count;
@@ -293,17 +310,88 @@
     guideExample();
   }
   $("resetGuide").onclick = () => {
-    const p = Malraux.example();
-    [p.price, p.works, p.ir, Malraux.rates[p.plan]].forEach(
-      (value, i) => ($(guideInputs[i]).value = value),
-    );
-    splitPayments(2);
+    $("amount").value = transfer.works;
+    $("capacity").value = transfer.ir;
+    $("rate").value = Malraux.rates[transfer.plan];
+    $("helper28").open = false;
+    $("family28").value = "single";
+    $("kids28").value = 0;
+    $("wage28").value = $("partner28").value = "";
+    estimateIncome();
+    splitPayments(1);
   };
   document
     .querySelectorAll("[data-parts]")
     .forEach((b) => (b.onclick = () => splitPayments(+b.dataset.parts)));
-  guideInputs.forEach((k) => $(k).addEventListener("input", guideExample));
-  $("resetGuide").onclick();
+  for (const k of ["amount", "capacity", "rate"]) $(k).addEventListener("input", guideExample);
+  function estimateIncome() {
+    const family = $("family28").value,
+      couple = family === "couple";
+    $("spouse28").hidden = !couple;
+    $("copyBox28").hidden = true;
+    $("copyIncome28").checked = false;
+    estimatedIncome = null;
+    salaryData = null;
+    $("apply28").disabled = true;
+    const wage = $("wage28").valueAsNumber,
+      children = $("kids28").valueAsNumber,
+      partner = couple ? $("partner28").valueAsNumber : 0;
+    if (
+      ![wage, children, partner].every((v) => Number.isSafeInteger(v) && v >= 0 && v <= 1e8) ||
+      children > 20
+    ) {
+      $("incomeResult28").textContent =
+        "Complétez les salaires annuels en euros entiers et le nombre d’enfants.";
+      return;
+    }
+    try {
+      salaryData = { family, wage, children, partner, incomeMode: "home" };
+      estimatedIncome = Fiscality.incomeTax(Fiscality.household({ family, wage, children, partner })).tax;
+      $("incomeResult28").textContent = "Impôt annuel estimé sur salaires seuls · " + euro(estimatedIncome);
+      $("apply28").disabled = false;
+    } catch (error) {
+      $("incomeResult28").textContent = error.message;
+    }
+  }
+  $("helper28").addEventListener("input", estimateIncome);
+  $("apply28").onclick = () => {
+    if (estimatedIncome === null) return;
+    $("copyBox28").hidden = false;
+    $("capacity").value = estimatedIncome;
+    guideExample();
+    $("helper28").open = false;
+    $("capacity").focus();
+    notify("Estimation sur salaires reprise. Affinez-la avec les loyers dans Projet.");
+  };
+  $("capacity").addEventListener("input", () => {
+    $("copyIncome28").checked = false;
+    $("copyBox28").hidden = true;
+  });
+  $("prefill28").onclick = () => {
+    if (
+      !trial ||
+      !confirm(
+        "Créer un dossier avec ces travaux, ces paiements et cet impôt annuel ? La saisie en cours sera remplacée. Les simulations enregistrées sont conservées. Vous devrez confirmer le secteur et la fiscalité.",
+      )
+    )
+      return;
+    replace(
+      {
+        ...blank(),
+        ...trial,
+        year: 2027,
+        verified: false,
+        illustration: false,
+        incomeMode: "manual",
+        ...($("copyIncome28").checked ? salaryData : {}),
+      },
+      false,
+      true,
+    );
+    $("chantier").open = true;
+    notify("Saisissez le prix du bien. Seules les dépenses éligibles ont été reprises dans les travaux.");
+    dirty = true;
+  };
 
   const toggleContents = (open) => {
     $("contentsToggle").setAttribute("aria-expanded", String(open));
@@ -322,6 +410,7 @@
       guideChapters.filter((c) => c.block.getBoundingClientRect().top <= cutoff).at(-1) || guideChapters[0];
     if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
       active = guideChapters.at(-1);
+    $("bookmark28").hidden = ["simuler", "questions", "sources"].includes(active.block.id);
     for (const c of guideChapters) {
       if (c === active) c.link.setAttribute("aria-current", "location");
       else c.link.removeAttribute("aria-current");
@@ -436,7 +525,7 @@
   const grid = (...s) => '<div class="grid">' + s.join("") + "</div>";
   const method = `<p>France, détention directe et location nue en résidence principale. Achat et autorisation en janvier. Montants nominaux, droit constant. Hors SCI, VIR et exceptions. La vérification de l’éligibilité vous appartient.</p>
 <p>Travaux et crédit mobilisés dès l’achat. Les paiements annuels servent uniquement à calculer la réduction. Jusqu’au bail, seule la provision avant bail s’ajoute au prêt et aux travaux ponctuels. Après le bail, vacance et indexations suivent les années civiles de LOLA.</p>
-<p>IR locatif lissé sur l’année, par tranche ou par différence d’impôt du foyer (barème 2026 sur les revenus 2025). Au réel, charges courantes supposées déductibles et forfait de 20 € par local comme dans LOLA. Charges complémentaires, frais avant bail, travaux et charges de vacance exclus des déductions. Le même chantier n’ouvre pas deux avantages.</p>
+<p>Impôt locatif lissé sur l’année, par tranche ou par différence d’impôt du foyer (barème 2026 sur les revenus 2025). Au réel, charges courantes supposées déductibles et forfait de 20 € par local comme dans LOLA. Charges complémentaires, frais avant bail, travaux et charges de vacance exclus des déductions. Le même chantier n’ouvre pas deux avantages.</p>
 <p>Impôt disponible avant crédits remboursables et après autres réductions, estimé chaque année en mode foyer, fixe en mode manuel. Réduction reçue par convention en juillet N+1. Revente avant neuf ans de bail simulée sans avantage, hors reprise détaillée et pénalités.</p>
 <p>Valeur restaurée à livraison puis évolution annuelle. Plus-value estimée sur le prix des murs et les forfaits LOLA. Aucune valeur de sortie estimée en cours de chantier. Le TRI annualise les flux réels de la simulation, apport et sortie compris.</p>`;
   const tick = (k, label) => `<label class="tick"><input type="checkbox" name="${k}">${label}</label>`;
@@ -514,8 +603,8 @@
       "foyer",
       "06",
       "Mon budget",
-      `${grid(monthly("salary", "Revenus nets avant IR"), monthly("tax_income", "IR hors projet"), monthly("living", "Dépenses courantes"), monthly("other_loans", "Autres emprunts"), monthly("housing_rent", "Loyer personnel"), monthly("housing_charges", "Charges du logement"), monthly("housing_energy", "Énergie"), monthly("housing_insurance", "Assurance habitation"), growth("housing_growth", "Évolution du logement"), f("initial_liquidity", "Épargne disponible (€)"), f("minimum_reserve", "Réserve à préserver (€)"), growth("savings_rate", "Placement net"))}
-    <p class="hint">En mode foyer, l’impôt calculé remplace la saisie manuelle. L’IR du bien reste dans les flux du projet.</p>${sub("objectifs", "Définir mes objectifs")}`,
+      `${grid(monthly("salary", "Revenus nets avant impôt"), monthly("tax_income", "Impôt sur le revenu hors projet"), monthly("living", "Dépenses courantes"), monthly("other_loans", "Autres emprunts"), monthly("housing_rent", "Loyer personnel"), monthly("housing_charges", "Charges du logement"), monthly("housing_energy", "Énergie"), monthly("housing_insurance", "Assurance habitation"), growth("housing_growth", "Évolution du logement"), f("initial_liquidity", "Épargne disponible (€)"), f("minimum_reserve", "Réserve à préserver (€)"), growth("savings_rate", "Placement net"))}
+    <p class="hint">En mode foyer, l’impôt calculé remplace la saisie manuelle. L’impôt locatif reste dans les flux du projet.</p>${sub("objectifs", "Définir mes objectifs")}`,
     )}
     ${group("objectifs", "07", "Objectifs", grid(growth("required_return", "Rendement visé"), monthly("effort_target", "Effort maximal"), f("equity_target", "Apport maximal, facultatif (€)"), pct("gross_yield_target", "Rendement brut visé"), growth("inflation", "Inflation")) + tick("require_self_financing", "Viser un projet autofinancé") + sub("revenus", "Estimer l’impôt"))}
     ${group(
@@ -524,8 +613,8 @@
       "Revenus et fiscalité",
       `<input type="checkbox" hidden name="taxed" aria-label="Après impôt"><div id="taxMode"></div>
     ${select("incomeMode", "Méthode", { home: "Calculer l’impôt de mon foyer", manual: "Indiquer ma tranche et mon impôt" })}
-    <div id="manual">${grid(select("tmi", "Tranche marginale", { "": "À renseigner", 0: "0 %", 11: "11 %", 30: "30 %", 41: "41 %", 45: "45 %" }), annual("ir", "Impôt disponible"))}
-    <p class="hint">IR annuel avec le bien, après les autres réductions, avant crédits et Malraux. Montant supposé constant.</p></div>
+    <div id="manual">${grid(select("tmi", "Tranche marginale", { "": "À renseigner", 0: "0 %", 11: "11 %", 30: "30 %", 41: "41 %", 45: "45 %" }), annual("ir", "Impôt disponible avant Malraux"))}
+    <p class="hint">Impôt sur le revenu annuel avec le bien, après les autres réductions, avant crédits et Malraux. Montant supposé constant.</p></div>
     <div id="home">${grid(select("family", "Situation", { single: "Personne seule", couple: "Couple imposé ensemble", isolated: "Parent isolé" }), integer("children", "Enfants à charge exclusive", 0, 20), annual("wage", "Salaire net imposable"), annual("partner", "Salaire du conjoint"))}
     ${detail("Autres revenus et déductions", grid(annual("other", "Autres revenus imposables"), annual("deductions", "Déductions"), annual("reductions", "Autres réductions"), annual("credits", "Crédits d’impôt"), annual("actual", "Frais réels"), annual("partnerActual", "Frais réels du conjoint")) + "<p>Frais réels vides pour conserver le forfait.</p>")}
     <p class="hint">Revenus constants. Barème 2026 sur revenus 2025. Les salaires imposables servent au calcul fiscal, les revenus nets au budget.</p></div>
@@ -680,7 +769,7 @@
     else if (a.advantage.base === 0)
       issues.push("Aucune dépense retenue. Vérifiez vos paiements et le plafond.");
     if (a.p.taxed && a.confirmed && a.secure && a.advantage.expired)
-      issues.push(euro(a.advantage.expired) + " de réduction expirent.");
+      issues.push("Réduction perdue de " + euro(a.advantage.expired) + ".");
     if (!a.p.rent) issues.push("Loyer nul. Simulation hors avantage Malraux.");
     return issues.length ? `<div class="note">${issues.map(esc).join(" ")}</div>` : "";
   }
@@ -699,6 +788,7 @@
         ]
           .filter(Boolean)
           .join(" ") || "Achat";
+  startLesson();
   function curve(a) {
     const seq = a.series.slice(a.p.duration),
       max = Math.max(0, ...seq),
@@ -748,10 +838,10 @@
     ]);
     $("impact").textContent =
       a && p.taxed
-        ? `Malraux retenu sur ${p.years} ans · ${euro(a.saving)}`
+        ? `Réduction utilisée sur ${p.years} ans · ${euro(a.saving)}`
         : "Passez après impôt pour mesurer l’effet du dispositif.";
     $("irInfo").textContent = a?.core.ledger
-      ? `IR disponible · an 1  ${euro(home ? a.capacity[0] : p.ir)}  ·  TMI ${percent(a.inputs.fiscal.tmi)}`
+      ? `Impôt disponible avant Malraux · an 1  ${euro(home ? a.capacity[0] : p.ir)}  ·  Tranche marginale ${percent(a.inputs.fiscal.tmi)}`
       : p.taxed
         ? problem
         : "Mode avant impôt.";
@@ -777,10 +867,10 @@
     feeBreakdown();
     $("estimate").innerHTML = `<div class="preview">
     ${taxSwitch(p)}
-    <div class="mini"><span>${demo ? "Bordeaux · exemple" : "Estimation"} · ${p.years} ans</span><button data-focus="sortie" type="button">Horizon ↗</button></div>
+    <div class="mini"><span>${demo ? "Exemple fictif" : "Estimation"} · ${p.years} ans</span><button data-focus="sortie" type="button">Horizon ↗</button></div>
     ${
       a
-        ? `<span>${p.sell ? "Gain net si revente" : "Gain latent hors cession"}</span><strong>${sign(a.gain)}</strong>
+        ? `<span>${p.sell ? "Gain net à la revente" : "Gain latent hors cession"}</span><strong>${sign(a.gain)}</strong>
     <p>${p.taxed ? "Dont " + euro(a.saving) + " de réduction Malraux" : "Avant impôt · réduction exclue"}</p>
     ${curve(a)}
     <div class="trio"><span>Solde mensuel · an 1<b>${sign(a.cf_month)}</b></span><span>TRI investisseur<b>${percent(a.irr)}</b></span><span>Seuil depuis l’achat<b>${termText(a.be)}</b></span></div>
@@ -887,14 +977,14 @@
   const descriptor = (a) => `<p class="kicker">${esc(a.p.name || "Projet en cours")} · ${scope(a)}</p>`;
   function summary(a) {
     const p = a.p;
-    return `${descriptor(a)}<div class="panorama"><span>${p.sell ? "Gain net si revente" : "Gain latent hors cession"} à ${p.years} ans</span><strong>${sign(a.gain)}</strong>
- <span>${p.taxed ? "Dont " + euro(a.saving) + " de réduction Malraux utilisée" : "Avantage fiscal exclu"}</span></div>
+    return `${descriptor(a)}<div class="panorama"><span>${p.sell ? "Gain net à la revente" : "Gain latent hors cession"} à ${p.years} ans</span><strong>${sign(a.gain)}</strong>
+ <span>${p.taxed ? "Dont " + euro(a.saving) + " de réduction Réduction utiliséee" : "Avantage fiscal exclu"}</span></div>
  ${notice(a)}
  ${stats([
    ["Apport", euro(p.equity)],
    ["Effort moyen / mois", euro(a.effort)],
    ["TRI investisseur", percent(a.irr)],
-   ["Gain hors réduction", sign(a.gainWithout)],
+   ["Gain net hors Malraux", sign(a.gainWithout)],
  ])}
  <div class="split">
  <section><p class="kicker">01 / Acquisition</p><h2>Combien investir ?</h2>${lines([
@@ -1048,9 +1138,9 @@
           pair("Solde mensuel · an 1", (r) => sign(r.cf_month)),
           pair("Effort maximal", (r) => euro(Math.max(0, -Math.min(...r.cf.slice(0, 12 * years))))),
           pair("Rendement brut sur coût", (r) => percent(r.gross_yield)),
-          pair("Gain hors réduction", (r) => sign(r.gainWithout ?? r.gain)),
-          pair("Réduction Malraux", (r) => (after && r.p ? sign(r.saving) : "—")),
-          pair("Gain net", (r) => sign(r.gain)),
+          pair("Gain net hors Malraux", (r) => sign(r.gainWithout ?? r.gain)),
+          pair("Réduction utilisée", (r) => (after && r.p ? sign(r.saving) : "—")),
+          pair("Gain net à la revente", (r) => sign(r.gain)),
           pair("TRI investisseur", (r) => percent(r.irr)),
           pair("Seuil sur la détention", (r) => termText(r.be <= years * 12 ? r.be : null)),
           ["Patrimoine final", ...budgets.map((x) => euro(x.wealth))],
@@ -1067,7 +1157,7 @@
           pair("Charges récurrentes", (r) =>
             euro(Finance.sum((r.core || r).opex_series.slice(0, 12 * years))),
           ),
-          pair("IR locatif et PS", (r) =>
+          pair("Impôt locatif et prélèvements sociaux", (r) =>
             after ? sign(Finance.sum((r.core || r).taxes.slice(0, 12 * years))) : "—",
           ),
           pair("Valeur de revente", (r) => euro(r.value)),
@@ -1160,7 +1250,7 @@
     show(
       "Documents",
       `<p>Guide client et exports de la simulation en cours.</p>
-<div class="library"><a href="./ROMEO-Client.pdf?v=27.0.0" target="_blank" rel="noopener">Guide Malraux · 4 pages PDF ↗</a>
+<div class="library"><a href="./ROMEO-Client.pdf?v=28.0.0" target="_blank" rel="noopener">Guide Malraux · 4 pages PDF ↗</a>
 <button data-action="print">Imprimer la synthèse · PDF</button>
 <button data-action="cash">Flux annuels · CSV</button>
 <button data-action="json">Dossier privé · JSON</button></div>
@@ -1217,7 +1307,7 @@
       );
       download(
         "ROMEO-flux.csv",
-        "\ufeffAnnée;Loyers;Charges;Crédit;IR et PS;Malraux reçu;Solde;Dette finale\r\n" +
+        "\ufeffAnnée;Loyers;Charges;Crédit;Impôt locatif et prélèvements sociaux;Économie d’impôt encaissée;Solde;Dette finale\r\n" +
           rows.join("\r\n"),
         "text/csv;charset=utf-8",
       );
@@ -1251,7 +1341,7 @@
       ["Capital remboursé", avg(-total(c.principal_series))],
       ["Intérêts", avg(-total(c.interest_series))],
       ["Assurance", avg(-total(c.insurance_series))],
-      ["IR et prélèvements sociaux", a.p.taxed ? avg(-r.incomeTax) : "Exclus"],
+      ["Impôt sur le revenu et prélèvements sociaux", a.p.taxed ? avg(-r.incomeTax) : "Exclus"],
       ["Réduction Malraux", a.p.taxed ? avg(r.saving) : "Exclue"],
       ["Solde mensuel moyen", avg(r.net)],
     ];
@@ -1281,11 +1371,11 @@
     return (
       lines([
         ["Périmètre", labelPlan[p.plan]],
-        ["Paiements retenus", euro(a.advantage.base)],
+        ["Dépenses éligibles retenues", euro(a.advantage.base)],
         ["Réduction théorique", a.confirmed ? euro(a.advantage.right) : "À vérifier"],
-        ["Utilisée", p.taxed ? euro(a.saving) : "Exclue"],
-        ["Gain net hors réduction", sign(a.gainWithout)],
-        ["Gain du projet", sign(a.gain)],
+        ["Réduction utilisée", p.taxed ? euro(a.saving) : "Exclue"],
+        ["Gain net hors Malraux", sign(a.gainWithout)],
+        [p.sell ? "Gain net à la revente" : "Gain latent", sign(a.gain)],
       ]) +
       `<p class="hint">Même chantier et même fiscalité locative, seule la réduction est isolée. ${a.secure ? "" : "La vente anticipée exclut le bénéfice de la réduction."}</p>`
     );
@@ -1387,7 +1477,7 @@
             ["Dette restante", sign(-a.remaining)],
             [p.sell ? "Produit de cession" : "Valeur nette conservée", euro(a.exit)],
             ["Flux cumulés hors réduction", sign(Finance.sum(a.cf) - a.saving)],
-            ["Malraux utilisé", sign(a.saving)],
+            ["Réduction utilisée", sign(a.saving)],
             ["Apport", sign(-p.equity)],
             ["Gain net", sign(a.gain)],
           ]),
@@ -1399,8 +1489,8 @@
           "Votre épargne mensuelle",
           p.salary
             ? lines([
-                ["Revenus avant IR", euro(p.salary)],
-                ["IR hors projet", sign(-h.tax_income)],
+                ["Revenus avant impôt", euro(p.salary)],
+                ["Impôt sur le revenu hors projet", sign(-h.tax_income)],
                 ["Logement", sign(-h.housing)],
                 ["Vie courante et crédits", sign(-p.living - p.other_loans)],
                 ["Épargne avant achat", sign(h.savings_before)],
@@ -1421,14 +1511,14 @@
   function overview(a) {
     const p = a.p,
       [title, body] = reading(a);
-    return `<div class="resultHero"><div><p class="kicker">${p.sell ? "Gain si revente" : "Gain latent hors cession"} · ${p.years} ans</p><strong>${sign(a.gain)}</strong>
+    return `<div class="resultHero"><div><p class="kicker">${p.sell ? "Gain net à la revente" : "Gain latent hors cession"} · ${p.years} ans</p><strong>${sign(a.gain)}</strong>
     <p>${a.be === null ? "Seuil non atteint sur cet horizon." : "Première revente sans perte après " + termText(a.be) + "."}</p>
-    <p>${p.taxed ? `Malraux inclus · ${euro(a.saving)}` : "Réduction exclue avant impôt"}</p></div>${curve(a)}</div>
+    <p>${p.taxed ? `Réduction utilisée · ${euro(a.saving)}` : "Réduction exclue avant impôt"}</p></div>${curve(a)}</div>
     <div class="reading"><h3>${title}</h3><span>${body}</span></div>
     ${stats([
       ["Effort mensuel · an 1", euro(Math.max(0, -a.cf_month))],
       ["TRI investisseur", percent(a.irr)],
-      ["Gain hors réduction", sign(a.gainWithout)],
+      ["Gain net hors Malraux", sign(a.gainWithout)],
       ["Épargne / mois · an 1", p.salary ? sign(a.personal.savings_after) : "—"],
     ])}
     ${tabs26("question", ["Coût", "Effort mensuel", "Gain à " + p.years + " ans", "Budget", "Malraux"], question)}
@@ -1469,8 +1559,8 @@
         "Loyers",
         "Charges et travaux",
         "Prêt",
-        "IR et PS",
-        "Malraux reçu",
+        "Impôt locatif et prélèvements sociaux",
+        "Économie d’impôt encaissée",
         "Solde",
         "Dette restante",
       ],
@@ -1481,11 +1571,20 @@
     )}
     <p class="hint">Entrées et sorties présentées en montants positifs, hors cession. Les soldes incluent les versements Malraux.</p>`;
     if (chapterIndex === 2)
-      section = `<h2>Réduction et reports</h2>${fiscalPanel(a)}${notice(a)}
+      section = `${p.taxed && p.sell && a.secure && a.confirmed ? perspectives(p) : ""}<h2>Réduction et reports</h2>${fiscalPanel(a)}${notice(a)}
     ${
       p.taxed && a.confirmed && a.secure
         ? table(
-            ["Année", "Paiement", "Assiette", "Droit", "IR disponible", "Utilisé", "Report", "Expiré"],
+            [
+              "Année",
+              "Paiement",
+              "Dépenses retenues",
+              "Réduction théorique",
+              "Impôt disponible avant Malraux",
+              "Réduction utilisée",
+              "Réduction reportée",
+              "Réduction perdue",
+            ],
             a.advantage.rows.map((r, i) => [
               p.year + i,
               ...[
@@ -1504,7 +1603,7 @@
     ${
       c.ledger
         ? `<h3>Revenus fonciers</h3>${table(
-            ["Année", "Régime", "Base", "Écart d’IR", "Prélèvements", "Déficits reportés"],
+            ["Année", "Régime", "Base", "Écart d’impôt sur le revenu", "Prélèvements", "Déficits reportés"],
             c.ledger.rows
               .slice(0, p.years)
               .map((r, i) => [
@@ -1518,7 +1617,7 @@
     if (chapterIndex === 3)
       section = `<h2>Potentiel de revente</h2>
     ${table(
-      ["Date", "Valeur", "Dette", "Gain sans réduction", "Gain du scénario"],
+      ["Date", "Valeur", "Dette", "Gain net hors Malraux", "Gain du scénario"],
       a.rows.map((r, i) => {
         const t = 12 * (i + 1);
         return [
@@ -1542,7 +1641,7 @@
     }
     return `${stats([
       ["Gain net", sign(a.gain)],
-      ["Malraux utilisé", p.taxed ? euro(a.saving) : "Exclu"],
+      ["Réduction utilisée", p.taxed ? euro(a.saving) : "Exclu"],
       ["Effort maximal", euro(a.peak)],
       ["TRI investisseur", percent(a.irr)],
     ])}

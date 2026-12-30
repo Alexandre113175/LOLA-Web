@@ -16,17 +16,17 @@
     />
     <link rel="icon" href="data:," />
     <link rel="preload" as="image" href="./venise.webp" />
-    <link rel="stylesheet" href="./romeo.css?v=27.0.0" />
-    <script defer src="./fiscality.js?v=27.0.0"></script>
-    <script defer src="./finance.js?v=27.0.0"></script>
-    <script defer src="./storage.js?v=27.0.0"></script>
-    <script defer src="./villa.js?v=27.0.0"></script>
-    <script defer src="./tools.js?v=27.0.0"></script>
-    <script defer src="./market.js?v=27.0.0"></script>
-    <script defer src="./notaire.js?v=27.0.0"></script>
-    <script defer src="./secteur.js?v=27.0.0"></script>
-    <script defer src="./malraux.js?v=27.0.0"></script>
-    <script defer src="./romeo.js?v=27.0.0"></script>
+    <link rel="stylesheet" href="./romeo.css?v=28.0.0" />
+    <script defer src="./fiscality.js?v=28.0.0"></script>
+    <script defer src="./finance.js?v=28.0.0"></script>
+    <script defer src="./storage.js?v=28.0.0"></script>
+    <script defer src="./villa.js?v=28.0.0"></script>
+    <script defer src="./tools.js?v=28.0.0"></script>
+    <script defer src="./market.js?v=28.0.0"></script>
+    <script defer src="./notaire.js?v=28.0.0"></script>
+    <script defer src="./secteur.js?v=28.0.0"></script>
+    <script defer src="./malraux.js?v=28.0.0"></script>
+    <script defer src="./romeo.js?v=28.0.0"></script>
     <style>
       @media (prefers-reduced-motion: reduce) {
         @view-transition {
@@ -90,21 +90,24 @@
             <p class="kicker">ROMÉO <span>/</span> Le dispositif Malraux</p>
             <h1>Restaurer le patrimoine.<br /><em>Réduire son impôt.</em></h1>
             <p>
-              Vous financez la restauration complète d’un immeuble dans un secteur protégé. En échange d’une
-              location non meublée pendant au moins neuf ans, certaines dépenses peuvent réduire votre impôt
-              sur le revenu.
+              Vous financez la restauration d’un immeuble dans un secteur protégé et vous louez votre
+              logement nu. Une partie des dépenses peut réduire l’impôt sur le revenu de votre foyer.
             </p>
             <div class="bookActions">
               <a class="primary" href="#malraux/principe"
                 >Comprendre le Malraux <span aria-hidden="true">↓</span></a
-              ><a href="#malraux/simuler">Simuler mon projet →</a>
+              ><a href="#malraux/simuler">Tester ma situation →</a>
             </div>
           </div>
         </div>
         <div class="wrap">
           <section id="principe" class="opening" tabindex="-1">
-            <p class="kicker">01 <span>/</span> Le principe</p>
-            <h2>Comment ça fonctionne ?</h2>
+            <p class="kicker">01 / Le principe</p>
+            <h2>À qui s’adresse le Malraux ?</h2>
+            <p class="intro28">
+              Vous êtes un particulier domicilié fiscalement en France. Vous souhaitez investir dans
+              l’ancien et louer dans la durée. ROMÉO étudie l’achat en direct d’un logement.
+            </p>
             <div class="plates">
               <div>
                 <svg viewBox="0 0 116 96" aria-hidden="true">
@@ -151,8 +154,25 @@
                 </div>
               </div>
             </div>
-            <div class="insight">
-              La réduction concerne les travaux éligibles. <em>Le prix des murs est exclu.</em>
+            <div class="landmarks28">
+              <div><strong>22 ou 30 %</strong><span>des dépenses éligibles</span></div>
+              <div><strong>400 000 €</strong><span>de dépenses au maximum sur quatre ans</span></div>
+              <div><strong>9 ans</strong><span>de location au minimum</span></div>
+            </div>
+            <p class="sub28">
+              À 30 %, la réduction théorique peut atteindre 120 000 €. L’économie réelle dépend de l’impôt
+              de votre foyer.
+            </p>
+            <div class="story28">
+              <div>
+                <p class="kicker">Étude de cas · Exemple fictif</p>
+                <h2>Alexandre investit à Bordeaux.</h2>
+                <p>
+                  Il achète un appartement dans un immeuble à restaurer. Son foyer dispose de 15 000 €
+                  d’impôt par an avant Malraux. Combien peut-il économiser ?
+                </p>
+              </div>
+              <div id="storyNumbers"></div>
             </div>
           </section>
           <div class="reader">
@@ -163,12 +183,13 @@
               </button>
               <div id="menu">
                 <a href="#malraux/principe">Le principe</a><a href="#malraux/bien">Le bien</a
-                ><a href="#malraux/impot">La réduction</a><a href="#malraux/bail">Les engagements</a
-                ><a href="#malraux/decision">Votre situation</a><a href="#malraux/simuler">Simuler</a
+                ><a href="#malraux/fiscalite">L’impôt concerné</a><a href="#malraux/impot">Le calcul</a
+                ><a href="#malraux/report">Le calendrier fiscal</a><a href="#malraux/bail">La location</a
+                ><a href="#malraux/decision">Le résultat</a><a href="#malraux/simuler">Mon estimation</a
                 ><a href="#malraux/questions">Questions fréquentes</a
                 ><a href="#malraux/sources">Sources officielles</a>
               </div>
-              <a class="downloadGuide" href="./ROMEO-Client.pdf?v=27.0.0" target="_blank" rel="noopener"
+              <a class="downloadGuide" href="./ROMEO-Client.pdf?v=28.0.0" target="_blank" rel="noopener"
                 >Guide client · PDF ↗</a
               >
             </aside>
@@ -177,8 +198,8 @@
                 <p class="kicker">02 <span>/</span> Le bien</p>
                 <h2>Comment vérifier mon immeuble ?</h2>
                 <p class="intro">
-                  Vous achetez en direct et votre domicile fiscal est en France ? Avant de compter sur une
-                  réduction, vérifiez ces trois points. Une adresse en centre historique ne suffit pas.
+                  Une adresse en centre historique ne suffit pas. Vérifiez la parcelle, le chantier et les
+                  autorisations.
                 </p>
                 <div class="proofList">
                   <div>
@@ -224,6 +245,11 @@
                 <p>
                   Un doute ? Gardez « À confirmer » dans votre projet. ROMÉO n’appliquera aucune réduction.
                 </p>
+                <div class="thread28">
+                  <b>Alexandre · Bordeaux</b>Dans cet exemple, un plan de sauvegarde et de mise en valeur
+                  approuvé couvre sa parcelle. La restauration complète est autorisée. Nous retenons donc 30
+                  %.
+                </div>
                 <button class="inlineAction" id="verifyOpen">Préparer ma demande à la mairie →</button>
                 <div id="verification" hidden>
                   <h3>Préparer le dossier</h3>
@@ -328,127 +354,129 @@
                   <a class="inlineAction" data-ref="0">Périmètre et travaux · BOFiP ↗</a>
                 </div>
               </article>
-              <article id="impot" tabindex="-1">
-                <p class="kicker">03 <span>/</span> La réduction</p>
-                <h2>Combien puis-je économiser ?</h2>
+              <article id="fiscalite" tabindex="-1">
+                <p class="kicker">03 / Le foyer fiscal</p>
+                <h2>Quel impôt va baisser ?</h2>
                 <p class="intro">
-                  Le Malraux réduit directement l’impôt sur le revenu à payer. Une déduction, elle, diminue
-                  le revenu sur lequel l’impôt est calculé.
+                  Le Malraux réduit directement l’impôt sur le revenu de votre foyer. Il peut donc réduire
+                  l’impôt dû sur vos salaires ou votre retraite, même si vous ne percevez encore aucun
+                  loyer.
                 </p>
-                <section class="atelier">
-                  <div class="exampleHead">
-                    <h3>Bordeaux</h3>
-                    <button type="button" class="quiet" id="resetGuide">Réinitialiser</button>
-                  </div>
-                  <p class="caption">Exemple fictif modifiable · hors frais et financement</p>
-                  <div class="grid">
-                    <label
-                      >Prix des murs (€)<input
-                        id="walls"
-                        type="number"
-                        min="0"
-                        max="100000000"
-                        inputmode="numeric"
-                        value="140000"
-                    /></label>
-                    <label
-                      >Travaux éligibles nets (€)<input
-                        id="amount"
-                        type="number"
-                        min="0"
-                        max="100000000"
-                        inputmode="numeric"
-                        value="180000"
-                    /></label>
-                  </div>
-                  <div id="split27"></div>
-                  <h3>De la dépense à l’économie d’impôt</h3>
-                  <div class="grid">
-                    <label
-                      >Taux du secteur<select id="rate">
-                        <option value="30">30 % · sauvegarde</option>
-                        <option value="22">22 % · valorisation ou utilité publique</option>
-                        <option value="both">Je ne sais pas encore</option>
-                      </select></label
-                    >
-                    <label
-                      >Impôt disponible par an (€)<input
-                        type="number"
-                        id="capacity"
-                        min="0"
-                        max="100000000"
-                        inputmode="numeric"
-                        value="10000"
-                    /></label>
-                  </div>
-                  <p class="caption">
-                    L’impôt du foyer avec ce bien, après les autres réductions et avant les crédits d’impôt.
-                    Ce n’est ni le prélèvement à la source ni le solde de votre avis.
-                  </p>
-                  <p class="caption">
-                    <button id="income27" class="quiet">Je ne connais pas mon impôt →</button>
-                  </p>
-                  <div id="right27"></div>
-                  <h3>Quand payez-vous les travaux ?</h3>
-                  <div class="choose" role="group" aria-label="Calendrier des paiements">
-                    <button data-parts="1" aria-pressed="false">Sur un an</button
-                    ><button data-parts="2" aria-pressed="true">Sur deux ans</button>
-                  </div>
-                  <p id="distribution" class="caption"></p>
-                  <div id="example" aria-live="polite"></div>
+                <div class="equation28">
+                  <span>Impôt du foyer<b>15 000 €</b></span
+                  ><i>−</i><span>Réduction utilisée<b>15 000 €</b></span
+                  ><i>=</i><span>Impôt restant<b>0 €</b></span>
+                </div>
+                <p class="thread28">
+                  <b>Alexandre · Première année</b>Son foyer utilise 15 000 € de réduction cette année. Les
+                  prélèvements sociaux, la taxe foncière, l’impôt sur la fortune immobilière et la taxe
+                  d’habitation sur les résidences secondaires ne diminuent pas.
+                </p>
+                <details>
+                  <summary>Déduction, réduction ou crédit d’impôt ?</summary>
+                  <dl class="lex28">
+                    <dt>Déduction</dt>
+                    <dd>Elle diminue le revenu imposable avant le calcul de l’impôt.</dd>
+                    <dt>Réduction</dt>
+                    <dd>
+                      Elle diminue l’impôt calculé. Le Malraux permet de reporter le surplus pendant une
+                      durée limitée.
+                    </dd>
+                    <dt>Crédit d’impôt</dt>
+                    <dd>
+                      Le surplus peut être remboursé. Le Malraux ne donne pas droit à ce remboursement.
+                    </dd>
+                  </dl>
+                </details>
+                <details>
+                  <summary>Et si l’impôt a déjà été prélevé sur mon salaire ?</summary>
                   <p>
-                    Si votre impôt ne suffit pas, chaque réduction peut encore servir pendant les trois
-                    années suivantes. Au-delà, le solde est perdu. Il n’est pas remboursé.
+                    Le prélèvement à la source est une avance. L’administration compare ce que vous avez
+                    versé à l’impôt définitif. Elle peut vous rendre un trop-perçu. La part inutilisée de la
+                    réduction Malraux, elle, ne vous est pas versée.
                   </p>
-                  <p class="caption">
-                    L’année indiquée est celle des revenus imposés. Dans la trésorerie du projet, ROMÉO
-                    place l’économie en juillet de l’année suivante par convention.
-                  </p>
-                  <div id="example-table"></div>
-                  <details>
-                    <summary>Voir le calcul année par année</summary>
-                    <div id="schedule27"></div>
-                  </details>
-                </section>
-                <h3>Deux délais à distinguer</h3>
-                <p>
-                  <b>Pour payer les travaux.</b> Le plafond de 400 000 € concerne les dépenses éligibles,
-                  aides déduites. En principe, la période commence au permis ou à la fin du délai
-                  d’opposition à la déclaration préalable et finit le 31 décembre de la troisième année
-                  suivante.
+                </details>
+              </article>
+              <article id="impot" tabindex="-1">
+                <p class="kicker">04 / Le calcul</p>
+                <h2>Sur quelle somme appliquer les 30 % ?</h2>
+                <p class="intro">
+                  Alexandre paie 320 000 € hors frais. Seuls ses travaux éligibles entrent dans le calcul.
                 </p>
-                <p>
-                  <b>Pour utiliser la réduction.</b> Chaque année de paiement a son propre délai. Un
-                  paiement de 2027 peut réduire l’impôt sur les revenus de 2027 à 2030. Un paiement de 2028
-                  ouvre une nouvelle période jusqu’en 2031.
-                </p>
-                <div
-                  class="vintages"
-                  aria-label="Exemple si les dépenses sont réparties sur les quatre années possibles"
-                >
-                  <p class="caption">Pour une autorisation en 2027 · années possibles d’imputation</p>
-                  <div aria-hidden="true">
-                    <span>2027</span><span>2028</span><span>2029</span><span>2030</span><span>2031</span
-                    ><span>2032</span><span>2033</span>
-                  </div>
-                  <div>
-                    <b style="grid-column: 1/5">2027 – 2030</b><b style="grid-column: 2/6">2028 – 2031</b
-                    ><b style="grid-column: 3/7">2029 – 2032</b><b style="grid-column: 4/8">2030 – 2033</b>
+                <div class="allocation28">
+                  <div class="bar27" aria-hidden="true"><i style="width: 43.75%"></i></div>
+                  <div class="barNames">
+                    <span>Prix d’achat exclu<b>140 000 €</b></span
+                    ><span>Travaux éligibles<b>180 000 €</b></span>
                   </div>
                 </div>
-                <p class="caption">
-                  Les paiements doivent être admissibles et justifiés. Un simple appel de fonds ne suffit
-                  pas. Le prix des murs et les intérêts d’emprunt sont exclus. Les mêmes travaux ne peuvent
-                  pas aussi être déduits des loyers.
+                <div class="result28">
+                  <span>180 000 € × 30 %</span><strong>54 000 €</strong><span>de réduction théorique</span>
+                </div>
+                <p>
+                  Le taux de 30 % dépend du secteur. La tranche d’imposition d’Alexandre n’intervient pas
+                  dans cette multiplication.
                 </p>
-                <a class="inlineAction" data-ref="2">Calcul et reports · BOFiP ↗</a>
+                <details>
+                  <summary>Quelles dépenses compter ?</summary>
+                  <p>
+                    Retenez votre part des dépenses admissibles réellement payées, après déduction des
+                    aides. Certaines dépenses de réparation, d’entretien ou d’amélioration peuvent être
+                    éligibles. Demandez un décompte détaillé.
+                  </p>
+                  <p>
+                    Le prix d’achat et les intérêts d’emprunt sont exclus du calcul. Les mêmes dépenses ne
+                    peuvent pas aussi être déduites des revenus fonciers.
+                  </p>
+                  <a class="inlineAction" data-ref="0">Liste et conditions · BOFiP ↗</a>
+                </details>
               </article>
+              <article id="report" tabindex="-1">
+                <p class="kicker">05 / Le calendrier fiscal</p>
+                <h2>Quand l’économie devient-elle réelle ?</h2>
+                <p class="intro">
+                  Alexandre paie ses travaux en 2027. Il utilise d’abord 15 000 €. Il peut reporter les 39
+                  000 € restants sur les trois années suivantes.
+                </p>
+                <div id="storyYears"></div>
+                <p class="caption">
+                  Les années indiquées sont celles des revenus. Le simulateur place l’économie en trésorerie
+                  en juillet de l’année suivante, par convention.
+                </p>
+                <h3>Et si son impôt baisse ?</h3>
+                <p>
+                  Avec 10 000 € d’impôt disponible par an, Alexandre utilise 40 000 € en quatre ans. Les 14
+                  000 € restants sont perdus. Pour utiliser la totalité, il lui faut au moins 13 500 € par
+                  an à impôt constant.
+                </p>
+                <details>
+                  <summary>Comparer cinq niveaux d’impôt</summary>
+                  <div id="brackets28"></div>
+                </details>
+                <details>
+                  <summary>Quatre ans pour payer ou trois ans pour reporter ?</summary>
+                  <p>
+                    <b>Payer les dépenses.</b> Le plafond de 400 000 € s’applique à l’ensemble de la
+                    période. En principe, elle commence à la délivrance du permis ou à la fin du délai
+                    d’opposition à la déclaration préalable. Elle se termine le 31 décembre de la troisième
+                    année suivante.
+                  </p>
+                  <p>
+                    <b>Utiliser la réduction.</b> Chaque année de paiement ouvre son propre délai. Un
+                    paiement en 2027 peut réduire l’impôt de 2027 à 2030. Un paiement en 2028 ouvre une
+                    période jusqu’en 2031. Les reports les plus anciens passent en premier.
+                  </p>
+                  <p>Le calendrier doit correspondre au chantier et aux paiements admissibles justifiés.</p>
+                  <a class="inlineAction" data-ref="2">Calcul et reports · BOFiP ↗</a>
+                </details>
+              </article>
+
               <article id="bail" tabindex="-1">
-                <p class="kicker">04 <span>/</span> Les engagements</p>
+                <p class="kicker">06 <span>/</span> Les engagements</p>
                 <h2>Quand pourrai-je revendre ?</h2>
                 <p class="intro">
-                  Les neuf ans démarrent au premier bail. À Bordeaux, cela représente dix ans et sept mois
-                  depuis l’achat.
+                  Les neuf ans démarrent au premier bail. Pour Alexandre, cela représente dix ans et sept
+                  mois depuis l’achat.
                 </p>
                 <ol class="dates27">
                   <li>
@@ -495,68 +523,172 @@
                 </div>
               </article>
               <article id="decision" tabindex="-1">
-                <p class="kicker">05 <span>/</span> Votre situation</p>
-                <h2>Est-ce intéressant pour moi ?</h2>
+                <p class="kicker">07 / La décision</p>
+                <h2>Que gagne Alexandre au bout de 15 ans ?</h2>
                 <p class="intro">
-                  Une économie d’impôt ne mesure pas ce que vous gagnez. Voici ce qu’il reste à la revente,
-                  une fois les frais, le crédit et la fiscalité pris en compte.
+                  Reprenons ses 15 000 € d’impôt annuel. Alexandre utilise les 54 000 € de réduction. Il
+                  doit aussi payer les frais, le crédit et les charges.
                 </p>
                 <div class="case27">
-                  <p class="kicker">Bordeaux · revente à 15 ans</p>
+                  <p class="kicker">Bordeaux · Revente à 15 ans</p>
                   <div id="net27"></div>
                 </div>
                 <p id="reading27"></p>
-                <p class="caption">
-                  Le calcul reprend les montants du guide. Valeur à livraison fixe de 315 000 €, apport de
-                  65 000 €, frais initiaux de 13 500 €, prêt à 3,5 % sur 20 ans, location à 1 250 €/mois.
-                  Ajustez ces hypothèses dans Projet.
-                </p>
-                <h3>Trois questions avant de vous engager</h3>
-                <div class="proofList">
-                  <div>
-                    <b>Votre impôt</b
-                    ><span
-                      >Restera-t-il suffisant si vos revenus baissent ou si vous partez à la retraite
-                      ?</span
-                    >
-                  </div>
-                  <div>
-                    <b>Votre trésorerie</b
-                    ><span id="cash27">Pouvez-vous payer le prêt sans loyer pendant le chantier ?</span>
-                  </div>
-                  <div>
-                    <b>Votre horizon</b
-                    ><span
-                      >Pouvez-vous conserver le bien pendant les travaux puis neuf ans de location ?</span
-                    >
-                  </div>
-                </div>
+                <div id="views28"></div>
+                <details>
+                  <summary>Quatre questions avant de s’engager</summary>
+                  <dl class="lex28">
+                    <dt>Ai-je les moyens d’acheter ?</dt>
+                    <dd>
+                      Comparez l’apport à votre épargne disponible. Gardez une réserve après la signature.
+                    </dd>
+                    <dt>Puis-je tenir jusqu’au premier loyer ?</dt>
+                    <dd>
+                      Comparez le besoin maximal de trésorerie à ce que vous pouvez verser chaque mois.
+                    </dd>
+                    <dt>Mon impôt restera-t-il suffisant ?</dt>
+                    <dd>Testez une baisse de revenus avant de compter sur la totalité de la réduction.</dd>
+                    <dt>Le rendement me convient-il ?</dt>
+                    <dd>
+                      Comparez le taux de rendement interne (TRI) à votre objectif. Il tient compte de
+                      l’apport, des flux mensuels et de la vente.
+                    </dd>
+                  </dl>
+                </details>
+                <details>
+                  <summary>Vérifier le financement et les hypothèses</summary>
+                  <p>
+                    Le coût total de 333 500 € inclut 13 500 € de frais. Alexandre apporte 65 000 €. Il
+                    emprunte 268 500 € sur 20 ans à 3,5 % hors assurance. Il attend 19 mois avant le premier
+                    loyer.
+                  </p>
+                  <p>
+                    Loyer mensuel de 1 250 €. Charges de 260 € par mois en location. Valeur du bien restauré
+                    de 315 000 €, stable jusqu’à la vente. Frais de vente de 5 %. Tranche marginale de 30 %.
+                    Montants nominaux à droit constant.
+                  </p>
+                </details>
+                <button class="inlineAction" id="take27">Ouvrir l’exemple dans Projet →</button>
               </article>
               <article id="simuler" tabindex="-1">
-                <p class="kicker">06 <span>/</span> Passer au projet</p>
-                <h2>Quelle étude souhaitez-vous faire ?</h2>
-                <p>
-                  ROMÉO simule l’achat en direct par un particulier domicilié fiscalement en France, pour
-                  louer un logement non meublé.
+                <p class="kicker">À vous / Estimation rapide</p>
+                <h2>Combien pourriez-vous utiliser ?</h2>
+                <p class="intro">
+                  Remplacez les chiffres d’Alexandre par les vôtres. Votre projet reste inchangé tant que
+                  vous ne confirmez pas le transfert.
                 </p>
+                <section class="atelier">
+                  <div class="exampleHead">
+                    <h3>Votre estimation</h3>
+                    <button class="quiet" id="resetGuide">Réinitialiser</button>
+                  </div>
+                  <div class="grid">
+                    <label
+                      >Dépenses éligibles nettes (€)<input
+                        type="number"
+                        id="amount"
+                        min="0"
+                        max="100000000"
+                        inputmode="numeric"
+                    /></label>
+                    <label
+                      >Taux du secteur<select id="rate">
+                        <option value="30">30 % · sauvegarde</option>
+                        <option value="22">22 % · valorisation</option>
+                        <option value="dup">22 % · utilité publique</option>
+                        <option value="both">À confirmer · voir les deux</option>
+                      </select></label
+                    >
+                  </div>
+                  <label
+                    >Impôt disponible avant Malraux (€/an)<input
+                      type="number"
+                      id="capacity"
+                      min="0"
+                      max="100000000"
+                      inputmode="numeric"
+                      aria-describedby="irHint28"
+                  /></label>
+                  <p class="caption" id="irHint28">
+                    Impôt sur le revenu du foyer avec ce bien, après les autres réductions et avant crédits
+                    d’impôt. Écartez le prélèvement à la source et le solde de l’avis.
+                  </p>
+                  <details id="helper28">
+                    <summary>Estimer mon impôt à partir de mes salaires</summary>
+                    <div class="grid">
+                      <label
+                        >Situation<select id="family28">
+                          <option value="single">Personne seule</option>
+                          <option value="couple">Couple imposé ensemble</option>
+                        </select></label
+                      >
+                      <label
+                        >Enfants à charge exclusive<input
+                          type="number"
+                          min="0"
+                          max="20"
+                          id="kids28"
+                          value="0"
+                          inputmode="numeric"
+                      /></label>
+                      <label
+                        >Salaire net imposable (€/an)<input
+                          type="number"
+                          id="wage28"
+                          min="0"
+                          inputmode="numeric"
+                      /></label>
+                      <label id="spouse28" hidden
+                        >Conjoint (€/an)<input type="number" id="partner28" min="0" inputmode="numeric"
+                      /></label>
+                    </div>
+                    <p class="caption">
+                      Première estimation sur salaires seuls, avant le projet. Barème 2026 sur les revenus
+                      2025, frais forfaitaires. Hors garde alternée, parent isolé, autres revenus et
+                      avantages fiscaux.
+                    </p>
+                    <p id="incomeResult28" role="status"></p>
+                    <button id="apply28" class="outline" disabled>Utiliser cette estimation</button>
+                    <button id="income27" class="quiet">Calcul complet dans Projet →</button>
+                  </details>
+                  <h4>Paiement des travaux</h4>
+                  <div class="choose" role="group" aria-label="Calendrier des paiements">
+                    <button data-parts="1">En 2027</button><button data-parts="2">En 2027 et 2028</button>
+                  </div>
+                  <p class="caption" id="distribution"></p>
+                  <div id="example" aria-live="polite"></div>
+                  <details>
+                    <summary>Voir le détail et comparer les calendriers</summary>
+                    <div id="example-table"></div>
+                    <div id="schedule27"></div>
+                  </details>
+                  <p class="caption">
+                    Plafond de 400 000 € supposé disponible. Impôt annuel constant. Les paiements doivent
+                    suivre le chantier réel.
+                  </p>
+                  <div id="copyBox28" hidden>
+                    <label class="tick"
+                      ><input type="checkbox" id="copyIncome28" />Reprendre aussi le foyer et les salaires
+                      dans Projet</label
+                    >
+                    <p class="caption">
+                      Le calcul complet intégrera alors vos loyers. Il remplacera l’estimation annuelle
+                      fixe.
+                    </p>
+                  </div>
+                  <button id="prefill28" class="primary">Poursuivre dans Projet →</button>
+                  <p id="transfer27" class="caption"></p>
+                </section>
                 <div class="next27">
                   <button id="start27">
-                    <b>Étudier mon bien</b><span>Vérifier le chantier et renseigner mon foyer</span>
-                  </button>
-                  <button id="take27">
-                    <b>Utiliser ces hypothèses</b
-                    ><span id="transfer27">Ouvrir l’exemple de Bordeaux dans Projet</span>
+                    <b>Étudier mon bien</b><span>Revenir à ma saisie sans transférer ces montants</span>
                   </button>
                   <button id="compare27">
-                    <b>Comparer avec un bien LOLA</b
-                    ><span>Reprendre une simulation enregistrée sur ce navigateur</span>
+                    <b>Reprendre un bien LOLA</b><span>Copier les hypothèses d’un dossier enregistré</span>
                   </button>
                 </div>
-                <p class="caption">
-                  Le guide et votre dossier sont indépendants. Seule une reprise confirmée modifie le
-                  projet.
-                </p>
               </article>
+
               <article id="questions" tabindex="-1">
                 <h2>Questions fréquentes</h2>
                 <div id="faq"></div>
@@ -570,10 +702,17 @@
                 <div id="references"></div>
                 <p class="caption">
                   CGI, article 199 tervicies. Guide inspiré du cours de fiscalité immobilière de l’ESCP,
-                  séance 2, pages 100 et 101. Références de la V26 consultées le 29 décembre 2026.
+                  séance 2, pages 100 et 101. BOFiP, série IR-RICI-200, sections 10 à 40 consultées le 30
+                  décembre 2026. Vérifiez le droit applicable à la date de votre opération.
                 </p>
               </article>
             </div>
+            <aside id="bookmark28" aria-label="Rappel de l’exemple">
+              <p class="kicker">Bordeaux · Exemple</p>
+              <h3>Alexandre</h3>
+              <div id="sideStory"></div>
+              <a class="inlineAction" href="#malraux/simuler">Tester ma situation ↓</a>
+            </aside>
           </div>
         </div>
       </section>
@@ -588,9 +727,9 @@
       <section class="page wrap interior" id="comparer" hidden></section>
     </main>
     <footer class="wrap">
-      <span>Villa Candia · ROMÉO · V27</span
+      <span>Villa Candia · ROMÉO · V28</span
       ><a href="#malraux/sources">CGI, art. 199 tervicies · BOFiP, IR-RICI-200</a
-      ><a href="./ROMEO-Client.pdf?v=27.0.0" target="_blank" rel="noopener">Guide client PDF ↗</a>
+      ><a href="./ROMEO-Client.pdf?v=28.0.0" target="_blank" rel="noopener">Guide client PDF ↗</a>
       <a class="printedRef" data-ref="2">CGI, art. 199 tervicies · BOFiP, calcul de la réduction</a>
     </footer>
     <dialog id="drawer" aria-labelledby="caption">
@@ -603,7 +742,7 @@
     <div id="message" role="status"></div>
     <noscript
       >Activez JavaScript pour ouvrir le simulateur.
-      <a href="./ROMEO-Client.pdf?v=27.0.0">Lire le guide</a></noscript
+      <a href="./ROMEO-Client.pdf?v=28.0.0">Lire le guide</a></noscript
     >
   </body>
 </html>

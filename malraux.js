@@ -104,9 +104,9 @@ const Malraux = (() => {
       value: 315000,
       plan: "psmv",
       illustration: true,
-      p1: 100000,
-      p2: 80000,
-      ir: 10000,
+      p1: 180000,
+      p2: 0,
+      ir: 15000,
       tmi: 30,
     };
   }
