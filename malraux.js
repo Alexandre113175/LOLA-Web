@@ -79,6 +79,7 @@ const Malraux = (() => {
     change: 0,
     plan: "unknown",
     verified: false,
+    illustration: false,
     p1: 0,
     p2: 0,
     p3: 0,
@@ -102,7 +103,7 @@ const Malraux = (() => {
       chargeWork: 90,
       value: 315000,
       plan: "psmv",
-      verified: true,
+      illustration: true,
       p1: 100000,
       p2: 80000,
       ir: 10000,
@@ -155,6 +156,8 @@ const Malraux = (() => {
         boolKeys.every((k) => typeof p[k] === "boolean"),
       "Format de projet incompatible.",
     );
+    // L'exemple ne constitue jamais une déclaration de vérification personnelle.
+    if (p.illustration) p.verified = false;
     check(typeof p.dpe === "string" && /^[A-G]?$/.test(p.dpe), "DPE invalide.");
     check(
       ["A", "M"].includes(p.propertyType) &&
@@ -289,7 +292,7 @@ const Malraux = (() => {
       end = start + 108,
       secure = n >= end,
       taxRate = rates[p.plan];
-    const confirmed = taxRate > 0 && p.verified && p.rent > 0 && p.vacancy < 12;
+    const confirmed = taxRate > 0 && (p.verified || p.illustration) && p.rent > 0 && p.vacancy < 12;
     const home =
       p.incomeMode === "home" && p.wage !== null ? { ...pick(p, householdKeys), period: "annual" } : null;
     const fiscal =

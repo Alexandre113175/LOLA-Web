@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = Villa.esc;
-  const euro = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString("fr-FR") + " €" : "—");
+  const euro = (v) => (Number.isFinite(v) ? (Math.round(v) || 0).toLocaleString("fr-FR") + " €" : "—");
   const sign = (v) => (v >= 0.5 ? "+" : "") + euro(v);
   const percent = (v) =>
     Number.isFinite(v) ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " %" : "—";
@@ -12,9 +12,9 @@
   const labelPlan = {
     unknown: "À confirmer",
     none: "Hors dispositif",
-    psmv: "PSMV approuvé · 30 %",
-    pvap: "PVAP approuvé · 22 %",
-    dup: "DUP en SPR · 22 %",
+    psmv: "Plan de sauvegarde approuvé · 30 %",
+    pvap: "Plan de valorisation approuvé · 22 %",
+    dup: "Utilité publique en site protégé sans plan · 22 %",
   };
   const doc = "https://bofip.impots.gouv.fr/bofip/";
   const gpu = "https://www.geoportail-urbanisme.gouv.fr/";
@@ -163,27 +163,255 @@
       notify("Texte sélectionné. Choisissez Copier.");
     }
   };
-  function example() {
-    const paid = $("amount").valueAsNumber,
-      available = $("capacity").valueAsNumber;
-    $("example-table").innerHTML = "";
-    if (![paid, available].every((n) => Number.isFinite(n) && n >= 0 && n <= 1e8)) {
-      $("example").textContent = "Indiquez deux montants positifs ou nuls.";
+  // Le guide ne lit ni le brouillon ni le stockage. Il utilise le même calcul
+  // que Projet, avec un dossier pédagogique clairement identifié.
+  let parts = 2,
+    transfer = null;
+  const guideInputs = ["walls", "amount", "capacity", "rate"];
+  function guideExample() {
+    const base = Malraux.example();
+    const [walls, paid, available] = guideInputs.slice(0, 3).map((k) => $(k).valueAsNumber);
+    const rates = $("rate").value === "both" ? [22, 30] : [Number($("rate").value)];
+    transfer = null;
+    for (const id of [
+      "split27",
+      "right27",
+      "example",
+      "distribution",
+      "example-table",
+      "schedule27",
+      "net27",
+      "reading27",
+    ])
+      $(id).replaceChildren();
+    $("cash27").textContent = "Pouvez-vous payer le prêt sans loyer pendant le chantier ?";
+    $("take27").disabled = true;
+    $("transfer27").textContent = "Vérifiez les données de l’exemple.";
+    if (![paid, walls, available].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 1e8)) {
+      $("split27").textContent = $("net27").textContent =
+        "Renseignez trois montants en euros entiers, positifs ou nuls.";
       return;
     }
-    const r = Malraux.relief([paid], +$("rate").value, available);
-    $("example").innerHTML =
-      `<p class="kicker">Réduction utilisée</p><strong>${euro(r.used)}</strong>sur ${euro(r.right)} théoriques
- <div class="progress"><div style="width:${r.right ? (100 * r.used) / r.right : 0}%"></div></div>
- ${r.expired ? euro(r.expired) + " expirent après les trois années de report. Aucun remboursement du solde." : r.right ? "La réduction est intégralement utilisée." : "Aucune réduction à imputer."}
- ${paid > r.base ? "<p>Base plafonnée à 400 000 €.</p>" : ""}`;
-    $("example-table").innerHTML = table(
-      ["Année", "Utilisée", "Report", "Expirée"],
-      r.rows.map((v, i) => [i ? "N + " + i : "N · Paiement", euro(v.used), euro(v.carry), euro(v.expired)]),
-    );
+    const first = Math.round((paid * base.p1) / base.works);
+    const calendars = [[paid], [first, paid - first]];
+    const amounts = calendars[parts - 1];
+    const total = walls + paid;
+    const cases = rates.map((rate) => {
+      const all = calendars.map((c) => Malraux.relief(c, rate, available));
+      const r = all[parts - 1];
+      // Capacité annuelle constante minimale qui absorbe les droits arrondis.
+      let lo = 0,
+        hi = r.right;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (Malraux.relief(amounts, rate, mid).expired > 0) lo = mid + 1;
+        else hi = mid;
+      }
+      return { rate, all, r, threshold: lo };
+    });
+    const main = cases[0].r;
+    $("split27").innerHTML =
+      `<div class="bar27" aria-hidden="true"><i style="width:${total ? (100 * walls) / total : 0}%"></i></div><div class="barNames"><span>Murs exclus</span><span>Travaux</span></div>${lines([["Total hors frais", euro(total)]])}`;
+    $("right27").innerHTML =
+      cases
+        .map(
+          ({ r, rate }) =>
+            `<p>${euro(r.base)} retenus × ${rate} % ≈ <strong>${euro(r.right)}</strong> de réduction théorique.</p>`,
+        )
+        .join("") +
+      '<p class="caption">Plafond de dépenses de 400 000 € supposé intégralement disponible. Droits arrondis par année.</p>';
+    $("distribution").textContent =
+      parts === 1
+        ? `${euro(paid)} en 2027.`
+        : `${euro(first)} en 2027 et ${euro(paid - first)} en 2028. Même répartition que dans l’exemple de référence.`;
+    $("example").innerHTML = cases
+      .map(
+        ({ rate, r, threshold }) =>
+          `<section><span>Réduction utilisée à ${rate} %</span><strong>${euro(r.used)}</strong><span>${r.expired ? euro(r.expired) + " expirent." : "Aucun droit perdu."}</span><p>Pour tout utiliser avec ce calendrier, il faudrait au moins ${euro(threshold)} d’impôt disponible chaque année.</p></section>`,
+      )
+      .join("");
+    $("example-table").innerHTML =
+      table(
+        ["Réduction utilisée", "Un an", "Deux ans"],
+        cases.map(({ rate, all }) => [rate + " %", ...all.map((r) => euro(r.used))]),
+      ) +
+      '<p class="caption">La répartition des paiements peut prolonger la période d’utilisation. Elle dépend du chantier et des dépenses réellement payées.</p>';
+    $("schedule27").innerHTML = cases
+      .map(
+        ({ rate, r }) =>
+          `<h4>Imputation à ${rate} %</h4>${table(
+            ["Année", "Droit créé", "Utilisé", "Report", "Perdu"],
+            r.rows.map((v, i) => [base.year + i, ...[v.right, v.used, v.carry, v.expired].map(euro)]),
+          )}`,
+      )
+      .join("");
+    try {
+      const data = {
+        ...base,
+        price: walls,
+        works: paid,
+        p1: amounts[0],
+        p2: amounts[1] || 0,
+        ir: available,
+        plan: rates.length > 1 ? "unknown" : rates[0] === 30 ? "psmv" : "pvap",
+      };
+      const a = Malraux.project(data);
+      const scores = cases.map(({ rate, r }) => [
+        rates.length > 1 ? "Gain au taux de " + rate + " %" : "Gain net après réduction",
+        sign(a.gainWithout + r.used),
+      ]);
+      $("net27").innerHTML = lines([
+        ["Gain net hors réduction", sign(a.gainWithout)],
+        ...cases.map(({ rate, r }) => ["Réduction utilisée · " + rate + " %", sign(r.used)]),
+        ...scores,
+      ]);
+      $("reading27").textContent =
+        rates.length > 1
+          ? "Les deux hypothèses sont alternatives. Aucun taux ne sera retenu dans Projet sans choix du périmètre."
+          : a.gain < 0
+            ? "La réduction ne suffit pas à compenser la perte immobilière."
+            : a.gainWithout < 0
+              ? "Le projet ne devient positif qu’avec la réduction. Vérifiez le prix de revente et votre capacité à utiliser l’avantage."
+              : "Le résultat reste positif ou nul sans la réduction. Comparez aussi le rendement à votre objectif.";
+      $("cash27").textContent =
+        `Il faut couvrir ${euro(a.peak)} au mois le plus exigeant. Pouvez-vous payer le prêt pendant les ${a.start} mois sans loyer ?`;
+      $("take27").disabled = false;
+      $("transfer27").textContent =
+        `Bordeaux · ${euro(paid)} de travaux · ${rates.length > 1 ? "taux à confirmer" : euro(main.used) + " de réduction utilisée"}`;
+      transfer = data;
+    } catch (e) {
+      $("net27").textContent =
+        e.message +
+        " Le reste du scénario de Bordeaux est fixe. Pour ajuster l’apport, ouvrez votre projet.";
+    }
   }
-  $("impot").addEventListener("input", example);
-  example();
+  function splitPayments(count) {
+    parts = count;
+    document
+      .querySelectorAll("[data-parts]")
+      .forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.parts === count)));
+    guideExample();
+  }
+  $("resetGuide").onclick = () => {
+    const p = Malraux.example();
+    [p.price, p.works, p.ir, Malraux.rates[p.plan]].forEach(
+      (value, i) => ($(guideInputs[i]).value = value),
+    );
+    splitPayments(2);
+  };
+  document
+    .querySelectorAll("[data-parts]")
+    .forEach((b) => (b.onclick = () => splitPayments(+b.dataset.parts)));
+  guideInputs.forEach((k) => $(k).addEventListener("input", guideExample));
+  $("resetGuide").onclick();
+
+  const toggleContents = (open) => {
+    $("contentsToggle").setAttribute("aria-expanded", String(open));
+    $("contentsToggle").querySelector("span").textContent = open ? "−" : "＋";
+  };
+  $("contentsToggle").onclick = () =>
+    toggleContents($("contentsToggle").getAttribute("aria-expanded") !== "true");
+  const guideChapters = [...document.querySelectorAll("#menu a")].map((link) => ({
+    link,
+    block: $(link.hash.split("/")[1]),
+  }));
+  function markChapter() {
+    if ($("malraux").hidden) return;
+    const cutoff = document.querySelector("header").offsetHeight + Math.min(innerHeight * 0.28, 225);
+    let active =
+      guideChapters.filter((c) => c.block.getBoundingClientRect().top <= cutoff).at(-1) || guideChapters[0];
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
+      active = guideChapters.at(-1);
+    for (const c of guideChapters) {
+      if (c === active) c.link.setAttribute("aria-current", "location");
+      else c.link.removeAttribute("aria-current");
+    }
+  }
+  let pending = false;
+  function queueChapter() {
+    if (pending || $("malraux").hidden) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      markChapter();
+    });
+  }
+  window.addEventListener("scroll", queueChapter, { passive: true });
+  window.addEventListener("resize", queueChapter);
+  $("verifyOpen").setAttribute("aria-expanded", "false");
+  $("verifyOpen").setAttribute("aria-controls", "verification");
+  $("verifyOpen").onclick = () => {
+    const opening = $("verification").hidden;
+    $("verification").hidden = !opening;
+    $("verifyOpen").setAttribute("aria-expanded", String(opening));
+    $("verifyOpen").textContent = opening
+      ? "Fermer la vérification ↑"
+      : "Vérifier une adresse et préparer ma demande →";
+    if (opening) $("town27").focus();
+  };
+  const enquiry = document.querySelector("#verification blockquote");
+  const original = enquiry.textContent.replace(/\s+/g, " ").trim();
+  $("verification").addEventListener("input", (e) => {
+    const loc = [$("street27").value.trim(), $("town27").value.trim()].filter(Boolean).join(", ");
+    const parcel = $("parcel27").value.trim();
+    enquiry.textContent = original
+      .replace("[adresse]", () => loc || "[adresse]")
+      .replace("[section et numéro]", () => parcel || "[section et numéro]");
+    if (e.target.type !== "checkbox")
+      $("verification")
+        .querySelectorAll('input[type="checkbox"]')
+        .forEach((n) => (n.checked = false));
+    const checked = [...$("verification").querySelectorAll('input[type="checkbox"]')].map((n) => n.checked);
+    $("proofStatus").textContent = !checked[0]
+      ? "Non étudié"
+      : !checked[1]
+        ? "Périmètre identifié"
+        : !checked[2]
+          ? "Documents à confirmer"
+          : "Conditions déclarées vérifiées · à faire valider par un professionnel";
+  });
+  function goProject(block) {
+    if (tab === "projet") {
+      if (block) focusSection(block);
+      return;
+    }
+    if (block) window.addEventListener("hashchange", () => focusSection(block), { once: true });
+    location.hash = "projet";
+  }
+  $("take27").onclick = () => {
+    if (!transfer) return;
+    if (
+      !confirm(
+        "Ouvrir la simulation fictive de Bordeaux avec les montants du guide ? Elle remplacera votre saisie en cours. Les dossiers enregistrés seront conservés.",
+      )
+    )
+      return;
+    replace(transfer, true, true);
+  };
+  function ownProject(income) {
+    if (demo) {
+      if (!confirm("Quitter l’exemple et ouvrir un projet personnel vierge ?")) return;
+      replace(blank(), false, true);
+    }
+    if (
+      income &&
+      el("incomeMode").value !== "home" &&
+      !confirm(
+        "Passer au calcul de l’impôt du foyer pour ce projet ? Vous pourrez revenir à la saisie manuelle.",
+      )
+    )
+      return;
+    if (income) {
+      el("incomeMode").value = "home";
+      el("taxed").checked = true;
+      $("fields").dispatchEvent(new Event("input"));
+    }
+    $("chantier").open = true;
+    goProject(income ? "revenus" : null);
+  }
+  $("start27").onclick = () => ownProject(false);
+  $("income27").onclick = () => ownProject(true);
+  $("compare27").onclick = () => $("clone").click();
 
   const blank = () => ({ ...Malraux.defaults, taxed: false, feeMode: "rate", incomeMode: "home" });
   let draft = blank(),
@@ -258,7 +486,7 @@
     ${select("plan", "Périmètre du bien", labelPlan)}
     <a href="#malraux/bien">Comment vérifier la parcelle ?</a>
     ${tick("verified", "J’ai vérifié le périmètre, la restauration complète autorisée et les conditions du bail.")}
-    <h3>Paiements éligibles</h3><p class="hint">Part des travaux déjà budgétés, nette d’aides. Laissez à zéro les années sans paiement.</p>
+    <p class="note" id="illustration27" hidden>Exemple fictif. Le taux du scénario est une hypothèse. Pour étudier votre bien, choisissez « Nouveau projet ».</p><h3>Paiements éligibles</h3><p class="hint">Part des travaux déjà budgétés, nette d’aides. Laissez à zéro les années sans paiement.</p>
     ${grid(...[1, 2, 3, 4].map((y) => f("p" + y, "Année " + y + " (€)")))}
     ${f("previous", "Plafond déjà consommé sur la période (€)", 0, 400000)}
     <p id="impact"></p>${sub("locatif", "Préciser la location")}`,
@@ -357,9 +585,11 @@
   }
   function fill(data) {
     draft = Malraux.migrate(data);
+    demo = draft.illustration;
     for (const id of ["feeRate", "feeQuote", "feeCosts"]) $(id).value = "";
     renderEvents(draft.capex_events);
     for (const [k, v] of Object.entries(draft)) {
+      if (k === "illustration") continue;
       if (k === "capex_events") continue;
       const n = el(k);
       if (n.type === "checkbox") n.checked = v;
@@ -370,6 +600,10 @@
   function readForm() {
     const p = blank();
     for (const k of Object.keys(p)) {
+      if (k === "illustration") {
+        p.illustration = demo;
+        continue;
+      }
       if (k === "capex_events") {
         p[k] = Array.from($("events").children, (_, i) => [
           el("when" + i).valueAsNumber,
@@ -429,6 +663,10 @@
 
   function notice(a) {
     const issues = [];
+    if (a.p.illustration)
+      issues.push(
+        "Scénario fictif · aucune vérification du bien. Pour votre propre bien, utilisez « Nouveau projet ».",
+      );
     if (!a.p.value) issues.push("Valeur à livraison provisoire · prix des murs seul.");
     if (!a.core.notary) issues.push("Frais de notaire à préciser.");
     if (!a.secure)
@@ -446,7 +684,12 @@
     if (!a.p.rent) issues.push("Loyer nul. Simulation hors avantage Malraux.");
     return issues.length ? `<div class="note">${issues.map(esc).join(" ")}</div>` : "";
   }
-  const scope = (a) => (a.p.taxed ? "Après impôt estimé" : "Avant impôt") + " · " + a.p.years + " ans";
+  const scope = (a) =>
+    (a.p.illustration ? "Exemple fictif · " : "") +
+    (a.p.taxed ? "Après impôt estimé" : "Avant impôt") +
+    " · " +
+    a.p.years +
+    " ans";
   const termText = (n) =>
     n === null
       ? "Non atteint"
@@ -494,10 +737,10 @@
     }
     const a = result,
       plan = labelPlan[p.plan];
-    $("plan-state").textContent = plan;
+    el("verified").parentElement.hidden = p.illustration;
+    $("illustration27").hidden = !p.illustration;
     $("edit-plan").textContent = plan + " →";
-    $("land-state").textContent = p.verified ? "Vérifiée par vos soins" : "À vérifier";
-    $("work-state").textContent = p.verified ? "Déclarée vérifiée" : "Justificatifs à réunir";
+
     $("taxMode").innerHTML = taxSwitch(p);
     $("loanBar").innerHTML = lines([
       ["Emprunt estimé", euro(a?.debt)],
@@ -534,7 +777,7 @@
     feeBreakdown();
     $("estimate").innerHTML = `<div class="preview">
     ${taxSwitch(p)}
-    <div class="mini"><span>${demo ? "Exemple fictif" : "Estimation"} · ${p.years} ans</span><button data-focus="sortie" type="button">Horizon ↗</button></div>
+    <div class="mini"><span>${demo ? "Bordeaux · exemple" : "Estimation"} · ${p.years} ans</span><button data-focus="sortie" type="button">Horizon ↗</button></div>
     ${
       a
         ? `<span>${p.sell ? "Gain net si revente" : "Gain latent hors cession"}</span><strong>${sign(a.gain)}</strong>
@@ -599,13 +842,21 @@
 
   $("fields").onsubmit = (e) => e.preventDefault();
   $("fields").oninput = (event) => {
+    if (demo && event.target.name === "city") {
+      demo = false;
+      notify("Exemple quitté. Vérifiez le périmètre et les hypothèses du dossier.");
+    }
     if (["plan", "city", "year"].includes(event.target.name)) fields.namedItem("verified").checked = false;
     draft = readForm();
     dirty = true;
     refresh();
   };
-  function replace(p, isDemo = false) {
-    if (dirty && !confirm("Remplacer la saisie en cours ? Les dossiers enregistrés sont conservés."))
+  function replace(p, isDemo = false, accepted = false) {
+    if (
+      !accepted &&
+      dirty &&
+      !confirm("Remplacer la saisie en cours ? Les dossiers enregistrés sont conservés.")
+    )
       return;
     dirty = false;
     comparison.custom = false;
@@ -707,7 +958,6 @@
       items.unshift({ id: Date.now().toString(36), project });
       localStorage.setItem(storageKey, JSON.stringify(items));
       dirty = false;
-      demo = false;
       fill(project);
       if (tab === "comparer") compare();
       if (["synthese", "analyse"].includes(tab)) draw(tab);
@@ -910,7 +1160,7 @@
     show(
       "Documents",
       `<p>Guide client et exports de la simulation en cours.</p>
-<div class="library"><a href="./ROMEO-Client.pdf" target="_blank" rel="noopener">Guide Malraux · 4 pages PDF ↗</a>
+<div class="library"><a href="./ROMEO-Client.pdf?v=27.0.0" target="_blank" rel="noopener">Guide Malraux · 4 pages PDF ↗</a>
 <button data-action="print">Imprimer la synthèse · PDF</button>
 <button data-action="cash">Flux annuels · CSV</button>
 <button data-action="json">Dossier privé · JSON</button></div>
@@ -1341,7 +1591,7 @@
   function route() {
     const [raw, part] = location.hash.slice(1).split("/");
     const page = ["malraux", "projet", "synthese", "analyse", "comparer"].includes(raw) ? raw : "malraux";
-    const same = page === tab;
+
     tab = page;
     if (drawer.open) drawer.close();
     document.querySelectorAll(".page").forEach((s) => (s.hidden = s.id !== page));
@@ -1350,31 +1600,18 @@
       .forEach((a) =>
         a.hash === "#" + page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"),
       );
-    const chapter = ["bien", "impot", "bail", "questions", "sources"].includes(part) ? part : "bien";
-    document.querySelectorAll("#reading article").forEach((n) => (n.hidden = n.id !== chapter));
-    document
-      .querySelectorAll("#menu a")
-      .forEach((a) =>
-        a.hash === "#malraux/" + chapter
-          ? a.setAttribute("aria-current", "location")
-          : a.removeAttribute("aria-current"),
-      );
+    toggleContents(false);
     if (["synthese", "analyse"].includes(page)) draw(page);
     if (page === "comparer") compare();
-    if (page === "malraux" && part) {
-      if (chapter === "bien" && !same) document.querySelector(".checks details").open = true;
-      const anchor = document.querySelector(".guide");
-      if (
-        !same ||
-        anchor.getBoundingClientRect().top < 0 ||
-        anchor.getBoundingClientRect().top > window.innerHeight * 0.55
-      )
-        anchor.scrollIntoView();
-      $("reading").focus({ preventScroll: true });
+    const match = page === "malraux" && guideChapters.find((c) => c.block.id === part);
+    if (match) {
+      match.block.scrollIntoView({ block: "start" });
+      match.block.focus({ preventScroll: true });
     } else {
       window.scrollTo(0, 0);
       $("main").focus({ preventScroll: true });
     }
+    markChapter();
   }
   window.addEventListener("hashchange", route);
   document.addEventListener("click", (e) => {
