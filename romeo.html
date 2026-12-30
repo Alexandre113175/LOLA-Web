@@ -1,33 +1,328 @@
 <!doctype html>
 <html lang="fr">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#14171c" />
-
-    <meta name="description" content="Dispositif Malraux · Présentation du futur simulateur ROMÉO" />
-    <title>ROMÉO · Villa Candia</title>
+    <style>
+      @view-transition {
+        navigation: auto;
+      }
+    </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#24151a" />
+    <title>ROMÉO · Dispositif Malraux — Villa Candia</title>
+    <meta
+      name="description"
+      content="Comprendre le dispositif Malraux, vérifier une adresse et simuler une restauration locative en France."
+    />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./rivage.css?v=24.0.0" />
-    <link rel="stylesheet" href="./accueil.css?v=24.0.0" />
+    <link rel="preload" as="image" href="./venise.webp" />
+    <link rel="stylesheet" href="./romeo.css?v=26.0.0" />
+    <script defer src="./fiscality.js?v=26.0.0"></script>
+    <script defer src="./finance.js?v=26.0.0"></script>
+    <script defer src="./storage.js?v=26.0.0"></script>
+    <script defer src="./villa.js?v=26.0.0"></script>
+    <script defer src="./tools.js?v=26.0.0"></script>
+    <script defer src="./market.js?v=26.0.0"></script>
+    <script defer src="./notaire.js?v=26.0.0"></script>
+    <script defer src="./secteur.js?v=26.0.0"></script>
+    <script defer src="./malraux.js?v=26.0.0"></script>
+    <script defer src="./romeo.js?v=26.0.0"></script>
+    <style>
+      @media (prefers-reduced-motion: reduce) {
+        @view-transition {
+          navigation: none;
+        }
+      }
+    </style>
   </head>
-  <body class="future scene-1">
-    <header><div class="wrap"><a href="./index.html" class="brand"><svg width="32" height="37" viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <path d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8" />
-            </svg>Villa Candia</a>
-      <a href="./index.html#simulateurs">← Les simulateurs</a>
-    </div></header>
-    <main class="wrap">
-      <svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>
-      <p class="eyebrow">Venise · Dispositif Malraux</p>
-      <h1>ROMÉO</h1>
-      <h2>Restaurer le patrimoine ancien</h2>
-      <p class="lead">Distinguez le prix des murs et le budget de restauration. ROMÉO permettra d’étudier leur financement et l’incidence du dispositif Malraux sur votre projet.</p>
-      <p class="soon">Prochainement · Présentation uniquement</p>
-      <div class="launch">
-        <a class="start" href="./index.html#simulateurs">Retour à la collection</a>
-        <a href="./lazare.html">Découvrir LAZARE →</a>
+  <body>
+    <a class="skip" href="#main">Aller au contenu</a>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <a href="./index.html#simulateurs" aria-label="Retour à l’accueil Villa Candia"
+            ><span aria-hidden="true">←</span> <span class="desktop">Villa Candia</span
+            ><span class="mobile">Accueil</span></a
+          >
+          <a href="#malraux" class="signature"
+            ><svg
+              class="seal"
+              aria-hidden="true"
+              viewBox="0 0 80 80"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"
+              />
+              <circle cx="40" cy="23" r="4" />
+            </svg>
+            ROMÉO</a
+          >
+        </div>
+        <nav aria-label="ROMÉO">
+          <a href="#malraux">Malraux</a><a href="#projet">Projet</a><a href="#synthese">Synthèse</a
+          ><a href="#analyse">Analyse</a><a href="#comparer">Comparer</a>
+        </nav>
+        <div class="tools">
+          <button id="saves" aria-label="Mes simulations" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M2 19V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1ZM2 10h20"
+              /></svg
+            ><span>Mes simulations</span>
+          </button>
+          <button id="docs" aria-label="Documents" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 2h10l5 5v15H5zM14 2v6h6M9 12h7m-7 4h7" /></svg
+            ><span>Documents</span>
+          </button>
+        </div>
       </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section id="malraux" class="page">
+        <div class="hero">
+          <div class="wrap">
+            <p class="kicker">Fiscalité immobilière <span>/</span> France</p>
+            <h1>Le dispositif Malraux</h1>
+            <p>
+              Restaurez un immeuble ancien et louez le logement nu. Sous conditions, une partie des dépenses
+              réduit votre impôt sur le revenu.
+            </p>
+            <a class="primary" href="#projet">Simuler mon projet <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <div class="wrap">
+          <div class="facts">
+            <div><strong>22 ou 30 %</strong>des dépenses éligibles</div>
+            <div><strong>400 000 €</strong>de dépenses au plus sur 4 ans</div>
+            <div><strong>12 mois</strong>pour louer après travaux</div>
+            <div><strong>9 ans</strong>dès la prise d’effet du bail</div>
+          </div>
+          <div class="guide">
+            <aside>
+              <p class="kicker">Le guide</p>
+              <div id="menu">
+                <a href="#malraux/bien">Vérifier le bien</a
+                ><a href="#malraux/impot">Calculer la réduction</a
+                ><a href="#malraux/bail">Louer et revendre</a
+                ><a href="#malraux/questions">Questions fréquentes</a
+                ><a href="#malraux/sources">Sources officielles</a>
+              </div>
+            </aside>
+            <div id="reading" tabindex="-1">
+              <article id="bien">
+                <h2>Mon immeuble est-il éligible ?</h2>
+                <p class="intro">La mention « centre historique » ne suffit pas.</p>
+                <div class="checks">
+                  <details>
+                    <summary>
+                      <i>01</i><b>Parcelle et périmètre</b><span id="land-state">À vérifier</span>
+                    </summary>
+                    <p>
+                      Ce guide concerne un particulier domicilié fiscalement en France, qui achète en direct
+                      pour louer un logement nu.
+                    </p>
+                    <p>
+                      Sur la carte officielle, cherchez l’adresse et sélectionnez le terrain de l’immeuble.
+                      Notez la section et le numéro de parcelle. Cherchez « site patrimonial remarquable »
+                      (SPR) dans les documents et servitudes.
+                    </p>
+                    <dl>
+                      <dt>AC1</dt>
+                      <dd>Monument ou abords. Cette mention seule ne suffit pas.</dd>
+                      <dt>AC4</dt>
+                      <dd>Vérifiez qu’il s’agit bien d’un SPR.</dd>
+                      <dt>AC4bis</dt>
+                      <dd>Plan de valorisation de l’architecture et du patrimoine.</dd>
+                    </dl>
+                    <p>Si la carte est incomplète, demandez un extrait du plan au service urbanisme.</p>
+                    <div class="links">
+                      <a data-ref="5">Carte de l’État ↗</a><a data-ref="7">Légende officielle ↗</a>
+                    </div>
+                  </details>
+                  <details>
+                    <summary><i>02</i><b>Plan approuvé</b><span id="plan-state">À confirmer</span></summary>
+                    <p>
+                      Vérifiez le plan applicable à la parcelle et la date de publication de son approbation
+                      auprès de la mairie ou de l’intercommunalité.
+                    </p>
+                    <dl>
+                      <dt>30 %</dt>
+                      <dd>Plan de sauvegarde et de mise en valeur (PSMV) approuvé.</dd>
+                      <dt>22 %</dt>
+                      <dd>Plan de valorisation de l’architecture et du patrimoine (PVAP) approuvé.</dd>
+                      <dt>22 %</dt>
+                      <dd>
+                        Dans un SPR sans plan approuvé, si la restauration est déclarée d’utilité publique.
+                      </dd>
+                    </dl>
+                    <blockquote>
+                      Pour le bien situé [adresse], parcelle [section et numéro], pouvez-vous confirmer le
+                      périmètre, le plan applicable et sa date d’approbation ? Pourriez-vous me transmettre
+                      un extrait du plan et, le cas échéant, la déclaration d’utilité publique de
+                      l’opération ?
+                    </blockquote>
+                    <div class="links">
+                      <button id="copy">Copier la demande</button><a data-ref="6">Qui contacter ? ↗</a>
+                    </div>
+                  </details>
+                  <details>
+                    <summary>
+                      <i>03</i><b>Restauration complète</b
+                      ><span id="work-state">Justificatifs à réunir</span>
+                    </summary>
+                    <p>
+                      Vous pouvez acheter un seul appartement si le programme restaure l’immeuble dans son
+                      ensemble. Refaire votre cuisine ne suffit pas.
+                    </p>
+                    <ul>
+                      <li>
+                        Programme complet, autorisation d’urbanisme et avis de l’architecte des Bâtiments de
+                        France.
+                      </li>
+                      <li>
+                        Devis ventilés entre murs, dépenses éligibles et autres travaux. Conservez les
+                        factures et preuves de paiement.
+                      </li>
+                      <li>
+                        Après travaux, déclaration d’achèvement et justificatif de réception en mairie, puis
+                        bail.
+                      </li>
+                    </ul>
+                    <div class="links"><a data-ref="4">Pièces demandées par la DGFiP ↗</a></div>
+                  </details>
+                </div>
+                <div class="links"><a data-ref="5">Consulter le Géoportail de l’urbanisme ↗</a></div>
+              </article>
+              <article id="impot" hidden>
+                <h2>Quelle économie d’impôt ?</h2>
+                <p class="intro">Exemple modifiable, sans effet sur votre projet.</p>
+                <div class="duo">
+                  <div>
+                    <label
+                      >Dépenses éligibles en une année (€)<input
+                        type="number"
+                        id="amount"
+                        min="0"
+                        max="100000000"
+                        value="180000"
+                    /></label>
+                    <label
+                      >Taux du secteur<select id="rate">
+                        <option value="30">30 % · PSMV approuvé</option>
+                        <option value="22">22 % · PVAP ou DUP en SPR</option>
+                      </select></label
+                    >
+                    <label
+                      >Impôt disponible chaque année (€)<input
+                        id="capacity"
+                        type="number"
+                        min="0"
+                        max="100000000"
+                        value="10000"
+                    /></label>
+                  </div>
+                  <div class="stone" id="example" aria-live="polite"></div>
+                </div>
+                <div id="example-table"></div>
+                <p>
+                  Le prix des murs et les intérêts sont exclus. Retirez les aides. Le plafond de 400 000 €
+                  porte sur les dépenses, sur quatre années fiscales au maximum en principe.
+                </p>
+                <p>
+                  La période va de la délivrance du permis ou de la fin du délai d’opposition à la
+                  déclaration préalable jusqu’au 31 décembre de la troisième année suivante. Un appel de
+                  fonds ne suffit pas à lui seul.
+                </p>
+                <p>
+                  Chaque année de paiement a son propre délai de report. Les droits les plus anciens sont
+                  utilisés en premier. La réduction actuelle est hors plafond global des niches fiscales.
+                </p>
+                <div class="links"><a data-ref="2">Calcul et reports ↗</a></div>
+              </article>
+              <article id="bail" hidden>
+                <h2>Quand pourrai-je revendre ?</h2>
+                <p class="intro">Les neuf ans démarrent à la prise d’effet du premier bail.</p>
+                <ol class="timeline">
+                  <li>
+                    <small>Fin du chantier</small><strong>15 mars 2029</strong>Douze mois pour mettre en
+                    location.
+                  </li>
+                  <li>
+                    <small>Premier bail</small><strong>1er juillet 2029</strong>Début des neuf ans de
+                    location nue.
+                  </li>
+                  <li>
+                    <small>Fin d’engagement</small><strong>1er juillet 2038</strong>Si les conditions sont
+                    respectées.
+                  </li>
+                </ol>
+                <h3>À qui louer ?</h3>
+                <p>
+                  Le logement doit être loué sans meubles, en continu, comme résidence principale. Le
+                  locataire ne peut être ni un membre de votre foyer fiscal, ni un ascendant ou descendant.
+                </p>
+                <h3>Et si je revends avant ?</h3>
+                <p>
+                  Une rupture peut entraîner la reprise de la réduction. Des exceptions existent, notamment
+                  en cas de décès, de licenciement ou de certaines invalidités. La fin de l’engagement
+                  fiscal ne met pas fin au bail.
+                </p>
+                <div class="links">
+                  <a data-ref="1">Conditions de location ↗</a><a data-ref="3">Exceptions ↗</a>
+                </div>
+              </article>
+              <article id="questions" hidden>
+                <h2>Questions fréquentes</h2>
+                <div id="faq"></div>
+              </article>
+              <article id="sources" hidden>
+                <h2>Les textes et les démarches</h2>
+                <p>
+                  Villa Candia est un outil privé. Les liens ouvrent les publications de l’administration
+                  française.
+                </p>
+                <div id="references"></div>
+                <p>
+                  Article 199 tervicies du Code général des impôts. Guide inspiré du cours de fiscalité
+                  immobilière de l’ESCP, séance 2, pages 100 et 101. Sources consultées le 29 décembre 2026.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="page wrap interior" id="projet" hidden>
+        <div class="project">
+          <form id="fields" novalidate></form>
+          <aside id="estimate" aria-live="polite"></aside>
+        </div>
+      </section>
+      <section class="page wrap interior" id="synthese" hidden></section>
+      <section class="page wrap interior" id="analyse" hidden></section>
+      <section class="page wrap interior" id="comparer" hidden></section>
     </main>
+    <footer class="wrap">
+      <span>Villa Candia · ROMÉO · V26</span
+      ><a href="#malraux/sources">CGI, art. 199 tervicies · BOFiP, IR-RICI-200</a
+      ><a href="./ROMEO-Client.pdf" target="_blank" rel="noopener">Guide client PDF ↗</a>
+    </footer>
+    <dialog id="drawer" aria-labelledby="caption">
+      <div class="title">
+        <h2 id="caption"></h2>
+        <button aria-label="Fermer" id="close">×</button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="message" role="status"></div>
+    <noscript
+      >Activez JavaScript pour ouvrir le simulateur.
+      <a href="./ROMEO-Client.pdf">Lire le guide</a></noscript
+    >
   </body>
 </html>

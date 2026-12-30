@@ -8,10 +8,11 @@
     <meta name="description" content="Simulez votre achat immobilier locatif. Estimez votre effort mensuel, l’effet de la fiscalité et le gain à la revente." />
     <title>Villa Candia · Les simulateurs immobiliers</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./rivage.css?v=24.0.0" />
-    <link rel="stylesheet" href="./accueil.css?v=24.0.0" />
-    <script defer src="./storage.js?v=24.0.0"></script>
-    <script defer src="./accueil.js?v=24.0.0"></script>
+    <link rel="stylesheet" href="./rivage.css?v=26.0.0" />
+    <link rel="stylesheet" href="./accueil.css?v=26.0.0" />
+    <script defer src="./storage.js?v=26.0.0"></script>
+    <script defer src="./accueil.js?v=26.0.0"></script>
+    <style>@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
   </head>
   <body id="accueil">
     <header>
@@ -45,7 +46,7 @@
         <div class="foot wrap">
           <nav aria-label="Accès direct">
           <a href="./simulateur.html?parcours=achat" data-quick-start><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg>LOLA</a>
-          <a href="./romeo.html" data-fiche="1"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>ROMÉO</a>
+          <a href="./romeo.html"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>ROMÉO</a>
           <a href="./lazare.html" data-fiche="2"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 68V34A25 25 0 0 1 65 34V68M9 68H71M65 36H53V44H41V52H29V60H16M15 45H31M15 39H24"/><circle cx="39" cy="29" r="8"/></svg>LAZARE</a>
           </nav>
           <span class="place" aria-label="Illustration inspirée de Cadaqués, Costa Brava">◇  Cadaqués, Costa Brava</span>
@@ -66,14 +67,14 @@
             <p class="about">Combien investir chaque mois et que restera-t-il après la revente et les impôts ?</p>
             <div class="action"><span>Étudier mon projet</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
           </a>
-          <a class="choice" href="./romeo.html" data-fiche="1">
+          <a class="choice" href="./romeo.html">
             <div class="poster scene-1">
               <svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>
               <h3>ROMÉO</h3>
               <p>Dispositif Malraux</p>
             </div>
             <p class="about">Comment financer la restauration d’un bien ancien et mesurer son intérêt fiscal ?</p>
-            <div class="action"><span>Prochainement</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
+            <div class="action"><span>Découvrir le Malraux</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg></div>
           </a>
           <a class="choice" href="./lazare.html" data-fiche="2">
             <div class="poster scene-2">
@@ -88,7 +89,7 @@
         <details class="orientation">
           <summary>Quel simulateur choisir ?</summary>
           <p>Pour un achat classique, commencez avec <a data-quick-start href="simulateur.html?parcours=achat">LOLA</a>. Pour un projet de restauration patrimoniale, découvrez <a href="romeo.html">ROMÉO</a>. Pour étudier l’amortissement Jeanbrun, découvrez <a href="lazare.html">LAZARE</a>.</p>
-          <p>Seul LOLA calcule aujourd’hui des résultats. Il ne tient pas compte des avantages des deux dispositifs spécialisés.</p>
+          <p>LOLA étudie les régimes classiques. ROMÉO estime l’effet du Malraux en détention directe. LAZARE est en préparation.</p>
         </details>
       </section>
       <section id="parcours" tabindex="-1" class="wrap" aria-labelledby="maison">

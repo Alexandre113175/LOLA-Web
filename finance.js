@@ -663,6 +663,9 @@ const Finance = (() => {
       "Charges pendant la vacance": zeros(months),
     };
 
+    // ROMÉO uniquement. Une option explicite, jamais une clé du projet LOLA importé.
+    const build = options.restoration;
+    if (build) details["Avant bail"] = zeros(months);
     const furnished = ["bic", "lmnp"].includes(p.fiscal?.regime);
     if (furnished) details["CFE et comptabilité"] = zeros(months);
     const saleInput = { ...p, sell: true };
@@ -722,6 +725,10 @@ const Finance = (() => {
 
       if (furnished)
         details["CFE et comptabilité"][i] = (p.fiscal.accounting + (year ? p.fiscal.cfe : 0)) / 12;
+      if (build && i < p.letting_delay) {
+        for (const series of Object.values(details)) series[i] = 0;
+        details["Avant bail"][i] = build.monthly;
+      }
       opex[i] = sum(Object.values(details).map((series) => series[i]));
 
       // Travaux futurs saisis en euros nominaux
@@ -732,7 +739,7 @@ const Finance = (() => {
       noi[i] = rents[i] - opex[i];
     }
     const excluded = details["Charges complémentaires"].map(
-      (x, i) => x + details["Charges pendant la vacance"][i],
+      (x, i) => x + details["Charges pendant la vacance"][i] + (details["Avant bail"]?.[i] || 0),
     );
     const ledger = p.afterTax ? TaxEngine.project(p, rents, opex, loan, excluded) : null;
     const taxes = ledger?.taxes || zeros(months);
@@ -746,7 +753,9 @@ const Finance = (() => {
 
       cf[i] = noi[i] - capex[i] - loan.service[i] - taxes[i];
 
-      value[i] = acq.market * (1 + p.growth / 100) ** (t / 12);
+      // Valeur restaurée à livraison, appréciation seulement à compter de celle-ci.
+      value[i] = build && t < build.duration ? p.price
+        : acq.market * (1 + p.growth / 100) ** ((t - (build?.duration ?? 0)) / 12);
 
       const sale = liquidation(value[i], loan.balance[t], t, ledger);
       if (t === k) finalSale = sale;
