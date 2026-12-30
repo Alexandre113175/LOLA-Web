@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V28.0.0
+ Web V29.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -581,7 +581,7 @@ document.addEventListener("DOMContentLoaded", () => {
       '<div class="form-grid">' + defs.map((f) =>
         fieldHtml(f, draft, detailed && essentials.includes(f.key) ? "detail" : "project")
       ).join("") + "</div>";
-    html("inputs-quick", grid(essentials.map((key) => fields.find((f) => f.key === key))));
+    Bay.fields(fields, draft, fieldHtml, essentials);
     // Garder tous les champs montés et une seule clé par hypothèse.
     const priorities = {
       acquisition: ["city", "propertyType", "surface", "dpe", "price", "notary", "works", "furniture"],
@@ -830,6 +830,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     $("sample-inline").hidden = !$("sample-open");
     LolaStudio.bindProjection($("quick-preview"));
+    Bay.render(p, a, incomplete);
   }
   function renderCapexEvents() {
     const parent = $("inputs-expenses").querySelector("details");
@@ -924,7 +925,7 @@ document.addEventListener("DOMContentLoaded", () => {
     else delete draft.feeGuide;
     panel.querySelectorAll("[data-field]").forEach((element) => {
       const key = element.dataset.field;
-      if (element.disabled || element.id.startsWith("detail-")) return;
+      if (element.disabled || element.id.startsWith("detail-") || element.id.startsWith("bay-input-")) return;
       const source = editedViews.get(key) || element;
       draft[key] = readField(source);
     });
@@ -981,12 +982,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (key && Array.isArray(draft.confirmedZeros))
       draft.confirmedZeros = draft.confirmedZeros.filter(name => name !== key);
-    if (essentials.includes(key)) {
-      const other = $((field.id.startsWith("detail-") ? "project-" : "detail-") + key);
+    const mirror = essentials.includes(key) ? $("detail-" + key) : $("bay-input-" + key);
+    if (mirror) {
+      const other = field === mirror ? $("project-" + key) : mirror;
       // Copier le texte formaté, y compris la virgule en cours de frappe.
       // L’écriture de .value ne redéclenche pas input.
       other.value = field.value;
       $("project-" + key).classList.toggle("wide-number", field.value.length >= 10);
+      mirror.classList.toggle("wide-number", field.value.length >= 10);
       other.removeAttribute("aria-invalid");
       editedViews.set(key, field);
     }
@@ -1080,6 +1083,7 @@ document.addEventListener("DOMContentLoaded", () => {
       text("quick-start", "Estimation suspendue. Corrigez la saisie indiquée.");
       text("estimate-action", "Corriger la saisie");
       text("quick-preview", "Estimation suspendue. " + message);
+      Bay.suspend(message);
       if (focus) {
         for (let box = el?.closest("details"); box; box = box.parentElement.closest("details"))
           box.open = true;
@@ -4210,10 +4214,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V28.0.0");
+  text("app-version", "V29.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();
+  Bay.bind();
   LolaEntry.bind({
     inputs: () => state.inputs,
     apply: applySettings,

@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
     back.type = "button";
     back.textContent = "Revoir mon estimation ↑";
     back.addEventListener("click", () => {
-      if (app.applySettings()) reveal($("preview"), "start");
+      if (app.applySettings()) reveal($("bay-month"), "center");
     });
     section.append(back);
   }
@@ -117,11 +117,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const m = s.match(/^(-?)(\d*)(,\d*)?$/);
     return m ? m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") + (m[3] || "") : v;
   }
-  // Une entrée clavier suit l’ordre visuel des six champs. Les raccourcis
+  // Une entrée clavier suit l’ordre visuel des champs. Les raccourcis
   // depuis la synthèse conservent la priorité de leur bouton de retour.
-  const quick = $("inputs-quick");
+  const quick = $("bay-fields");
   function jumpToEstimate() {
-    if (app.applySettings()) reveal($("preview"), "start");
+    if (app.applySettings()) reveal($("bay-month"), "center");
   }
   $("jump-estimate").addEventListener("click", jumpToEstimate);
   quick.addEventListener("keydown", e => {
@@ -129,7 +129,7 @@ document.addEventListener("DOMContentLoaded", () => {
         e.target.closest(".form-field")?.querySelector("#field-return")) return;
     e.preventDefault();
     if (!app.applySettings()) return;
-    const fields = [...quick.querySelectorAll("input")];
+    const fields = [...quick.querySelectorAll("input:not(:disabled)")];
     const next = fields[fields.indexOf(e.target) + 1];
     if (next) {
       next.focus();
@@ -211,10 +211,10 @@ document.addEventListener("DOMContentLoaded", () => {
       el.dataset.grouped = "true";
       el.inputMode = "decimal";
       el.value = format(el.value);
-      if (el.closest("#inputs-quick")) {
+      if (el.closest("#bay-fields")) {
         el.classList.toggle("wide-number", el.value.length >= 10);
-        el.enterKeyHint = el.dataset.field === "rate" ? "done" : "next";
-        if (el.dataset.field === "years") el.inputMode = "numeric";
+        el.enterKeyHint = el.dataset.field === "sale_fee" ? "done" : "next";
+        if (["years", "horizon"].includes(el.dataset.field)) el.inputMode = "numeric";
       }
     }
   }

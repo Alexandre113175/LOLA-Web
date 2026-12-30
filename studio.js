@@ -40,8 +40,7 @@ window.LolaStudio = (() => {
     if(main==="compare")return;
     const intro = $("page-" + main).querySelector(".intro");
     const tools = document.querySelector(".utilities");
-    const host = main === "project" && !matchMedia("(max-width:929px)").matches ? $("preview") : intro;
-    if (tools.parentElement !== host) host.prepend(tools);
+    if (tools.parentElement !== intro) intro.prepend(tools);
     // Garder le bandeau fiscal visible et adjacent au mode sélectionné.
     if (intro.nextElementSibling !== $("tax-summary")) intro.after($("tax-summary"));
   }
@@ -299,13 +298,6 @@ window.LolaStudio = (() => {
       button.title = text;
       button.lastChild.replaceWith(Object.assign(document.createElement("span"), { textContent: text }));
     }
-    function decorate() {
-      for (const field of document.querySelectorAll("#inputs-quick [data-field]")) {
-        if (!field.parentElement.querySelector("svg")) field.insertAdjacentHTML("beforebegin", icon(field.dataset.field));
-      }
-    }
-    decorate();
-    new MutationObserver(decorate).observe($("inputs-quick"), { childList: true });
     const demo = $("demo-details");
     $("quick-preview").addEventListener("click", e => {
       if (!e.target.closest("#sample-open") || !app.applySettings() || !pristine(app.state.inputs)) return;

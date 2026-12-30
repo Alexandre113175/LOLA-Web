@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V28.0.0
+   Web V29.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "28.0.0";
+  const VERSION = "29.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V28.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V29.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2334,20 +2334,20 @@
       catch { invalid = true; }
       assert(invalid, "Carte incomplète acceptée");
     });
-    check("Six essentiels synchronisés et une seule clé par hypothèse", () => {
+    check("La baie · 18 champs synchronisés et une seule clé par hypothèse", () => {
       const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
         (e) => e.dataset.field,
       );
-      assert(fields.length === new Set(fields).size + 6, "Nombre de vues inattendu.");
-      for (const key of ["price", "rent", "equity", "works", "years", "rate"]) {
-        const original = document.getElementById("project-" + key);
-        const detail = document.getElementById("detail-" + key);
+      assert(fields.length === new Set(fields).size + 18, "Nombre de vues inattendu.");
+      for (const detail of document.querySelectorAll("#bay-fields input")) {
+        const key = detail.dataset.field;
+        const original = document.getElementById((detail.id.startsWith("bay-input-") ? "project-" : "detail-") + key);
         assert(detail && original && detail.value === original.value, "Désynchronisation de " + key);
         assert(detail.labels.length && original.labels.length, "Libellé absent pour " + key);
       }
-      const keys = [...document.querySelectorAll("#inputs-quick input")].map((e) => e.dataset.field);
+      const keys = [...document.querySelectorAll("#bay-fields input")].map((e) => e.dataset.field);
       assert(
-        keys.join(",") === "price,rent,equity,works,years,rate",
+        keys.join(",") === "price,works,surface,acquisition_fee,furniture,equity,years,rate,insurance,bank,rent,charges,vacancy,tax,pno,horizon,growth,sale_fee",
         "Essentiels absents ou dans le désordre.",
       );
     });

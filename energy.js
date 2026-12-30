@@ -188,6 +188,7 @@
     for (const key of keys) field(key).onchange = verify;
     field("edit").onclick = () => {
       LolaApp.showPage("project", false);
+      $("bay-more").open = true;
       $("settings-acquisition").open = true;
       const el = $("project-dpe");
       el.focus({ preventScroll: true });

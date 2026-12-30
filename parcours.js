@@ -160,12 +160,12 @@ window.LolaEntry = (() => {
       if (dialog.open) title.focus({ preventScroll: true });
     }
 
-    function start(auto = false) {
+    function start(auto = false, first = 0, trigger = $("entry-open")) {
       if (!apply() || document.querySelector("dialog[open]")) return;
       pending = read(inputs());
-      origin = auto ? $("project-price") : $("entry-open");
+      origin = auto ? $("project-price") : trigger;
       $("entry-close").textContent = auto ? "Saisie directe" : "Annuler";
-      show(0);
+      show(first);
       dialog.showModal();
       title.focus({ preventScroll: true });
     }
@@ -180,6 +180,8 @@ window.LolaEntry = (() => {
       origin.focus({ preventScroll: true });
       if (review) tax();
     }
+    $("bay-building").onclick = e => start(false, 0, e.currentTarget);
+    $("bay-lease").onclick = e => start(false, 1, e.currentTarget);
     $("entry-open").onclick = () => start();
     $("entry-tax").onclick = () => tax();
     $("entry-back").onclick = () => show(step - 1);

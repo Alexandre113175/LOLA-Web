@@ -1,0 +1,251 @@
+/* Villa Candia · La baie. La navigation s’adapte à la largeur disponible.
+   Les règles du formulaire sont limitées à Projet. */
+@media screen {
+  body[data-view=project] #vc-context {display:none!important}
+  #home-link .bay-brand {display:none}
+  #home-link .bay-back {display:inline}
+  #bay-search {display:none}
+  body[data-view=project] {background:#f7f5ef}
+  #main-content #page-project {
+    --edge-bay:clamp(16px,2.27vw,36px);
+    --brown:#392c22;
+    --fine:#e4ddd3;
+    width:100%;margin:0 auto;padding:0 0 24px;color:#2c2521;
+    font:560 13px/1.45 Manrope,sans-serif;font-variant-numeric:tabular-nums;
+  }
+  body[data-view=project] main#main-content {width:100%;max-width:none;padding:0;margin:0}
+  #main-content #page-project>.intro {
+    background:linear-gradient(90deg,rgba(26,20,16,.82),rgba(40,25,11,.05) 66%,#3724131f),
+      url("portlligat.webp") center 66%/cover #302821;
+    color:#fffaf4;display:flex;align-items:center;justify-content:space-between;
+    width:100%;min-height:203px;margin:0;padding:0 max(calc((100% - 1350px)/2),calc(var(--edge-bay) + 12px)) 31px;
+    border-radius:0;box-shadow:none;
+  }
+  #page-project .intro .bay-heading {order:-1;min-width:0}
+  #main-content #page-project #project-title {
+    position:static;clip-path:none;overflow:visible;width:auto;height:auto;
+    color:#fffaf4;font:470 38px/1.05 var(--serif);letter-spacing:-.038em;margin:8px 0 13px;
+  }
+  .bay-heading>span {font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:760;color:#f5dbb6}
+  #page-project .bay-place {display:flex;align-items:center;flex-wrap:wrap}
+  #page-project .bay-place button {
+    display:flex;align-items:center;gap:8px;max-width:100%;border:0;
+    background:none;color:#fff;padding:0;min-height:32px;font:620 13px Manrope,sans-serif;text-shadow:0 1px 5px #17120f;
+  }
+  #page-project .bay-place button+button:before {content:"";height:13px;border-left:1px solid #fff6;margin:0 8px 0 14px}
+  .bay-place button:after {content:"";border:solid currentColor;border-width:0 1px 1px 0;width:6px;height:6px;transform:rotate(45deg);margin:0 3px 4px 2px}
+  .bay-place button:hover {text-decoration:underline;text-underline-offset:4px}
+  #main-content #page-project .utilities {width:auto;align-self:start;margin:24px 0 0;flex:none}
+  #main-content #page-project .utilities .tool {display:none}
+  #main-content #page-project .utilities .mode-switch {display:flex;padding:3px;background:#ece9e1;border-radius:22px;border:none}
+  #main-content #page-project .mode-switch button {color:#42392e;font:620 12px Manrope,sans-serif;min-height:32px;padding:7px 15px;background:none;border:0}
+  #main-content #page-project .mode-switch [aria-pressed=true] {background:white;color:#211d18;border-radius:18px;box-shadow:0 1px 3px #24170914}
+  #page-project #settings-panel,#page-project #tax-summary:not([hidden]) {
+    width:min(1374px,100% - 2 * var(--edge-bay));margin:-33px auto 0;display:block;position:relative;
+  }
+  #page-project #tax-summary:not([hidden]) {background:#fffefa;border-radius:12px;padding:10px 16px}
+  #page-project #tax-summary:not([hidden])+#settings-panel {margin-top:14px}
+  #bay-fields {
+    padding:12px 24px 0;background:#fffefa;border:1px solid #e8e3da;border-radius:15px;
+    box-shadow:0 5px 15px #47251006;
+  }
+  #bay-fields .bay-cols {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:11px}
+  #bay-fields .bay-col {min-width:0;padding:0 23px;margin:0}
+  #bay-fields section:first-child {padding-left:0}
+  #bay-fields section:last-child {padding-right:0}
+  #bay-fields section+section {border-left:1px solid var(--fine)}
+  #bay-fields :is(.bay-row,.bay-total,.bay-sale,.form-field,.input-wrapper,button,h2) {display:flex;align-items:center}
+  #bay-fields :is(.bay-row,.bay-total,.bay-sale,.form-field) {justify-content:space-between}
+  #bay-fields .bay-row {height:48px}
+  #bay-fields .bay-row h2 {margin:0;font:500 21px/1.15 var(--serif);letter-spacing:-.025em;gap:11px;color:#2c2521}
+  #bay-fields svg,.bay-place svg {width:18px;height:18px;flex-shrink:0}
+  #bay-fields .bay-row svg,#bay-fields .bay-sale svg {color:#926b45;width:19px;height:19px;margin-top:-3px}
+  #bay-fields button {border:none;background:none;min-height:36px;font:620 12px Manrope,sans-serif;color:#78573f;padding:0 3px;box-shadow:none}
+  #bay-fields button:hover {color:#402e1e;text-decoration:underline;text-underline-offset:4px}
+  #bay-fields .bay-total {min-height:48px;gap:6px;padding:6px 12px;border-radius:6px;margin-bottom:5px;background:#f2eee5}
+  .bay-total span {font:615 12.5px Manrope,sans-serif}
+  .bay-total b {color:#6b482d;font:510 22px var(--serif);letter-spacing:-.03em;white-space:nowrap}
+  #bay-fields .form-field {min-width:0;gap:7px;min-height:50px;padding:5px 0;margin:0;flex-wrap:wrap;position:relative}
+  #bay-fields .bay-cells .form-field+.form-field {border-top:1px solid #eeeae4}
+  #bay-fields .form-field label {
+    flex:1;min-height:0;margin:0;padding:0;text-align:left;letter-spacing:0;text-transform:none;
+    color:#39322d;font:550 13px/1.4 Manrope,sans-serif;
+  }
+  #bay-fields .form-field .input-wrapper {
+    margin:0;position:relative;gap:5px;width:118px;height:33px;padding:0 9px;
+    border:1px solid #ede8df;background:#f8f6f1;border-radius:7px;box-shadow:none;
+  }
+  #bay-fields .input-wrapper input {
+    width:0;min-width:0;max-width:none;flex:1;padding:0;margin:0;border:0;height:100%;min-height:0;
+    color:#2c2521;background:none;font:625 14px/1.2 Manrope,sans-serif;text-align:right;
+    box-shadow:none;font-variant-numeric:tabular-nums;letter-spacing:0;
+  }
+  #bay-fields .input-wrapper .input-unit {
+    display:inline;position:static;inset:auto;transform:none;padding:0;margin:0;white-space:nowrap;
+    background:none;color:#63594e;font:550 11.5px Manrope,sans-serif;
+  }
+  #bay-fields .bay-cells .form-field:nth-child(-n+2) label {font-weight:700}
+  #bay-fields .bay-cells .form-field:nth-child(-n+2) .input-wrapper {background:#f1e8db;border-color:#e6d9c7}
+  #bay-fields .bay-cells .form-field:nth-child(-n+2) input {font-weight:730}
+  #bay-fields input::placeholder {color:#63594e;opacity:1}
+  #bay-fields .input-wrapper:focus-within {outline:2px solid #8e653d;outline-offset:2px}
+  #bay-fields input:focus {outline:0}
+  #bay-fields .input-wrapper:has([aria-invalid=true]) {border-color:#b23c31;background:#fff1ec}
+  #bay-fields .input-wrapper:has(input.wide-number) {width:150px}
+  #bay-fields .form-field small,#bay-fields #field-return {flex:0 0 100%;font-size:12px}
+  #bay-fields .bay-sale {min-height:68px;border-top:1px solid var(--fine);gap:10px;flex-wrap:wrap}
+  #bay-fields .bay-sale [data-target] {font:500 18px var(--serif);gap:9px;color:#2c2521}
+  #bay-fields .bay-sale .form-field {gap:10px}
+  #bay-fields .bay-sale .input-wrapper {width:78px;background:#fffefa;border-color:#dcd4c9}
+  #bay-fields .bay-sale .form-field:nth-child(3) .input-wrapper {width:98px}
+  #bay-fields #bay-test {border:1px solid #dbcdbb;color:#67492e;gap:9px;padding:9px 11px;border-radius:8px}
+  #bay-fields #bay-test:disabled {opacity:.72;cursor:default}
+  #bay-results {display:flex;align-items:center;padding:12px 25px;min-height:104px;
+    border-radius:13px;margin-top:16px;background:linear-gradient(103deg,#46352a,#31251d);color:white}
+  #bay-results button {display:block;min-width:0;flex:1;text-align:left;min-height:50px;
+    color:inherit;background:none;border:none;box-shadow:none;border-radius:0;padding:0 22px}
+  #bay-results button:first-child {padding-left:0}
+  #bay-results button+button {border-left:1px solid #ffffff38}
+  #bay-results button span {display:block;color:#faeddd;font:550 12.5px Manrope,sans-serif}
+  #bay-month span:after {content:"  ›"}
+  #bay-results strong {display:block;font:470 27px/1.06 var(--serif);letter-spacing:-.038em;margin-top:8px;overflow-wrap:anywhere}
+  #bay-results #bay-summary {
+    background:#efd9b7;color:#322217;border-radius:8px;text-align:center;padding:13px 20px;
+    min-height:46px;flex:none;font:650 13px Manrope,sans-serif;
+  }
+  #bay-summary:after {content:" →";margin-left:14px}
+  #bay-results button:enabled:hover span {text-decoration:underline;text-underline-offset:4px}
+  #bay-results button:disabled {opacity:1}
+  #bay-results button:focus-visible,#page-project .bay-place button:focus-visible {outline:2px solid white;outline-offset:3px}
+  #bay-flags {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin:5px 4px 0;min-height:33px}
+  #bay-flags button {color:#714d31;font:640 12.5px Manrope,sans-serif;min-height:34px;background:none;padding:0}
+  #bay-flags #settings-save-status {margin-left:auto;font-size:12px}
+  #project-error:empty {display:none}
+  #settings-panel #bay-more {margin:5px 0 0;background:none;padding:0;border:0}
+  #bay-more>summary {padding:12px 3px;border-top:1px solid #ded9cf;color:var(--brown);font:660 14px Manrope,sans-serif}
+  .bay-expert {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+  #settings-panel .bay-expert .basics,#settings-panel .bay-expert #hypotheses {grid-column:1;min-width:0}
+  #settings-panel .bay-expert #preview {grid-column:2;grid-row:1/span 2;min-width:0;top:15px}
+  #settings-panel .bay-expert #quick-guide {display:none}
+  #bay-more [id^=settings-] {scroll-margin-top:100px}
+  #bay-dialog {width:min(94vw,540px);max-height:90dvh;padding:24px;background:#fffdf9;color:#332820;border:0;border-radius:16px}
+  #bay-dialog h2 {font:500 27px var(--serif);margin:0}
+  #bay-detail {font:540 14px/1.5 Manrope,sans-serif}
+  #bay-detail p {margin:12px 0;color:#6b594a;font-size:13px}
+  #bay-detail .bay-line {display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #e6ddd3}
+  #bay-detail b {white-space:nowrap}
+  #bay-detail .bay-sum {background:#f1e9de;font-weight:720;padding:12px;border:0;border-radius:6px}
+  #bay-detail table {min-width:0;width:100%;font-size:clamp(12px,2vw,14px)}
+  #bay-dialog #bay-detail table {background:#fffdf9;color:#332820;border-collapse:collapse}
+  #bay-dialog #bay-detail :is(th,td) {
+    background:#fffdf9;color:#332820;border-bottom:1px solid #e4ddd3;
+    text-align:right;padding:10px 6px;white-space:normal;font-variant-numeric:tabular-nums;
+  }
+  #bay-dialog #bay-detail th {background:#392c22;color:white}
+  #bay-dialog #bay-detail tr:nth-child(4) td {background:#f1e9de;font-weight:720}
+  #bay-dialog #bay-detail :is(th,td):first-child {text-align:left}
+  #bay-detail button {width:100%;background:#392c22;color:white}
+}
+
+@media screen and (min-width:1100px) {
+  body {--rail:clamp(182px,15.23vw,216px);padding-left:var(--rail)}
+  body .mast,body .mast:has(#files[open]) {
+    background:#231f1c;width:var(--rail);height:100dvh;
+    position:fixed;inset:0 auto 0 0;overflow-y:auto;overflow-x:hidden;
+  }
+  body .mast .mast-inner {width:100%;margin:0;padding:0 13px;display:flex;flex-flow:column nowrap;gap:0;align-items:stretch;min-height:100%}
+  .mast .house-back {display:block;margin:0 7px}
+  .mast #home-link .bay-back {display:none}
+  .mast #home-link .bay-brand {display:flex;gap:10px;align-items:center;font:450 23px/1 var(--serif);letter-spacing:-.03em}
+  .mast #home-link svg {width:23px;height:27px;margin-top:-3px}
+  .mast #home-link {height:79px;border-bottom:1px solid #ffffff24}
+  .mast .module-mark {border:none;padding:24px 4px 17px;font:420 23px var(--serif);letter-spacing:.03em}
+  .mast .module-mark svg {width:29px;height:29px}
+  .mast #spaces,.mast #rail-tools,.mast .rail-bottom {display:flex;position:static;transform:none;flex-flow:column;gap:3px;height:auto;align-items:stretch}
+  .mast #rail-tools {margin:16px 0 3px;padding-top:12px;border-top:1px solid #fff3}
+  .mast .rail-bottom {flex:1}
+  .mast #spaces button,.mast #rail-tools #open-library,.mast .rail-bottom #vc-docs,.mast #files summary.tool {
+    width:100%;min-height:45px;height:auto;display:flex;align-items:center;justify-content:flex-start;
+    gap:13px;border:0;border-radius:8px;color:#e5e0dc;font:550 13.5px Manrope,sans-serif;
+    background:none;padding:0 12px;box-shadow:none;
+  }
+  .mast #spaces button.active,.mast #spaces button:hover,.mast .rail-bottom #vc-docs:hover,.mast #rail-tools #open-library:hover,.mast #files summary.tool:hover {background:#ffffff14;color:#f8dfbe}
+  .mast #spaces button.active:after {content:"";display:block;position:static;margin-left:auto;background:#efd9b7;width:5px;height:5px;border-radius:50%}
+  .mast #spaces .line-icon,.mast #rail-tools #open-library svg,.mast .rail-bottom #vc-docs svg {display:block;width:19px;height:19px}
+  .mast #rail-tools #open-library span,.mast .rail-bottom #vc-docs span,.mast #files summary.tool span {display:inline}
+  .mast .rail-bottom #finder-open {display:none}
+  .mast #bay-search {display:block}
+  .mast #files {margin-top:auto;border-top:1px solid #fff3;padding:11px 0 16px}
+  .mast #files summary.tool {flex-direction:row-reverse;justify-content:flex-end;font-size:12.5px;gap:9px}
+  .mast #files>div {position:fixed;inset:auto auto 16px calc(var(--rail) + 6px);max-height:calc(100dvh - 32px)}
+  .mast #files summary.tool:after {display:none}
+  #main-content #page-analysis .topic-line {top:14px}
+}
+@media screen and (min-width:930px) and (max-width:1280px) {
+  #bay-fields {padding:10px 15px 0}
+  #bay-fields .bay-col {padding:0 14px}
+  #bay-fields .form-field label {font-size:12px}
+  #bay-fields .form-field .input-wrapper {width:108px;padding:0 6px}
+  #bay-fields .bay-total {padding:5px 8px}
+  .bay-total b {font-size:19px}
+  #bay-results button {padding:0 12px}
+  #bay-results strong {font-size:23px}
+  #bay-fields .bay-sale .form-field {gap:6px}
+}
+@media screen and (max-width:929px) {
+  #main-content #page-project>.intro {min-height:190px;background-position:60% 66%}
+  #bay-fields .bay-cols {grid-template-columns:1fr;padding:0}
+  #bay-fields .bay-col {padding:8px 0 14px}
+  #bay-fields section+section {border-left:0;border-top:1px solid #d6ccbf}
+  #bay-fields .bay-cells {display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+  #bay-fields .form-field .input-wrapper {height:39px}
+  #bay-fields .bay-sale {padding:14px 0}
+  #bay-fields input,#bay-fields .input-wrapper input {font-size:16px}
+  #bay-results {padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:16px 0}
+  #bay-results button:nth-child(odd) {padding:0;border:none}
+  #bay-results strong {font-size:24px}
+  #bay-results #bay-summary {grid-column:1/-1}
+  .bay-expert {display:flex;flex-direction:column}
+  .bay-expert>* {width:100%}
+  #settings-panel .bay-expert #preview {position:static;order:3}
+  #bay-flags #settings-save-status {margin:0}
+  #bay-fields .bay-row button {min-height:44px}
+  #bay-fields .form-field {min-height:53px}
+  #main-content #page-project .utilities {margin-top:16px}
+}
+@media screen and (max-width:710px) {
+  #main-content #page-project {--edge-bay:12px}
+  #main-content #page-project>.intro {
+    flex-direction:column;align-items:start;gap:8px;padding:15px 18px 45px;
+    background-position:51% 64%;background-image:linear-gradient(90deg,#1d1814d9,#2116093d),url("portlligat.webp");
+  }
+  #page-project .bay-heading {width:100%}
+  #main-content #page-project #project-title {font-size:32px;margin:6px 0}
+  #page-project .bay-place button {font-size:12px;min-height:38px;gap:5px}
+  #page-project .bay-place button+button:before {margin:0 4px 0 7px}
+  #main-content #page-project .utilities {margin:0}
+  #main-content #page-project .mode-switch button {min-height:36px}
+  #bay-fields {padding:4px 14px 0}
+  #bay-fields .bay-cells {display:block}
+  #bay-fields .bay-total {padding:6px 9px}
+  .bay-total b {font-size:20px}
+  #bay-fields .bay-sale {display:grid;grid-template-columns:1fr;gap:0}
+  #bay-fields .bay-sale .input-wrapper,#bay-fields .bay-sale .form-field:nth-child(3) .input-wrapper {width:118px}
+  #bay-fields #bay-test {margin-top:9px;min-height:44px;justify-content:center}
+  #bay-fields .input-wrapper:has(input.wide-number) {width:136px}
+  #bay-results button {padding:0 0 0 10px}
+  #bay-results strong {font-size:22px}
+  #bay-dialog {padding:16px}
+}
+@media print {
+  #bay-fields,#bay-results,#bay-flags,.bay-place,.bay-heading>span {display:none}
+}
+
+@media screen {
+  #bay-flags #sample-inline:not([hidden]) {display:inline-flex}
+  #bay-flags button {border:none;box-shadow:none}
+}
+@media screen and (min-width:1100px) {
+  body .mast #spaces {width:100%;max-width:none}
+  body .mast #spaces button {width:100%;max-width:none}
+}

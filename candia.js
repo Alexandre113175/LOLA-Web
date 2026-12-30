@@ -140,11 +140,6 @@ window.Candia = (() => {
       const button = link && $(link.dataset.scroll)?.querySelector(".question button");
       if (button) expand(button);
     }, true);
-    matchMedia("(max-width:929px)").addEventListener("change", event => {
-      if (LolaApp.state.page !== "project") return;
-      const target = event.matches ? document.querySelector("#page-project .intro") : $("preview");
-      target.prepend(document.querySelector(".utilities"));
-    });
     document.querySelector(".site-footer a").addEventListener("click",event=>{
       event.preventDefault();
       window.scrollTo({top:0,behavior:"instant"});
