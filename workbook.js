@@ -38,17 +38,17 @@ window.LolaWorkbook = (() => {
   const pkg = "http://schemas.openxmlformats.org/package/2006";
   const styles = `<styleSheet xmlns="${ns}">
     <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00;[Red]-#,##0.00;0.00"/></numFmts>
-    <fonts count="3">${["222F30","FFFFFF","154F43"].map((color,i) =>
+    <fonts count="3">${["192E40","FFFFFF","245861"].map((color,i) =>
       `<font>${i ? "<b/>" : ""}<sz val="11"/><color rgb="FF${color}"/><name val="Calibri"/></font>`).join("")}</fonts>
     <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-    ${["183931","E2EEE8","F4F6F4"].map(color => `<fill><patternFill patternType="solid"><fgColor rgb="FF${color}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
+    ${["192E40","E4EBED","F4F5F5"].map(color => `<fill><patternFill patternType="solid"><fgColor rgb="FF${color}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
     <borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
     <cellXfs count="8">${[[0,0],[1,2],[2,3],[0,0,164],[0,4,164],[2,3,164],[0,4],[0,0]].map(([font,fill,fmt=0],i) =>
       `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="${i===7?1:0}"/></xf>`).join("")}</cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
   // Schéma volontairement borné à 26 colonnes. Les montants gardent leur précision de calcul.
-  function worksheet({ title, note, headings, rows, totals, widths }) {
+  function worksheet({ title, note, headings, rows, totals, widths, levels = [] }) {
     const col = i => String.fromCharCode(65 + i);
     const last = col(headings.length - 1);
     const line = (values, n, style, height = 19) =>
@@ -60,12 +60,12 @@ window.LolaWorkbook = (() => {
     return `<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
       <sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
       <cols>${widths.map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>
-      <sheetData>${line([title],1,1,30)}${line([note],2,7,44)}${line(headings,3,2,25)}
-      ${rows.map((r,i)=>line(r,i+4)).join("")}${totals ? line(totals,rows.length+4,2,26) : ""}</sheetData>
+      <sheetData>${line([title],1,1,32)}${line([note],2,7,44)}${line(headings,3,2,25)}
+      ${rows.map((r,i)=>line(r,i+4,levels[i] ? 2 : undefined,levels[i]?24:20)).join("")}${totals ? line(totals,rows.length+4,2,26) : ""}</sheetData>
       <mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>
       <pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
       <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
-      <headerFooter><oddFooter>&amp;LVilla Candia · LOLA · V20&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
+      <headerFooter><oddFooter>&amp;LVilla Candia · LOLA&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
   }
 
   function create(sheets) {

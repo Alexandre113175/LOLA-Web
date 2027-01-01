@@ -978,7 +978,7 @@
   function summary(a) {
     const p = a.p;
     return `${descriptor(a)}<div class="panorama"><span>${p.sell ? "Gain net à la revente" : "Gain latent hors cession"} à ${p.years} ans</span><strong>${sign(a.gain)}</strong>
- <span>${p.taxed ? "Dont " + euro(a.saving) + " de réduction Réduction utiliséee" : "Avantage fiscal exclu"}</span></div>
+ <span>${p.taxed ? "Dont " + euro(a.saving) + " de réduction utilisée" : "Avantage fiscal exclu"}</span></div>
  ${notice(a)}
  ${stats([
    ["Apport", euro(p.equity)],
@@ -1662,7 +1662,7 @@
       `<div class="screen26"><div class="resultTop"><div><p class="kicker">${title} / ${scope(a)} / ${p.regime === "micro" ? "Micro-foncier" : "Réel"}</p><h1>${esc(label)}</h1></div>
     <div class="resultTools">${taxSwitch(p)}<button class="outline" data-action="print">Fiche A4</button></div></div>${page === "synthese" ? overview(a) : chapters(a)}</div>` +
       (page === "synthese"
-        ? `<div class="print26"><h1>ROMÉO · Synthèse</h1>${summary(a)}<section class="pageTwo"><h1>Les flux mensuels</h1>${descriptor(a)}<div class="split"><section><h2>Année 1</h2>${monthStatement(a, 0)}</section><section><h2>${p.year + Math.ceil(a.start / 12) < p.year + p.years ? "Année " + (1 + Math.ceil(a.start / 12)) : "Dernière année"}</h2>${monthStatement(a, Math.min(p.years - 1, Math.ceil(a.start / 12)))}</section></div><h2>L’effet du Malraux</h2>${fiscalPanel(a)}<p class="hint">Montants mensuels moyens arrondis, prêt débloqué à l’achat. Réduction reçue en juillet de l’année suivante. Éligibilité déclarative. Estimation à droit constant.</p></section></div>`
+        ? `<div class="print26">${Encre.malraux(a)}</div>`
         : "");
   }
   document.addEventListener("click", (ev) => {

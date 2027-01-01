@@ -14,7 +14,7 @@ window.VillaReport=(()=>{
     const y=v=>80-68*(v-lo)/(hi-lo||1);
     const paths=series.map((v,i)=>{
       const points=v.map((t,m)=>(22+m*232/n).toFixed(1)+","+y(t).toFixed(1)).join(" ");
-      const stroke=`stroke="${["#ffdf9a","#fff","#87e1df","#ffab98"][i]}" stroke-width="2" stroke-dasharray="${["none","7 3","2 2","7 2 2 2"][i]}"`;
+      const stroke=`stroke="${["#e4c28e","#fff","#91c9c5","#eeaa93"][i]}" stroke-width="2" stroke-dasharray="${["none","7 3","2 2","7 2 2 2"][i]}"`;
       const x=18+63*i;
       return `<polyline fill="none" points="${points}" ${stroke}/><path d="M${x} 109h23" ${stroke}/>
         <text x="${x+28}" y="113">${columns[i].label}</text>`;
@@ -126,7 +126,7 @@ window.VillaReport=(()=>{
       <header class="row"><span class="brand"><svg width="32" height="37" viewBox="0 0 31 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M2 33V15a13.5 13.5 0 1 1 27 0v18H2Zm5-1V15a8.5 8.5 0 0 1 17 0v13H12V15a3.5 3.5 0 1 1 7 0v8" />
             </svg>Villa Candia</span><div class="logo"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg> LOLA <i></i> ${i?"Analyse des écarts":"Étude comparative"}</div></header>
-      <section>${page}</section><footer class="row"><span>Villa Candia &nbsp; / &nbsp; LOLA &nbsp; · &nbsp; ${new Date().toLocaleDateString("fr-FR")} &nbsp; · &nbsp; V20 &nbsp; · &nbsp; Estimations indicatives</span><strong>0${i+1} &nbsp; / &nbsp; 02</strong></footer></article>`).join("");
+      <section>${page}</section><footer class="row"><span>Villa Candia &nbsp; / &nbsp; LOLA &nbsp; · &nbsp; ${new Date().toLocaleDateString("fr-FR")} &nbsp; · &nbsp; Estimations indicatives</span><strong>0${i+1} &nbsp; / &nbsp; 02</strong></footer></article>`).join("");
   }
   function mount(paper,m){
     const el=document.createElement("div");

@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V31.0.0
+   Web V32.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "31.0.0";
+  const VERSION = "32.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V31.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V32.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2458,7 +2458,15 @@
       const d=Finance.analyze({...sample18,horizon:2});
       const plot=Trajectoire.curve(d.result);
       const points=plot.match(/points="([^"]+)"/)[1].split(" ");
-      assert(points.length===25 && LolaProjects.sheetHTML(d).includes(plot),"Tracé incohérent");
+      const exported=LolaProjects.sheetHTML(d).match(/class="ink-base" points="([^"]+)"/)[1].split(" ");
+      const values=LolaStudio.seriesOf(d.result);
+      const all=[0,...values,...LolaStudio.seriesOf(d.flat)];
+      const lo=Math.min(...all),hi=Math.max(...all);
+      assert(points.length===25 && exported.length===25,"Tracé incomplet");
+      exported.forEach((pt,i)=>{
+        const [x,y]=pt.split(",").map(Number);
+        assert(Math.abs(x-(318+228*i/24))<.006 && Math.abs(y-(659-101*(values[i]-lo)/(hi-lo||1)))<.006,"Tracé incohérent");
+      });
     });
     check("V20 · Trajectoire sur deux ans avec frais de sortie",()=>{
       const d=Finance.analyze({price:100000,rent:500,equity:100000,notary:0,
@@ -3020,6 +3028,24 @@
       close(y(11).principal, 0);
       close(y(11).incomeTax, 12000 * .7 * .472);
       close(y(11).cash - y(10).cash, 12000);
+    });
+    test("Fiche A4", "Crédit soldé en cours de projection, moyennes et cumul après impôt", () => {
+      const t = Finance.analyze({ price: 120000, rate: 0, years: 10, rent: 1000,
+        afterTax: true, fiscal: { regime: "micro", tmi: 30 }, horizon: 12 });
+      const lines = Encre.cashRows(t.result);
+      const net = lines.at(-1), tax = 1000 * .7 * .472;
+      close(net.first, -tax);
+      close(net.full, 24000 - 144 * tax);
+      close(net.mean, net.full / 144);
+      close(lines.find(x => x.label === "Total crédit et assurance").full, -120000);
+    });
+    test("Fiche A4", "Travaux en deuxième année hors moyenne de première année", () => {
+      const t = Finance.analyze({ price: 100000, equity: 100000, rent: 500,
+        horizon: 2, exceptional: 2400, exceptional_year: 2 });
+      const net = Encre.cashRows(t.result).at(-1);
+      close(net.first, 500);
+      close(net.mean, 400);
+      close(net.full, 9600);
     });
     test("Fiche A4", "Postes vides masqués, travaux futurs conservés", () => {
       const html = LolaProjects.sheetHTML(d);

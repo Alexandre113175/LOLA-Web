@@ -1,4 +1,4 @@
-/* LOLA V31.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V32.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -1539,156 +1539,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const rounded = Math.round(Math.abs(v) * 100);
     return rounded % 100 ? cents.format(v) : money(rounded ? v : 0);
   };
-  function expensePage(d, report, brand, mode, caution) {
-    const p = d.inputs, span = years(p.horizon);
-    const visible = report.rows.filter(row => row.active || ["income", "total"].includes(row.level));
-    const rows = visible.map(({ label, level, first, mean, full }) =>
-      `<tr class="${level || "expense-item"}"><th scope="row">${escape(label)}</th>
-        <td>${money(first)}</td><td>${money(mean)}</td><td>${money(full)}</td></tr>`
-    ).join("");
-    const peak = report.peakMonth
-      ? `Pic de ${money(report.peak)} au mois ${report.peakMonth}.`
-      : "Aucun mois déficitaire.";
-    return `<section class="sheet-page expense-page" id="expense-page">
-      ${brand}
-      <h2>Dépenses mensuelles</h2>
-      <p>${escape(mode)} · ${span} de détention · ${report.months} mois</p>
-      ${caution}
-      <dl class="sheet-totals monthly-totals">
-        <div><dt>Loyers encaissés / mois</dt><dd>${money(d.result.rent_total / report.months)}</dd></div>
-        <div><dt>Sorties nettes / mois</dt><dd>${money(report.average)}</dd></div>
-        <div><dt>Solde mensuel moyen</dt><dd>${money(report.averageCash)}</dd></div>
-      </dl>
-      <h3>Détail des flux sur ${span}</h3>
-      <label class="expense-period">Période affichée
-        <select id="expense-view">
-          <option value="first">Par mois · année 1</option>
-          <option value="mean" selected>Par mois · sur ${span}</option>
-          <option value="full">Cumul sur ${span}</option>
-        </select>
-      </label>
-      <div class="expense-scroll" tabindex="0" role="region" aria-label="Dépenses détaillées">
-        <table class="expense-table">
-          <thead><tr><th scope="col">Poste</th><th scope="col">An 1<br>par mois</th>
-          <th scope="col">Sur ${span}<br>par mois</th><th scope="col">Cumul<br>sur ${span}</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <section class="sheet-equation">
-        <h3>${report.peakMonth ? "Effort moyen à financer · " + money(d.result.effort / report.months) + " par mois" : "Les loyers couvrent les dépenses de chaque mois"}</h3>
-        <p>${peak} ${report.peakMonth ? "L’effort moyen ne déduit pas les excédents des autres mois." : "Cette projection dépend notamment des loyers et de la vacance retenus."}</p>
-      </section>
-      <div class="sheet-terms">
-        <p>Les lignes en retrait détaillent chaque sous-total. Les postes sans mouvement sont masqués. Apport, acquisition et revente sont exclus.</p>
-        <p>${p.afterTax ? "Un impôt locatif négatif correspond à une économie d’impôt." : "Les impôts sur les revenus locatifs sont exclus."} Les moyennes incluent les travaux à leur échéance. Totaux calculés avant arrondi à l’euro.</p>
-      </div>
-    </section>`;
-  }
-
   function sheetHTML(d) {
-    const { inputs: p, result: a, flat } = d;
-    if (!p.price) throw Error("Renseignez un prix dans Projet avant de générer la fiche.");
-    const span = years(p.horizon);
-    const mode = p.afterTax ? "Après fiscalité estimée · " + title(p) : "Avant fiscalité du projet";
-    const method = p.afterTax
-      ? (p.fiscal.household ? "IR différentiel du foyer" : "IR estimé à la tranche marginale") +
-        " · barème 2026 sur revenus 2025, droit supposé constant. IFI et situations complexes exclus."
-      : "Les impôts sur les loyers et sur la plus-value sont exclus.";
-    const exit = p.sell ? "Produit net de cession" : "Valeur nette conservée";
-    const operating = a.annual.slice(0, p.horizon).reduce((t, y) => t + y.operating_costs + y.exceptional, 0);
-    const flow = a.distributions - a.effort;
-    // Les composantes arrondies séparément peuvent s’écarter d’un euro du gain.
-    function block(heading, rows) {
-      return `<section><h3>${heading}</h3><dl>${rows.filter(([, , include = true]) => include).map(([label, value]) => `<div${label.startsWith("dont ") ? ' class="fee-part"' : ""}><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section>`;
-    }
-    const assumptions = block("01 · Acquisition et financement", [
-      ["Prix du bien", money(a.price)],
-      ["Frais de notaire", money(a.notary), a.notary > 0],
-      ["Agence", money(a.agency), a.agency > 0],
-      ["Travaux et mobilier", money(a.works + a.furniture), a.works + a.furniture > 0],
-      ["Frais bancaires", money(a.bank), a.bank > 0],
-      ["Apport personnel", money(a.equity)],
-      ["Capital emprunté", money(a.debt), a.debt > 0],
-      [
-        a.debt ? "Durée et taux hors assurance" : "Financement",
-        a.debt ? years(p.years) + " · " + percent(p.rate) : "Sans emprunt",
-      ],
-      [a.ins ? "Échéance initiale assurée" : "Échéance initiale hors assurance", money(a.payment + a.ins), a.debt > 0],
-      ["Coût initial du projet", money(a.total)],
-    ]);
-    const report = expenseReport(d);
-    const operatingRows = block("02 · Revenus et dépenses", [
-      ["Loyer mensuel hors charges", money(p.rent)],
-      ["Vacance par an", Number.isInteger(p.vacancy) ? p.vacancy+" mois" : "≈ "+Math.round(30*p.vacancy)+" jours", p.vacancy > 0],
-      ["Rentabilité brute sur coût immobilier", percent(a.gross_yield)],
-      ["Charges et travaux sur la durée", money(operating), operating > 0],
-      ["Pic d’effort mensuel", money(a.worst_effort), a.worst_effort > 0],
-      ["Solde moyen sur "+span, signed(flow / (12*p.horizon))+" / mois"],
-
-    ]);
-    const terminal = block("03 · " + (p.sell ? "Revente" : "Conservation") + " à " + span, [
-      ["Évolution du prix par an", p.growth ? percent(p.growth) : "Prix stable"],
-      ["Valeur à terme", money(a.value)],
-      ["Capital restant dû", a.remaining < 0.005 ? "Prêt soldé" : money(a.remaining), a.debt > 0],
-      ["Frais de vente et indemnités", p.sell ? money(a.sale_fee + a.ira) : "Hors vente", p.sell && a.sale_fee + a.ira > 0],
-      ["Impôt de cession", money(a.saleTax), p.sell && p.afterTax && a.saleTax>0],
-      [exit, money(a.exit)],
-    ]);
-    const bridge = block("04 · Résultat de l’investissement", [
-      ["Fiscalité totale du projet¹", p.afterTax ? money(a.taxTotal) : "Exclue", p.afterTax],
-      ["Trésorerie distribuée", money(a.distributions), a.distributions > 0],
-      ["Efforts cumulés hors apport", money(a.effort), a.effort > 0 && a.distributions > 0],
-      ["Flux nets cumulés", signed(flow)],
-
-      ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
-    ]);
-    const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V31.0.0<span class="sheet-index"></span></span></div>`;
-    // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
-    const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
-    const caution = zeros.length
-      ? `<p class="sheet-caution"><b>Estimation provisoire · À vérifier</b> — ${escape(zeros.join(", "))} à zéro.</p>`
-      : "";
-    const target = LolaScenarios.assess(d).objective ? "atteint" : "non atteint";
-    const spread = Math.abs(a.van) < 0.5 ? "moins de 1 €" : money(Math.abs(a.van));
-    const reading = Math.abs(a.van) <= 0.00001 ? "Les flux actualisés couvrent exactement l’apport."
-      : (a.van < 0 ? "Il manque " : "La cible est dépassée de ") + spread + " en euros d’aujourd’hui.";
-    const crossing = a.be !== null && a.be <= p.horizon * 12 && a.stable !== a.be
-      ? (a.stable !== null && a.stable <= p.horizon * 12
-        ? " Retour en perte, puis équilibre durable à " + duration(a.stable) + "."
-        : " Un retour en perte est simulé après ce seuil.") : "";
-    const kpis = [
-      [a.cf_month<0?"Effort mensuel · an 1":"Solde mensuel · an 1", money(Math.abs(a.cf_month))],
-      ["TRI investisseur", irr(a)],
-      ["Gain à prix stable", signed(flat.gain)],
-      ["Apport mobilisé", money(a.equity)]
-    ];
-    const horizon = p.sell ? "Gain si revente" : "Gain sans revente";
-    const timing = a.be!=null && a.be<=p.horizon*12 ? duration(a.be) : "non atteint sur "+span;
-    return `<section class="sheet-page decision-page cap-paper">${brand}
-      <p class="cap-scope">${escape(mode)} · ${p.sell?"Revente à terme":"Conservation du bien"}</p>
-      <p class="sheet-local">${escape(Secteur.line(p))}</p>
-      ${caution}
-      <div class="paper-hero">
-        <div><div>${horizon} à ${span}</div><b>${signed(a.gain)}</b>
-          <div>Équilibre si revente · ${timing}</div></div>
-        <div class="${p.sell?'mini-sale':'mini-keep'}">${Trajectoire.curve(a)}</div>
-      </div>
-      <div class="paper-target"><b>Objectif de ${percent(p.required_return)} par an ${target}</b> · ${reading}</div>
-      <dl class="paper-kpis">${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
-      ${p.afterTax ? '<p class="sheet-tax-reading">'+escape(FiscalUI.sheet(d))+'</p>' : ''}
-      <div class="sheet-grid">${assumptions}${operatingRows}${terminal}${bridge}</div>
-      <section class="sheet-equation">
-        <h3>Enrichissement à ${span}</h3>
-        <p>${exit} + flux nets cumulés − apport = enrichissement net</p>
-        <strong>${money(a.exit)} ${flow < 0 ? "−" : "+"} ${money(Math.abs(flow))} − ${money(a.equity)} ≈ ${signed(a.gain)}</strong>
-      </section>
-      <div class="sheet-terms">
-        <p>${p.afterTax ? "¹ Impôts déjà déduits des flux ou de la cession. " : ""}${method}</p>
-        <p>Équilibre à la revente = première revente simulée sans perte nominale.${crossing} ${p.sell ? "" : "La valeur conservée ne déduit ni frais ni fiscalité de cession. "}La VAN actualise les flux au taux cible. ${Number.isFinite(a.irr) ? "Le TRI annualise les flux mensuels investis." : escape(a.irr_status)}</p>
-        <p>Simulation indicative. Le gain est arrondi à l’euro après calcul. Ni rendement garanti ni accord de crédit. Budget et revenus personnels omis.</p>
-      </div>
-    </section>${expensePage(d, report, brand, mode, caution)}`;
+    return Encre.render(d);
   }
 
   function updateSheetOptions() {
@@ -1696,16 +1548,31 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!page) return;
     const local = $("sheet-content").querySelector(".sheet-local");
     local.textContent = $("sheet-location").checked ? Secteur.line(app.state.inputs) : "";
-    local.hidden = !local.textContent;
+    const place = $("sheet-content").querySelector(".ink-place");
+    place.textContent = ($("sheet-location").checked && app.state.inputs.city?.split(" · ")[0]) || "Investissement locatif";
+    if(place.textContent.length>20) {
+      place.setAttribute("textLength", "264");
+      place.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    } else place.removeAttribute("textLength");
+    if (local.textContent.length>100) {
+      local.setAttribute("textLength", "497");
+      local.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    } else local.removeAttribute("textLength");
     page.hidden = !$("sheet-detail").checked;
     $("show-expenses").hidden = page.hidden;
     for (const id of ["print-sheet", "sheet-print-end"])
       $(id).textContent = page.hidden ? "Imprimer la page 1" : "Imprimer les 2 pages";
     $("sheet-content").querySelectorAll(".sheet-index").forEach((el, i) => {
-      el.textContent = page.hidden ? "" : " · " + (i + 1) + "/2";
+      el.textContent = page.hidden ? "1 / 1" : (i + 1) + " / 2";
     });
-    for (const span of $("sheet-content").querySelectorAll(".sheet-ref"))
+    for (const span of $("sheet-content").querySelectorAll(".sheet-ref")) {
       span.textContent = $("sheet-reference").value.trim();
+      span.removeAttribute("textLength");
+      if (span.getComputedTextLength() > 166 || span.textContent.length > 26) {
+        span.setAttribute("textLength", "166");
+        span.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    }
   }
   $("sheet-location").addEventListener("change", updateSheetOptions);
   $("sheet-detail").addEventListener("change", updateSheetOptions);
@@ -1720,8 +1587,15 @@ document.addEventListener("DOMContentLoaded", () => {
       dialog.querySelector(".dialog-header").getBoundingClientRect().bottom;
   }
 
+  function setZoom(zoom) {
+    $("ink-zoom").setAttribute("aria-pressed", String(zoom));
+    $("ink-zoom").textContent = zoom ? "Voir la page entière" : "Agrandir la fiche";
+  }
+  $("ink-zoom").onclick = () => setZoom($("ink-zoom").getAttribute("aria-pressed") !== "true");
+
   function openSheet(showExpenses = false) {
     try {
+      setZoom(false);
       $("sheet-content").innerHTML = sheetHTML(app.state.result);
       if (app.state.inputs.city) Secteur.load().then(updateSheetOptions);
       $("sheet-reference").value = Villa.code(app.state.dossier);

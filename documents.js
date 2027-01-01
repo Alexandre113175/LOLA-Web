@@ -33,9 +33,10 @@ window.VillaDocs = (() => {
       ["Gain à prix stable",d.flat.gain],[p.sell?"Produit net de cession":"Valeur nette conservée",a.exit],
       ["Solde cumulé hors sortie",a.distributions-a.effort],["Apport mobilisé",a.equity]
     ),note,[48,28,18]);
-    const expenses=article("Dépenses","Budget locatif",["Poste","An 1 / mois","Moyenne / mois","Cumul"],
-      LolaProjects.expenseReport(d).rows.filter(r=>r.active||["income","total"].includes(r.level))
-        .map(r=>[r.label,r.first,r.mean,r.full]),mode+". Hors apport et cession. Les sous-totaux incluent les postes détaillés.",[45,20,20,20]);
+    const cash=Encre.cashRows(a);
+    const expenses=article("Dépenses","Trésorerie locative",["Poste","An 1 / mois","Moyenne / mois","Cumul"],
+      cash.map(r=>[r.label,r.first,r.mean,r.full]),mode+". Hors apport et cession. Sorties négatives. Soldes après sous-totaux.",[45,20,20,20]);
+    expenses.levels=cash.map(r=>r.level);
     const finance=article("Financement","Plan de financement",["Emplois et ressources","Valeur","Unité"],rows(
       ["Prix d’achat",p.price],["Frais de notaire",a.notary],["Agence",p.agency],["Travaux",p.works],
       ["Mobilier",p.furniture],["Coût d’investissement immobilier",a.acquisition_cost],["Frais bancaires",p.bank],
@@ -103,14 +104,14 @@ window.VillaDocs = (() => {
         ["Liquidités après apport",h.remaining_liquidity],["Réserve cible",p.minimum_reserve],
         ["Endettement estimé",d.borrowing.debt_ratio,"%"]), "Document privé. Ne pas transmettre sans vérification.",[42,25,18])]]);
     return list.map(([id,title,sub,tabs])=>({id,title,sub,tabs:tabs.map(t=>({...t,
-      title:t.title.replace(/^LOLA +\//,"Villa Candia / LOLA /"),note:t.note+" · V20 · "+stamp()}))}));
+      title:t.title.replace(/^LOLA +\//,"Villa Candia / LOLA /"),note:t.note+" · "+stamp()}))}));
   }
 
   // Exports propres à la vue active. Ils utilisent le dernier calcul validé à l’écran.
   function context(d,key){
     const state=app().state, a=d.result, p=d.inputs;
     const note=(p.afterTax?Fiscality.label(p.fiscal)+" · après impôt":"Avant impôt")+
-      " · "+p.horizon+" ans · "+(p.sell?"Revente":"Conservation")+" · V20 · "+stamp();
+      " · "+p.horizon+" ans · "+(p.sell?"Revente":"Conservation")+" · "+stamp();
     const scenarios=(title,pairs,detail)=>article("Variantes",title,
       ["Hypothèse","Gain net","Écart","Solde / mois an 1","Pic mensuel","Impôt¹","TRI (%)","VAN"],
       pairs.map(([label,r])=>r?[label,r.gain,r.gain-a.gain,r.cf_month,r.worst_effort,
@@ -164,14 +165,14 @@ window.VillaDocs = (() => {
     tpl.innerHTML=LolaProjects.sheetHTML(d);
     tpl.content.querySelectorAll(".sheet-local,.expense-period").forEach(x=>x.remove());
     tpl.content.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
-    tpl.content.querySelectorAll(".sheet-index").forEach((x,i)=>x.textContent=" · "+(i+1)+"/2");
+    tpl.content.querySelectorAll(".sheet-index").forEach((x,i)=>x.textContent=(i+1)+" / 2");
     return tpl.innerHTML;
   }
   function table(t) {
-    const line=(r,tag)=>"<tr>"+r.map(v=>`<${tag}>${esc(printable(v))}</${tag}>`).join("")+"</tr>";
+    const line=(r,tag,i)=>((t.levels?.[i] || /^(Total |Coût initial|Gain après impôt|Fiscalité totale)/.test(r[0]))?'<tr class="ink-total">':"<tr>")+r.map(v=>`<${tag}>${esc(printable(v))}</${tag}>`).join("")+"</tr>";
     return `<section class="vc-page"><header>Villa Candia &nbsp; / &nbsp; LOLA</header>
       <h2>${esc(t.title.split("·").slice(1).join("·")||t.name)}</h2><p>${esc(t.note)}</p>
-      <table><thead>${line(t.headings,"th")}</thead><tbody>${t.rows.map(r=>line(r,"td")).join("")}
+      <table><thead>${line(t.headings,"th")}</thead><tbody>${t.rows.map((r,i)=>line(r,"td",i)).join("")}
       ${t.totals?line(t.totals,"th"):""}</tbody></table>
       <p>Étude indicative · Montants en euros sauf indication contraire. Les scénarios ne garantissent ni rendement ni financement.</p></section>`;
   }
@@ -186,18 +187,28 @@ window.VillaDocs = (() => {
     window.print();
   }
   window.addEventListener("afterprint",()=>document.documentElement.classList.remove("print-villa"));
-  const fileCSS="body{font:15px/1.5 system-ui;color:#302821;margin:5%;font-variant-numeric:tabular-nums}header{border-bottom:1px solid #bca88f;padding:12px 0}h2{font:32px Georgia}p{font-size:.9em}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:right;border-bottom:1px solid #ddd}tr>*:first-child{text-align:left}th{background:#f5f2eb}tr{break-inside:avoid}section+section{break-before:page;margin-top:3em}@media print{body{font-size:9pt;margin:0}td,th{padding:4pt}section+section{margin-top:0}}";
-  const offlineCSS=`.sheet-brand,.sheet-totals,.paper-kpis,.paper-hero,.sheet-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1em}.sheet-brand{display:flex;justify-content:space-between}.paper-hero{background:#30271f;color:white;align-items:center;padding:1.2em;border-radius:12px;print-color-adjust:exact}.paper-hero b{display:block;font:3em Georgia}.paper-hero .cap-chart{color:white}.paper-target{margin-top:1em}.paper-kpis,.sheet-totals{grid-template-columns:repeat(4,1fr)}.sheet-totals{grid-template-columns:repeat(3,1fr)}dd{margin:0;font-weight:bold}.sheet-grid dl div{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}.sheet-grid h3{margin:0}.sheet-equation{background:#f7f4ed;padding:1em}.sheet-terms{font-size:.92em}.expense-scroll{overflow:auto}section section+section{break-before:auto;margin-top:0}.sheet-page+.sheet-page{break-before:page}@media print{@page{size:A4;margin:13mm}body{font-size:9pt}}@media screen and (max-width:680px){.sheet-grid,.paper-hero{grid-template-columns:1fr}.paper-kpis,.sheet-totals{grid-template-columns:1fr 1fr}}`;
+  // Même identité dans le dossier autonome, sans dépendance réseau.
+  const fileCSS=`body{font:14px/1.5 Arial,sans-serif;color:#192e40;font-variant-numeric:tabular-nums;margin:0}
+    header{font:22px Georgia;color:#192e40;border-bottom:1px solid #245861;padding:10px 0}
+    h2{font:30px Georgia}p{color:#535e66}table{border-collapse:collapse;width:100%}
+    td,th{text-align:right;border-bottom:1px solid #d3dadc;padding:7px}tr>*:first-child{text-align:left}
+    thead th{background:#192e40;color:white}.ink-total,tbody th{background:#e4ebed;font-weight:bold;color:#245861}
+    section{margin:0 auto 1em;max-width:820px}section+section{break-before:page}
+    .ink-page svg{width:100%;display:block}
+    @media screen{.vc-page{padding:16px;overflow:auto}.ink-page{overflow:auto}.ink-page svg{min-width:630px}}
+    @page{size:A4;margin:13mm}@page ink{size:A4;margin:0}
+    @media print{body{font-size:9pt;print-color-adjust:exact}tr{break-inside:avoid}td,th{padding:4pt 2pt}
+    .ink-page{page:ink;width:209.8mm;margin:0}.ink-page svg{height:296.6mm}}`;
   const confidential=s=>s.id==="private"||s.confidential;
   async function bundle(selection,d){
     const files={};
     for(const [i,s] of selection.entries()){
-      files[(i+1)+"-"+s.id+".html"]='<!doctype html><html lang="fr"><meta charset="utf-8"><title>Villa Candia · '+esc(s.title)+'</title><style>'+fileCSS+offlineCSS+'</style><body>'+(s.id==='decision'?clientSheet(d):s.tabs.map(table).join(""))+"</body></html>";
+      files[(i+1)+"-"+s.id+".html"]='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Villa Candia · '+esc(s.title)+'</title><style>'+fileCSS+'</style><body>'+(s.id==='decision'?clientSheet(d):s.tabs.map(table).join(""))+"</body></html>";
     }
     files["Villa-Candia.xlsx"]=new Uint8Array(await LolaWorkbook.create(selection.flatMap(x=>x.tabs)).arrayBuffer());
     const link=document.createElement("a");
     link.href=URL.createObjectURL(LolaWorkbook.archive(files).slice(0,undefined,"application/zip"));
-    link.download="Villa-Candia-LOLA-"+(selection.some(confidential)?"PRIVE-":"")+"V20.zip";
+    link.download="Villa-Candia-LOLA-"+(selection.some(confidential)?"PRIVE-":"")+"Dossier.zip";
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
