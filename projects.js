@@ -1,4 +1,4 @@
-/* LOLA V30.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V31.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -721,7 +721,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.onclick = () => showView(Number(btn.dataset.viewIndex));
           bindColumns(active);
           showView(viewIndex);
-          Trajectoire.roundRates($("vc-short"));
+          // Conserver les taux à deux décimales pour distinguer des variantes proches.
         };
         repaint();
         const privacy=$("vc-public").checked;
@@ -1643,7 +1643,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["VAN à " + percent(p.required_return) + " par an", signed(a.van)],
     ]);
     const date = new Date().toLocaleDateString("fr-FR");
-    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V30.0.0<span class="sheet-index"></span></span></div>`;
+    const brand = `<div class="sheet-brand"><strong>Villa Candia · LOLA</strong><span class="sheet-ref"></span><span>${date} · V31.0.0<span class="sheet-index"></span></span></div>`;
     // N’imprimer que les hypothèses du bien. Un zéro peut être intentionnel.
     const zeros = app.reviewFields(p, a).filter(([key]) => key !== "salary").map(([, label]) => label);
     const caution = zeros.length

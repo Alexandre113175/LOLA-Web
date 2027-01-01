@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V30.0.0
+ Web V31.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -1113,13 +1113,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // en cours de saisie lors d’un changement de données du projet.
   const positions = new Map(),
     rendered = new Map();
-  const sections = ["performance", "funding", "sale", "scenarios", "accounts", "risk", "optimization", "strategy"];
+  const sections = ["fiscal", "performance", "funding", "sale", "scenarios", "accounts", "risk", "optimization", "strategy"];
   const route = () => (state.page === "analysis" ? state.analysis : state.page);
   function showPage(page, scroll = true, analysis = state.analysis) {
     if (!["summary", "analysis", "strategy", "project", "compare"].includes(page) || !applySettings()) return;
     if (page === "strategy") analysis = "strategy";
     if (page === "analysis" && analysis === "strategy") page = "strategy";
     Bay.resetView();
+    if (page !== "project") $("bay-more").open = false;
     const prior = route();
     // Restaurer la section même si la hauteur du contexte fiscal a changé.
     const anchors = [...$("page-" + state.page).querySelectorAll(
@@ -1152,6 +1153,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (page === "analysis" && analysis === "optimization") window.LolaTools?.refreshBidMarket();
       requestCharts();
     }
+    // Les liens de recherche ciblent parfois un tableau complet.
+    Dossier.route(state, !scroll);
     window.LolaProjects?.navigate(page);
     window.Candia?.navigate(page, analysis);
     if (page !== "project") $("field-return")?.remove();
@@ -1161,7 +1164,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ? window.scrollY + saved.anchor.getBoundingClientRect().top - saved.offset : saved?.y || 0;
       window.scrollTo({ top: y, behavior: "instant" });
       if (!document.activeElement?.getClientRects().length || y > 100) {
-        const title = $("page-" + main).querySelector("h1");
+        const title = [...$("page-" + main).querySelectorAll("h1")].find(el => el.getClientRects().length);
         if (!title) return;
         title.tabIndex = -1;
         title.focus({ preventScroll: true });
@@ -4045,6 +4048,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (state.page === "strategy") preserveEdits($("page-strategy"), renderStrategy);
       rendered.set(route(), state.result);
+      Dossier.refresh(state);
     } catch (error) {
       console.error("Erreur d'affichage", error);
       notify("Erreur d'affichage : " + error.message);
@@ -4217,7 +4221,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V30.0.0");
+  text("app-version", "V31.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();
@@ -4232,6 +4236,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // Le lien depuis l’accueil s’appuie sur la bibliothèque existante. Pas de
   // réouverture de la boîte de dialogue lors d’une actualisation du projet.
   const routeUrl = new URL(location.href);
+  if (routeUrl.searchParams.get("ouvrir") === "documents") {
+    window.addEventListener("load", () => {
+      $("vc-docs").click();
+      routeUrl.searchParams.delete("ouvrir");
+      if (location.protocol !== "file:") history.replaceState(history.state, "", routeUrl);
+    }, { once: true });
+  }
   if (routeUrl.searchParams.get("ouvrir") === "bibliotheque") {
     window.addEventListener("load", () => {
       document.body.classList.add("from-house");

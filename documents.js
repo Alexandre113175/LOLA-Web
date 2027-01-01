@@ -152,7 +152,7 @@ window.VillaDocs = (() => {
     if(!app().applySettings())return;
     const key=app().state.analysis;
     const groups={
-      funding:["finance","credit"], accounts:["flows","path"], performance:["path","flows","stress"],
+      fiscal:["tax"], funding:["finance","credit"], accounts:["flows","path"], performance:["path","flows","stress"],
       sale:["path","tax"], optimization:["study","finance"], risk:["study","stress"],
       scenarios:["study","stress"], strategy:["study"]
     };

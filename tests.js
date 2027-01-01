@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V30.0.0
+   Web V31.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "30.0.0";
+  const VERSION = "31.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V30.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V31.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2334,20 +2334,20 @@
       catch { invalid = true; }
       assert(invalid, "Carte incomplète acceptée");
     });
-    check("La baie · 18 champs synchronisés et une seule clé par hypothèse", () => {
+    check("La baie · 24 champs synchronisés et une seule clé par hypothèse", () => {
       const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
         (e) => e.dataset.field,
       );
-      assert(fields.length === new Set(fields).size + 18, "Nombre de vues inattendu.");
-      for (const detail of document.querySelectorAll("#bay-fields input")) {
+      assert(fields.length === new Set(fields).size + 24, "Nombre de vues inattendu.");
+      for (const detail of document.querySelectorAll("#bay-fields input:not(#project-city)")) {
         const key = detail.dataset.field;
         const original = document.getElementById((detail.id.startsWith("bay-input-") ? "project-" : "detail-") + key);
         assert(detail && original && detail.value === original.value, "Désynchronisation de " + key);
         assert(detail.labels.length && original.labels.length, "Libellé absent pour " + key);
       }
-      const keys = [...document.querySelectorAll("#bay-fields input")].map((e) => e.dataset.field);
+      const keys = [...document.querySelectorAll("#bay-fields input:not(#project-city)")].map((e) => e.dataset.field);
       assert(
-        keys.join(",") === "price,works,surface,acquisition_fee,furniture,equity,years,rate,insurance,bank,rent,charges,vacancy,tax,pno,horizon,growth,sale_fee",
+        keys.join(",") === "price,works,surface,notary,agency,furniture,acquisition_fee,equity,years,rate,insurance,bank,rent,vacancy,charges,tax,pno,upkeep,management,rent_growth,cost_growth,horizon,growth,sale_fee",
         "Essentiels absents ou dans le désordre.",
       );
     });
@@ -2355,6 +2355,28 @@
       const ids = [...document.querySelectorAll("#bay-fields .bay-row")].map(row => row.id);
       assert(ids.join(",")==="row-acquisition,row-financing,row-rental,row-resale","Rubrique manquante ou déplacée");
       assert(!document.querySelector("#bay-trial [data-field]"),"Un essai pourrait écraser le brouillon");
+    });
+    check("V31 · Six questions et leurs annexes accessibles", () => {
+      const keys = [...document.querySelectorAll("#dossier-nav [data-vue]")].map(b=>b.dataset.vue);
+      assert(keys.join(",")==="funding,accounts,fiscal,performance,sale,risk","Navigation de lecture incomplète");
+      for(const key of keys)assert(document.getElementById("analysis-"+key),"Rubrique absente");
+    });
+    check("V31 · Une seule ville et un seul type de bien", () => {
+      for(const key of ["city","propertyType"])assert(document.querySelectorAll('#settings-panel [data-field="'+key+'"]').length===1,key);
+    });
+    check("V31 · Rendements intermédiaires réconciliés avec les reventes", () => {
+      const p = {price:200000, rent:1100, equity:40000, works:8000, notary:7.5, years:20,
+        rate:3.2, insurance:0.25, charges:60, tax:1200, pno:120, vacancy:0.5,
+        rent_growth:1, growth:1.5, sale_fee:4, horizon:15, afterTax:true, fiscal:{regime:"micro",tmi:30}};
+      const a=Finance.projection(p);
+      for(const y of [1,5,10,15]){
+        const end=a.annual[y-1], flows=[-a.equity,...a.cf.slice(0,y*12)];
+        flows[y*12]+=end.terminal;
+        const sale=Finance.projection({...p,horizon:y});
+        close(Finance.irr(flows),sale.irr,1e-6);
+        close(end.van,sale.van);
+        close(end.gain,sale.gain);
+      }
     });
     check("Projet · Le mois moyen concorde avec le solde de l’année", () => {
       const inputs = { price:200000, rent:1100, equity:40000, works:8000, notary:7.5, years:20,
@@ -2428,9 +2450,9 @@
       assert(dossier.rev===1 && b.rev===2 && b.ref===dossier.ref && c.ref!==b.ref,"Version erronée");
     });
     const offer19={price:100000,rent:600,years:20,horizon:2,equity:25000,rate:0};
-    check("V20 · Huit analyses dans le même cadre",()=>{
+    check("V31 · Neuf analyses dans le même cadre",()=>{
       assert(document.querySelector("#page-analysis > #page-strategy") &&
-        document.querySelectorAll("#topics button").length===8,"Navigation dissociée");
+        document.querySelectorAll("#topics button").length===9,"Navigation dissociée");
     });
     check("V20 · Même tracé mensuel sur la fiche et dans le simulateur",()=>{
       const d=Finance.analyze({...sample18,horizon:2});
@@ -2727,10 +2749,10 @@
         aligned[1].price === 220000 && aligned[1].rent === 950 && aligned[1].fiscal.regime === "real" &&
         JSON.stringify(projects) === before, "Altération de la simulation");
     });
-    check("V15 · Les huit analyses restent accessibles par famille", () => {
+    check("V15 · Les huit analyses et la fiscalité restent accessibles par famille", () => {
       const groups = [...document.querySelectorAll("#topics .analysis-group")];
       const keys = groups.flatMap(group => [...group.querySelectorAll("button")].map(b => b.dataset.analysis));
-      assert(groups.length === 4 && new Set(keys).size === 8, "Analyse manquante");
+      assert(groups.length === 4 && new Set(keys).size === 9 && keys.includes("fiscal"), "Analyse manquante");
     });
     check("Quatre espaces et quatre questions de synthèse", () => {
       assert(document.querySelectorAll("#spaces [data-page]").length === 4, "Navigation incomplète.");

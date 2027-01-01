@@ -1,0 +1,295 @@
+/* Villa Candia · V31. La feuille est réservée à l’écran, y compris les
+   bascules de visibilité. Les modèles imprimés ont leur propre hiérarchie. */
+#dossier-nav[hidden],#vc-topic[hidden],#vc-less[hidden],.dossier[hidden] {display:none!important}
+#bay-exit,#bay-flow,#bay-extra,.bay-charge,#row-rental .bay-charge,#bay-paper .bay-charge {display:none}
+#bay-results .bay-finance>span {font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#f2d5a9;font-weight:760}
+#bay-total {display:block;font:435 clamp(33px,3vw,53px)/1.1 var(--serif);margin:9px 0;letter-spacing:-.03em}
+#bay-plan .bay-line {display:flex;align-items:baseline;justify-content:space-between;gap:14px;color:#f3e8da;padding:6px 0;font-size:13px}
+#bay-plan .bay-line:last-child {margin:14px 0 15px;border-top:1px solid #ffffff36;padding-top:16px}
+#bay-results #bay-month span {font:600 13px Manrope,sans-serif;letter-spacing:0;text-transform:none;color:#f2dfc8}
+#bay-results #bay-month strong {font-size:clamp(30px,2.7vw,46px);margin:6px 0 0}
+#bay-month:enabled strong:after {content:none}
+#bay-paper .bay-links {justify-content:space-between;align-items:center}
+#bay-paper .bay-links button+button {font-weight:730;color:#794519}
+#bay-paper .bay-links button+button:before {display:none}
+#settings-panel #bay-more:not([open])>summary {display:none}
+#settings-panel #bay-more[open] {scroll-margin-top:100px}
+#bay-paper #row-rental.expanded .bay-cells {grid-template-columns:repeat(2,minmax(0,1fr))}
+#bay-paper .expanded .bay-subfields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:13px}
+#bay-paper .bay-subfields .form-field {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:5px;border:0;padding:0}
+#bay-paper .bay-subfields .input-wrapper {height:42px;width:100%}
+#bay-paper .bay-subfields .form-field small {flex-basis:auto}
+#bay-paper .bay-subfields:has(#bay-fee-note) .form-field {justify-content:flex-start}
+#bay-paper .expanded .bay-content {gap:19px}
+#bay-paper .expanded h3 {font-size:25px}
+#bay-fields .bay-row.expanded {padding-block:22px}
+#bay-paper .bay-foot #bay-test {border:0;background:none;padding:0}
+#bay-paper .bay-foot svg {display:none}
+#bay-paper .bay-foot #bay-test:after {content:"→"}
+#bay-paper .bay-foot {min-height:51px}
+#bay-paper #bay-fields .bay-row {padding-block:14px}
+#bay-paper .bay-links button:first-child {text-align:left}
+#bay-paper .bay-links button:first-child b {font-weight:650}
+#bay-paper .bay-links button:last-child {white-space:nowrap}
+#bay-paper .bay-links {gap:0 6px}
+#bay-fields h2 {align-self:center}
+#bay-results #bay-summary {bottom:19px}
+body.vc-reading {background:#f7f5ef}
+body.vc-reading #vc-context,body.vc-reading #main-content #page-summary>:not(#vue-bilan),
+body.vc-reading #main-content #page-analysis>:not(#vue-etude) {display:none!important}
+body.vc-reading main#main-content {width:100%;margin:0;max-width:none;padding:0;display:block}
+body.vc-reading #main-content :is(#page-analysis,#page-summary):not([hidden]) {display:block;width:min(94%,1430px);max-width:none;background:none;box-shadow:none;padding:0;margin:auto;border:0}
+#vc-less,#vc-topic {margin:12px auto;width:fit-content;display:block;background:#fffcf8;color:#4e3826;border:1px solid #dfd6ca;border-radius:20px;min-height:40px;padding:8px 18px;font:650 13px Manrope,sans-serif;scroll-margin-top:110px}
+#vc-topic {width:min(94%,530px);padding-right:44px}
+#credit-plan {scroll-margin-top:108px}
+#main-content .dossier {
+  --ink:#2e251f;--muted:#675b50;--accent:#814615;--hair:#e3dcd1;--card:#fffefa;
+  color:var(--ink);font:540 14px/1.45 Manrope,sans-serif;font-variant-numeric:tabular-nums;
+  text-align:left;letter-spacing:-.005em;overflow-wrap:anywhere;min-width:0;margin:0;padding:0 0 14px;
+}
+#main-content .dossier :is(h1,h2,h3,button,dl,dd,dt,small,strong) {margin:0;padding:0;background:none;box-shadow:none;text-transform:none;white-space:normal;letter-spacing:inherit;text-align:inherit;border:0;color:inherit;min-width:0;max-width:none;min-height:0;height:auto;font:inherit}
+#main-content .dossier button {display:inline-block;width:auto;cursor:pointer;transition:color .14s;text-underline-offset:4px}
+#main-content .dossier button:hover {text-decoration:underline;text-decoration-thickness:1px}
+#main-content .dossier :focus-visible {outline:2px solid #b2844b;outline-offset:3px}
+#main-content .dossier h1,#main-content .dossier h2,#main-content .dossier strong {
+  font:450 clamp(27px,2.4vw,39px)/1.13 var(--serif);letter-spacing:-.04em
+}
+#main-content .dossier h2 {font-size:clamp(24px,2.05vw,32px)}
+#main-content .dossier h3 {font-weight:730;font-size:15px;margin-bottom:13px}
+#main-content .dossier small {font-size:12px;color:var(--muted)}
+.vc-top,.vc-name,.vc-commands,.vc-between,.vc-lead,.vc-margins,.vc-links,.vc-footnote {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap
+}
+.vc-top {min-height:clamp(80px,11vh,112px);padding-block:15px}
+.vc-name {justify-content:flex-start;gap:12px 19px;flex:1;min-width:min(100%,240px)}
+.vc-name span {font-size:12px;color:#665a4f}
+.vc-commands {gap:8px;font-size:12.5px;font-weight:680}
+#main-content .dossier .vc-pill {display:inline-flex;align-items:center;justify-content:center;min-height:39px;border-radius:22px;border:1px solid #d6ccbe;padding:7px 16px}
+#main-content .dossier .vc-pill:hover {background:#fff;text-decoration:none}
+.vc-modes {display:flex;align-items:stretch;background:#eae5dc;padding:4px;border-radius:24px}
+#main-content .dossier .vc-modes button {border-radius:20px;color:#493c30;padding:8px 16px;min-height:32px}
+#main-content .dossier .vc-modes [aria-pressed=true] {background:#382b21;color:white}
+#main-content .dossier .vc-pending {display:block;font-size:13px;color:#824118;padding:8px 0 13px}
+.vc-strip {
+  background:linear-gradient(90deg,#332820 76%,#332820cd 81%,#33282018 98%),url(portlligat.webp) right 60% / 34% auto no-repeat,#332820;
+  color:white;border-radius:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:clamp(20px,3vh,36px) 17% clamp(20px,3vh,36px) 2.5%;
+}
+#main-content .dossier .vc-strip button {display:flex;flex-direction:column;gap:6px;justify-content:space-between;align-items:flex-start;font-size:13px;color:#fffbf6}
+#main-content .dossier .vc-strip button+button {border-left:1px solid #ffffff30;padding-left:clamp(10px,1.4vw,25px)}
+#main-content .dossier .vc-strip small {font-size:12px;color:#f5e6d3}
+#main-content .dossier .vc-strip strong {font-size:clamp(25px,2.4vw,46px);font-weight:400}
+#main-content .dossier .vc-strip button:hover {text-decoration:none;color:#f3d09f}
+.vc-split,.vc-paper {border:1px solid var(--hair);border-radius:17px;background:var(--card);padding:clamp(20px,3vh,38px) clamp(22px,2.3vw,43px);min-width:0}
+.vc-split {display:grid;grid-template-columns:minmax(0,43fr) minmax(0,54fr);padding-inline:0;margin-top:16px}
+.vc-split>div {display:flex;flex-direction:column;min-width:0;padding:0 clamp(20px,2.25vw,42px)}
+.vc-split>div+div {border-left:1px solid var(--hair)}
+#main-content .dossier .vc-lines {display:block}
+#main-content .dossier .vc-lines>div {display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--hair);padding:9px 0;min-height:clamp(40px,5.15vh,60px)}
+#main-content .dossier .vc-lines dd {font-weight:730;text-align:right;white-space:nowrap}
+#main-content .dossier .vc-sum,#main-content .dossier .vc-sum :is(th,td) {color:var(--accent);font-weight:760}
+.vc-between:last-child {margin-top:auto;padding-top:12px}
+#main-content .dossier .vc-between:last-child button,#main-content .dossier .vc-quiet {font-size:13px;color:var(--accent);font-weight:680}
+#main-content .dossier .vc-between:last-child b {display:block;font:450 24px/1.25 var(--serif);color:var(--ink);margin-top:4px}
+#main-content .dossier .vc-term {text-decoration:underline dotted #c6b39a;text-underline-offset:4px}
+#main-content .dossier .vc-term:hover {color:#925329}
+.vc-keyline:before,.vc-keyline i {display:inline-block;vertical-align:middle;content:"";width:20px;border-top:2px solid var(--ink);margin:-2px 6px 0 8px}
+.vc-keyline i {border-top:2px dashed #ab652c}
+#main-content .vc-plot {display:block;flex:1;width:100%;height:clamp(170px,30vh,355px);margin:0;overflow:visible}
+.vc-links,.vc-margins,.vc-footnote {font-size:13px;gap:10px 24px;color:var(--muted);padding:15px 0;min-height:62px}
+.vc-links {border-top:1px solid var(--hair)}
+#main-content .dossier :is(.vc-links,.vc-footnote) button {font-weight:675;color:#75421d;min-height:32px}
+#main-content .dossier .vc-margins button {display:flex;align-items:center;flex:1;justify-content:space-between;gap:12px;padding:0 12px 0 0}
+#main-content .dossier .vc-margins button+button {border-left:1px solid var(--hair);padding-left:20px}
+.vc-margins b {color:var(--ink);font-size:15px;white-space:nowrap}
+.vc-lead {border-top:1px solid var(--hair);min-height:clamp(120px,18vh,172px);padding-block:20px}
+#main-content .dossier .vc-lead small {display:block;font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--accent);font-weight:780;margin-bottom:10px}
+.vc-lead>div:last-child {text-align:right;color:var(--muted);font-size:13px}
+#main-content .dossier .vc-lead h2 {font-size:clamp(28px,2.7vw,44px)}
+#main-content .dossier .vc-lead strong {display:block;color:#503721;font-size:clamp(37px,3.8vw,60px)}
+#main-content .dossier .vc-scroll {overflow:auto;max-height:62vh}
+#main-content .dossier table {background:none;border-spacing:0;border-collapse:separate;width:100%;min-width:0;table-layout:auto;font:inherit;box-shadow:none;border:0;margin:0}
+#main-content .dossier :is(tr,tr:hover,th,td) {border:0;color:inherit;background:var(--card);font:inherit;text-transform:none;letter-spacing:0;box-shadow:none}
+#main-content .dossier :is(th,td) {position:static;font-weight:630;text-align:right;white-space:nowrap;padding:11px 16px;min-width:0;height:clamp(45px,5.8vh,64px);border-bottom:1px solid var(--hair)}
+#main-content .dossier th:first-child {text-align:left;padding-left:0;font-weight:550;white-space:normal;min-width:126px}
+#main-content .dossier thead th {position:sticky;top:0;z-index:2;font-size:13px;font-weight:715;white-space:normal}
+#main-content .dossier .vc-scroll .vc-key {background:#f5eee4;color:#74401b;font-weight:750}
+#main-content .dossier .vc-footnote span {max-width:70%}
+#dossier-nav {display:none}
+@media(min-width:1000px){
+  body {--rail:clamp(180px,13.55vw,228px)}
+  #vc-topic {display:none}
+  .mast #spaces #dossier-nav {display:block;margin:0 0 6px 17px;border-left:1px solid #fff3;padding-left:7px}
+  .mast #spaces #dossier-nav button {display:block;min-height:32px;padding:5px 8px;text-align:left;color:#dedbd7;font:550 12.5px Manrope,sans-serif;border-radius:5px}
+  .mast #spaces #dossier-nav [aria-current] {background:#ffffff10;color:#f3cf9f;font-weight:735}
+  .mast #spaces #dossier-nav button:hover {background:#ffffff17}
+  .mast #spaces #dossier-nav button:after {display:none}
+  .mast #spaces button,.mast #rail-tools #open-library,.mast .rail-bottom #vc-docs {min-height:42px;padding-inline:9px;gap:9px;font-size:13px}
+  .mast #home-link .bay-brand {font-size:21px}
+  .mast #home-link {height:70px}
+  .mast .module-mark {padding:20px 4px 14px}
+  .mast #rail-tools {margin-top:9px;padding-top:7px}
+  #main-content #page-project>.intro {min-height:clamp(80px,11vh,112px)}
+  .bay-layout {grid-template-columns:minmax(0,2.04fr) minmax(311px,1fr);min-height:clamp(573px,79vh,800px)}
+  #bay-paper .input-wrapper input {font-size:15px}
+  #bay-fields .bay-row {grid-template-columns:23% minmax(0,1fr)}
+}
+@media(max-width:1189px){
+  .vc-strip {padding-right:3%;background:#342920}
+  #main-content .dossier .vc-strip button {font-size:12px}
+  #main-content .dossier .vc-strip strong {font-size:24px}
+  .vc-split {grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+  .vc-split>div {padding:0 17px}
+  .vc-lead>div:last-child {text-align:left}
+  #main-content .dossier .vc-margins button {flex-direction:column;gap:4px;align-items:flex-start}
+}
+@media(max-width:899px){
+  .vc-split {grid-template-columns:minmax(0,1fr);gap:20px}
+  .vc-split>div+div {border-top:1px solid var(--hair);border-left:none;padding-top:20px}
+  .vc-name {flex-basis:100%}
+  #main-content .dossier .vc-footnote span {max-width:none}
+  #main-content .dossier .vc-commands button {min-height:40px}
+  .vc-name,.vc-top {gap:10px}
+  .vc-commands {flex-wrap:wrap;justify-content:flex-start}
+  .vc-lead {gap:18px}
+  #main-content .vc-plot {flex:none;height:auto}
+  #main-content .dossier .vc-scroll th:first-child {position:sticky;left:0;z-index:1}
+  #main-content .dossier .vc-scroll thead th:first-child {z-index:3}
+}
+@media(max-width:710px){
+  .vc-strip {grid-template-columns:repeat(2,minmax(0,1fr));padding:18px 14px;gap:17px 0}
+  #main-content .dossier .vc-strip button:nth-child(odd) {border-left:0;padding:0 8px 0 0}
+  #main-content .dossier .vc-strip strong {font-size:clamp(20px,5.7vw,28px)}
+  .vc-name {display:block}
+  .vc-name span {display:block;margin-top:7px}
+  #main-content .dossier {font-size:13px}
+  #main-content .dossier .vc-pill,#main-content .dossier .vc-modes button {padding:6px 9px;font-size:12px}
+  #main-content .dossier .vc-commands {gap:4px}
+  .vc-between {gap:8px}
+  .vc-margins {display:block}
+  #main-content .dossier .vc-margins button,#main-content .dossier .vc-margins button+button {width:100%;flex-direction:row;align-items:center;padding:8px 0;border:0}
+  .vc-links {gap:7px 14px;justify-content:flex-start}
+  .vc-lead {align-items:start;flex-flow:column}
+  .vc-paper {padding:19px 13px}
+  #main-content .dossier :is(th,td) {padding:10px;font-size:12px}
+  #main-content .dossier th:first-child {min-width:95px;max-width:38vw}
+  #bay-fields h2 {align-self:start}
+  #bay-paper .bay-subfields input {font-size:16px}
+}
+/* Le panneau de lecture occupe toute la zone laissée par le volet noir.
+   Les rubriques historiques restent joignables dans les annexes. */
+body[data-view=analysis] #main-content #page-analysis:not([hidden]):not(:has(#empty-analysis:not([hidden]))) {
+  display:block;grid-template-columns:none
+}
+body[data-view=analysis] main#main-content:has(#page-analysis:not([hidden])) {width:100%;max-width:none;padding-inline:0}
+body[data-view=analysis]:not(.vc-reading) main#main-content:has(#page-analysis:not([hidden])) {width:min(94%,1430px)}
+body[data-view=analysis] #main-content #page-analysis .topic-line {display:none!important}
+body.vc-reading #main-content #page-analysis #vue-etude {grid-column:1/-1}
+body.vc-annex #page-summary #overview:has(#empty-project[hidden]) {display:none!important}
+#main-content .dossier button {border-radius:0}
+#main-content .dossier .vc-pill,#main-content .dossier .vc-modes button {border-radius:30px}
+#main-content .dossier .vc-strip {background-size:auto,36% 145%;background-position:center,right 56%}
+#main-content .dossier .vc-arrow {display:inline-block;font:500 .78em/1 Arial,sans-serif;transform:rotate(-40deg);margin-left:3px;opacity:.72}
+#main-content .dossier .vc-scroll :is(th,td) {overflow-wrap:normal;word-break:normal}
+#main-content .vc-split .vc-lines {margin:9px 0}
+#main-content .vc-split .vc-lines>div {min-height:clamp(41px,5.5vh,60px)}
+#main-content .dossier .vc-split>div:has(.vc-lines>div:nth-child(7)) .vc-lines>div {min-height:36px;padding:7px 0}
+#main-content .dossier .vc-links button {min-height:36px}
+#main-content #page-project #tax-summary:not(.tax-fallback):not([hidden]) {background:transparent;padding:0 0 6px;margin:-6px 0 9px;border:0}
+#main-content #page-project #tax-summary:not(.tax-fallback) summary {min-height:27px;padding:0;font:650 13px Manrope,sans-serif;color:#69462c}
+#main-content #page-project #tax-summary:not(.tax-fallback) #tax-context {background:none;border:none;color:#69462c;margin:0;padding:0}
+#main-content #page-project #bay-paper .bay-row .bay-links button {min-height:32px}
+#main-content #page-project #bay-panel {overflow-wrap:anywhere}
+#main-content #page-project #bay-plan .bay-line {gap:8px}
+#main-content #page-project #bay-paper .bay-subfields .form-field {min-width:0}
+@media(min-width:1000px){
+  #main-content #page-project:has(#tax-summary:not([hidden])) .bay-layout {min-height:clamp(550px,74vh,770px)}
+  .mast .mast-inner #files summary.tool {padding-inline:7px;font-size:12px}
+  #main-content .dossier .vc-split>div .vc-between:last-child {min-height:49px}
+  #main-content .dossier .vc-footnote {min-height:clamp(63px,9vh,91px)}
+  #main-content .dossier .vc-paper:has(.vc-lines) .vc-lines>div {min-height:clamp(44px,6.1vh,68px)}
+}
+@media(max-width:899px){
+  #main-content .dossier .vc-scroll th:first-child {white-space:normal;overflow-wrap:break-word}
+  #main-content .dossier .vc-scroll th:first-child button {white-space:normal}
+  #main-content .dossier .vc-scroll :is(th,td):not(:first-child) {min-width:90px}
+  #main-content .dossier .vc-scroll {scrollbar-width:thin}
+  #main-content #vue-etude .vc-name h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #main-content #vue-etude .vc-name span {margin:0}
+  #main-content #vue-etude .vc-lead small {display:none}
+  #main-content #vue-etude .vc-lead {gap:10px;padding-block:16px}
+  #main-content #vue-etude .vc-top {gap:8px;padding:2px 0 10px}
+  #main-content #vue-etude .vc-name {flex-basis:auto}
+  #main-content #vue-etude .vc-top .vc-commands {gap:14px}
+}
+#main-content #vc-show {width:100%;height:100%;max-width:none;max-height:none;inset:0;border:0;border-radius:0;color:#302720;padding:0;margin:0;background:#f7f5ef;overflow:auto}
+#vc-show .dossier {width:min(90%,1170px);margin:auto}
+#vc-show .vc-top {border-bottom:1px solid #dcd5ca}
+#vc-show .vc-between {margin:26px 0 18px}
+#main-content #vc-show .vc-strip {display:block;background:linear-gradient(90deg,#2c231e 0%,#36281dcc 40%,#24191033),url(portlligat.webp) center 61%/cover;padding:28px 34px;margin-bottom:14px}
+#main-content #vc-show .vc-strip strong {margin:12px 0;font-size:clamp(34px,5vw,77px)}
+#main-content #vc-show .vc-lines>div {min-height:clamp(45px,7vh,81px)}
+#vc-show .vc-links {margin-top:22px}
+#main-content #vc-show h1:focus {outline:none}
+@media(min-width:710px) {
+  #main-content #vc-show .vc-lines dd {font:450 24px var(--serif)}
+  #main-content #vc-show .vc-lines dt {font-size:16px}
+}
+#main-content #vc-show .vc-strip strong {display:block}
+#main-content #vc-show .vc-strip {padding-block:20px}
+#main-content #vc-show .vc-strip span {font-weight:620;font-size:13px}
+#main-content #vc-show .vc-lines>div {min-height:clamp(43px,6.6vh,77px)}
+#main-content #vc-show .vc-lines>div:first-child small {display:block}
+#main-content .dossier table tr.vc-sum>*,#main-content .dossier table tr.vc-sum>th:first-child {color:#783e12;font-weight:780}
+#main-content .dossier table tr.vc-sum:last-child>* {border-bottom:none}
+#main-content #page-project .utilities #configure-tax {display:inline-flex;align-items:center;justify-content:center;min-height:40px;width:40px;min-width:40px;border-radius:50%;background:#ebe5db;color:#493729;border:0}
+#main-content #page-project #configure-tax svg {display:block}
+#main-content #page-project .utilities {flex-wrap:wrap}
+#main-content #page-project #tax-summary summary span {color:#714b2d}
+#page-compare.vc-wide #multi-panel .vc-caption h1,#page-compare.vc-wide #compare-title {font:450 clamp(29px,2.4vw,39px)/1.14 var(--serif);letter-spacing:-.04em}
+#page-compare.vc-wide #multi-panel .vc-caption {margin:0;padding:16px 0;min-height:clamp(80px,11vh,112px)}
+#page-compare.vc-wide #multi-panel #multi-reading {min-height:0;padding:20px 26px;background-color:#342921}
+#page-compare.vc-wide #multi-panel #multi-reading span {font-size:11px}
+#page-compare.vc-wide #multi-panel #multi-reading strong {font-size:clamp(31px,3vw,49px);margin:7px 0}
+#page-compare.vc-wide #multi-panel #multi-reading div {font-size:16px}
+#page-compare.vc-wide #multi-panel .matrix-tabs button {font-size:14px;min-height:40px}
+#page-compare.vc-wide #multi-panel .matrix-tabs {margin:9px 0 15px}
+#page-compare.vc-wide #multi-panel #multi-reading:not(.without-picture *) {
+  background-image:linear-gradient(90deg,#342921 55%,#342921dd 64%,#271e1722),url(portlligat.webp);
+  background-repeat:no-repeat;background-size:cover,48% auto;background-position:center,right 59%
+}
+#library #snapshot {background:#342921;color:#fffaf0;border-radius:15px}
+#library #draft-info small {color:#665747}
+#library #library-title,#vc-dialog #vc-content h2 {font:450 clamp(28px,2.4vw,39px)/1.16 var(--serif)}
+@media(min-width:1000px){
+  #page-compare.vc-wide #vc-matrix :is(td,th) {font-size:14px;padding-block:12px}
+  #page-compare.vc-wide #vc-matrix .vc-strong td {font-size:26px}
+  #page-compare.vc-wide #vc-matrix .column-name {font-size:14px}
+  body[data-view=compare] main#main-content {width:min(94%,1430px)}
+  #page-compare.vc-wide #vc-settings {font-size:13px;min-height:40px}
+}
+@media(max-width:710px){
+  #page-compare.vc-wide #multi-panel #multi-reading:not(.without-picture *) {background-size:cover,cover;background-position:center}
+  #main-content #vc-show .vc-strip {padding:20px 15px}
+  #main-content #vc-show .vc-top h2 {font-size:22px}
+  #main-content #vc-show .vc-top small {order:4;flex-basis:100%}
+}
+#main-content .dossier .vc-arrow {transform:none;width:.65em;height:.65em;vertical-align:baseline;opacity:.8}
+.vc-wide-rows:after {content:"Faire défiler le tableau →";display:block;color:#71604e;font-size:12px;padding-top:10px;text-align:right}
+@media(max-width:500px){
+  #main-content .dossier[data-question=risk] .vc-scroll :is(td,th) {min-width:0;padding:10px 5px}
+  #main-content .dossier[data-question=risk] .vc-scroll th:first-child {min-width:94px;padding-left:0}
+  #main-content .dossier[data-question=risk] .vc-scroll :is(td,th):last-child {padding-right:0}
+  #main-content .dossier[data-question=risk] .vc-scroll thead th {font-size:11.5px}
+}
+#bay-paper #project-propertyType {width:100%;margin:0;min-height:42px;padding:0 24px 0 10px;border:1px solid #e4ded5;border-radius:8px;background-color:#faf8f3;color:#30271f;font:620 14px Manrope,sans-serif}
+#bay-paper .form-field:has(#project-city:focus) {z-index:5}
+#bay-paper #city-status:empty {display:none}
+#bay-paper #city-status {font-size:11px}
+#bay-paper #city-list {min-width:min(280px,74vw)}
+#bay-paper .bay-subfields .form-field:has(#project-propertyType) {justify-content:flex-start}
+#bay-paper .bay-subfields .form-field select#project-propertyType {margin:0;padding-block:0;align-self:start;height:42px}
+#bay-paper .bay-subfields .form-field:has(#project-city) {position:relative}
+#bay-paper .bay-subfields .form-field:has(#project-city:focus) {z-index:6}
+#bay-paper .bay-subfields .form-field #city-status:empty {display:none}
+#bay-fields .bay-row .bay-subfields .form-field>label {margin:0;min-height:19px}
+#bay-paper .bay-cells .form-field,#bay-paper .bay-subfields .form-field {scroll-margin-top:114px}

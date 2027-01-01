@@ -24,7 +24,7 @@ window.LolaStudio = (() => {
   };
   const icon = name => '<svg class="line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';
   const labels = {
-    performance: "Rendement", scenarios: "Scénarios", risk: "Risques",
+    fiscal: "Fiscalité", performance: "Rendement", scenarios: "Scénarios", risk: "Risques",
     funding: "Achat et crédit", sale: "Revente",
     accounts: "Trésorerie", optimization: "Optimisation", strategy: "Résidence principale"
   };
@@ -336,7 +336,7 @@ window.LolaStudio = (() => {
     reports.append($("summary-compare"), $("open-sheet"));
     const topics = $("topics");
     const captions = {
-      performance: "Rendement et création de valeur", funding: "Acquisition et crédit",
+      fiscal: "Fiscalité du projet", performance: "Rendement et création de valeur", funding: "Acquisition et crédit",
       accounts: "Revenus et dépenses par période", sale: "Revente et capital restant",
       risk: "Risques et impayés", scenarios: "Scénarios et sensibilité",
       optimization: "Prix et loyer à viser", strategy: "Achat de la résidence principale",
