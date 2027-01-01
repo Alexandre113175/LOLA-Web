@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V29.0.0
+ Web V30.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -830,7 +830,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     $("sample-inline").hidden = !$("sample-open");
     LolaStudio.bindProjection($("quick-preview"));
-    Bay.render(p, a, incomplete);
+    Bay.render(p, a, checks);
   }
   function renderCapexEvents() {
     const parent = $("inputs-expenses").querySelector("details");
@@ -972,6 +972,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   panel.addEventListener("input", (event) => {
     const field = event.target;
+    if (field.closest("#bay-trial")) return;
     if (rentHelper.contains(field) || field.closest("#nearby, #energy-brief")) return;
     const key = field.dataset.field;
     if (key === "rent") {
@@ -1118,6 +1119,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!["summary", "analysis", "strategy", "project", "compare"].includes(page) || !applySettings()) return;
     if (page === "strategy") analysis = "strategy";
     if (page === "analysis" && analysis === "strategy") page = "strategy";
+    Bay.resetView();
     const prior = route();
     // Restaurer la section même si la hauteur du contexte fiscal a changé.
     const anchors = [...$("page-" + state.page).querySelectorAll(
@@ -4183,6 +4185,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showPage,
     applySettings,
     reviewFields,
+    readField,
     cashStatement,
     taxReading,
     showAnalysis,
@@ -4214,7 +4217,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V29.0.0");
+  text("app-version", "V30.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

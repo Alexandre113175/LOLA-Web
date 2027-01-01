@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
     back.type = "button";
     back.textContent = "Revoir mon estimation ↑";
     back.addEventListener("click", () => {
-      if (app.applySettings()) reveal($("bay-month"), "center");
+      if (app.applySettings()) reveal($("bay-month").disabled ? $("bay-summary") : $("bay-month"), "center");
     });
     section.append(back);
   }
@@ -39,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);
+    Bay.resetView();
     const field = $("project-" + key);
     if (!field) return;
     for (let group = field.closest("details"); group; group = group.parentElement.closest("details"))
@@ -89,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const nav = $("summary-navigation");
     const bounds = nav.getBoundingClientRect();
     if (external) reveal(nav, "start");
-    else if (bounds.top < mast.offsetHeight || bounds.bottom > innerHeight / 2)
+    else if (bounds.top < (mast.offsetWidth < innerWidth / 2 ? 0 : mast.offsetHeight) || bounds.bottom > innerHeight / 2)
       nav.scrollIntoView({ block: "start", behavior: "instant" });
   });
   document.addEventListener("keydown", (e) => {
@@ -121,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // depuis la synthèse conservent la priorité de leur bouton de retour.
   const quick = $("bay-fields");
   function jumpToEstimate() {
-    if (app.applySettings()) reveal($("bay-month"), "center");
+    if (app.applySettings()) reveal($("bay-month").disabled ? $("bay-summary") : $("bay-month"), "center");
   }
   $("jump-estimate").addEventListener("click", jumpToEstimate);
   quick.addEventListener("keydown", e => {
@@ -129,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
         e.target.closest(".form-field")?.querySelector("#field-return")) return;
     e.preventDefault();
     if (!app.applySettings()) return;
-    const fields = [...quick.querySelectorAll("input:not(:disabled)")];
+    const fields = [...quick.querySelectorAll("input:not(:disabled)")].filter(el => el.getClientRects().length);
     const next = fields[fields.indexOf(e.target) + 1];
     if (next) {
       next.focus();

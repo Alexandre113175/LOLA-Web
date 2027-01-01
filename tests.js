@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V29.0.0
+   Web V30.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "29.0.0";
+  const VERSION = "30.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,7 +1967,7 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V29.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V30.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
@@ -2350,6 +2350,26 @@
         keys.join(",") === "price,works,surface,acquisition_fee,furniture,equity,years,rate,insurance,bank,rent,charges,vacancy,tax,pno,horizon,growth,sale_fee",
         "Essentiels absents ou dans le désordre.",
       );
+    });
+    check("Projet · Les quatre rubriques restent dans l’ordre du dossier", () => {
+      const ids = [...document.querySelectorAll("#bay-fields .bay-row")].map(row => row.id);
+      assert(ids.join(",")==="row-acquisition,row-financing,row-rental,row-resale","Rubrique manquante ou déplacée");
+      assert(!document.querySelector("#bay-trial [data-field]"),"Un essai pourrait écraser le brouillon");
+    });
+    check("Projet · Le mois moyen concorde avec le solde de l’année", () => {
+      const inputs = { price:200000, rent:1100, equity:40000, works:8000, notary:7.5, years:20,
+        rate:3.2, insurance:0.25, charges:60, tax:1200, pno:120, vacancy:0.5,
+        rent_growth:1, growth:1.5, sale_fee:4, horizon:15 };
+      const a = Finance.projection(inputs);
+      const m = Finance.periodStatement(inputs,a,"monthly");
+      close(m.opex*12,2040);
+      close(m.noi*12,1100*11.5-2040);
+      close(m.cash,-187.29);
+      const alt = Finance.projection({...inputs,equity:50000});
+      close(alt.cf_month,-128.74);
+      close(a.debt-alt.debt,10000);
+      close(a.gain,122983.91);
+      close(alt.gain,126649.84);
     });
     const sample18 = {price:100000, equity:100000, rent:500, horizon:1, sell:true};
     const micro18 = {...sample18, rent:1000, afterTax:true,

@@ -1,121 +1,185 @@
-/* Villa Candia · LOLA V29. Vue de saisie La baie.
-   Les montants restent dans le brouillon de l’application. La variante est
-   projetée sur demande, sans persistance jusqu’à validation explicite. */
+/* Villa Candia · LOLA V30. La fiche utilise les champs et la validation du
+   formulaire de référence. Un essai ne modifie aucun champ avant validation. */
 "use strict";
 window.Bay = (() => {
   const $ = id => document.getElementById(id);
   const groups = [
-    ["acquisition", "Le bien", "Coût du projet", [
-      ["price", "Prix d’achat"], ["works", "Travaux"], ["surface", "Surface"],
-      ["acquisition_fee", "Frais de notaire"], ["furniture", "Mobilier"]
-    ]],
-    ["financing", "Financement", "Prêt et assurance / mois", [
-      ["equity", "Apport"], ["years", "Durée du prêt"], ["rate", "Taux nominal"],
-      ["insurance", "Assurance du prêt", "% / an"], ["bank", "Frais bancaires"]
-    ]],
-    ["rental", "Location", "Loyer net de charges / mois", [
-      ["rent", "Loyer hors charges", "€ / mois"], ["charges", "Charges non récupérables", "€ / mois"],
-      ["vacancy", "Vacance locative", "mois / an"], ["tax", "Taxe foncière", "€ / an"],
-      ["pno", "Assurance propriétaire", "€ / an"]
-    ]]
+    ["acquisition","Achat", [["price","Prix du bien"],["works","Travaux"]],
+      [["surface","Surface"],["acquisition_fee","Frais de notaire"],["furniture","Mobilier"]],
+      "Frais de notaire","Détails du bien","Bien et frais d’achat"],
+    ["financing","Financement", [["equity","Apport"],["years","Durée"],["rate","Taux nominal"]],
+      [["insurance","Assurance","% / an"],["bank","Frais bancaires et garantie"]],
+      "Assurance","Frais de financement","Conditions du prêt"],
+    ["rental","Location", [["rent","Loyer hors charges","€/mois"]],
+      [["charges","Copropriété non récupérable","€/mois"],["vacancy","Vacance","mois / an"],
+       ["tax","Taxe foncière nette","€/an"],["pno","Assurance propriétaire","€/an"]],
+      "Vacance","Détail des charges","Détail de la location"],
+    ["resale","Revente", [["horizon","Horizon"],["growth","Évolution du prix","% / an"]],
+      [["sale_fee","Frais de vente"]],"Frais de vente","Hypothèses de revente","Détail de la revente"]
   ];
-  const paths = {
-    acquisition: "M3 9.5 12 2l9 7.5V21H3ZM9 21v-8h6v8",
-    financing: "M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15V7m1 5h-5a2 2 0 0 0 0 4h5Z",
-    rental: "M17 3a5 5 0 1 1-3.54 8.54L5 20H2v-3l8.46-8.46A5 5 0 0 1 17 3Zm0 4h.1",
-    resale: "M3 3v18h18M6 15l5-6 4 3 6-8m-5 0h5v5",
-    settings: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
-    pin: "M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
-  };
-  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+  let section = "", trialBase = null, origin = null;
+  const set = (id, value) => { $(id).textContent = value; };
+  const button = (attrs,text) => '<button type="button" '+attrs+'>'+text+'</button>';
 
   function fields(definitions, draft, fieldHtml, essentials) {
-    // Réutiliser les contraintes et la précision d'origine. Le préfixe
-    // identifie la vue de saisie, jamais une seconde valeur financière.
-    const input = ([key, label, unit]) => {
+    resetView();
+    const input = ([key,label,unit]) => {
       const def = definitions.find(f => f.key === key);
-      return fieldHtml({...def, label, unit: unit || def.unit, help: ""},
-        draft, essentials.includes(key) ? "project" : "bay-input");
+      return fieldHtml({...def,label,unit:unit || def.unit,help:""},draft,essentials.includes(key) ? "project" : "bay-input");
     };
-    $("bay-fields").innerHTML = `<div class="bay-cols">${groups.map(([id, name, title, rows]) =>
-      `<section class="bay-col" aria-label="${name}">
-        <div class="bay-row"><h2>${icon(id)}${name}</h2>
-          <button type="button" data-target="${id}" aria-label="Détail · ${name}">Détail ›</button></div>
-        <div class="bay-total"><span>${title}</span><b id="bay-total-${id}"></b></div>
-        <div class="bay-cells">${rows.map(input).join("")}</div>
-      </section>`).join("")}</div>
-      <div class="bay-sale">
-        <button type="button" data-target="resale" aria-label="Détail de la revente">${icon("resale")}<span id="bay-sale-name"></span> ›</button>
-        ${input(["horizon", "Détention"])}
-        ${input(["growth", "Hausse du prix", "% / an"])}
-        ${input(["sale_fee", "Frais de vente"])}
-        <button type="button" id="bay-test" aria-haspopup="dialog">${icon("financing")}<span></span> ›</button>
+    $("bay-fields").innerHTML = groups.map(([id,title,main,extra,link,more,heading],i) =>
+      `<section class="bay-row" id="row-${id}">
+        <h2><span>0${i+1}</span><b id="bay-title-${id}">${title}</b></h2>
+        <div class="bay-recap"><span id="sum-${id}"></span>
+          ${button(`data-expand="${id}" aria-label="Modifier · ${title}"`,"Modifier ›")}</div>
+        <div class="bay-content">
+          <h3>${heading}</h3>
+          <div class="bay-cells">${main.map(input).join("")}
+          ${i===2?'<div class="bay-charge"><span>Charges · an 1</span><button type="button" data-expand="rental" data-focus="charges" aria-label="Détailler les charges annuelles"><b id="bay-cost"></b> €/an ›</button></div>':""}
+          </div>
+          <div class="bay-links">
+            ${button(`data-expand="${id}" data-focus="${["acquisition_fee","insurance","vacancy","sale_fee"][i]}"`,link+' <b id="link-'+id+'"></b> ›')}
+            ${button(`data-expand="${id}"`,more+" ›")}
+          </div>
+          <div class="bay-subfields">${extra.map(input).join("")}</div>
+          ${i===2?'<small id="bay-rest" hidden></small>':""}
+          <div class="bay-sumrow"><span>${["Coût total","Mensualité moyenne · an 1","Total annuel des charges","Valeur du bien à terme"][i]}</span><b id="amount-${id}"></b></div>
+          <div class="bay-finish">
+            ${button(`data-target="${id}"`,["Commune, DPE et notaire","Autres conditions","Autres charges et travaux","Options de cession"][i]+" ›")}
+            ${button('data-finish class="bay-keep"',"Terminer ✓")}
+          </div>
+        </div>
+      </section>`).join("")+`
+      <div class="bay-foot">
+        ${button('data-target="personal"','<svg viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>Budget et objectifs ›')}
+        ${button('id="bay-test" aria-controls="bay-trial"','<svg viewBox="0 0 24 24"><path d="M3 6h5c4 0 4 12 9 12h4m-4-4 4 4-4 4M3 18h4c1 0 2-1 3-3M14 9c1-2 2-3 3-3h4m-4-4 4 4-4 4"/></svg>Tester une hypothèse')}
       </div>`;
-    const fixed = $("bay-input-acquisition_fee");
-    fixed.title = "Montant calculé selon le taux du bien. Saisissez un montant fixe ou videz le champ pour rétablir le taux.";
-    fixed.addEventListener("focus", () => {
-      const hint = document.createElement("small");
-      hint.id = "bay-fee-note";
-      hint.textContent = "Montant fixe si renseigné. Vide = taux du bien.";
-      fixed.closest(".form-field").append(hint);
-      fixed.setAttribute("aria-describedby", hint.id);
-    });
-    fixed.addEventListener("blur", () => {
-      $("bay-fee-note")?.remove();
-      if (fixed.getAttribute("aria-describedby") === "bay-fee-note") fixed.removeAttribute("aria-describedby");
-    });
+    const fee = $("bay-input-acquisition_fee");
+    fee.closest(".form-field").insertAdjacentHTML("beforeend",'<small id="bay-fee-note">Laissez vide pour appliquer le taux du bien.</small>');
+    fee.setAttribute("aria-describedby","bay-fee-note");
   }
 
-  function result(id, label, value, ready) {
-    const button = $("bay-" + id);
-    button.firstElementChild.textContent = label;
-    button.lastElementChild.textContent = ready ? value : "—";
-    button.disabled = !ready;
+  function resetView() {
+    trialBase = null;
+    section = "";
+    $("bay-paper").removeAttribute("data-open");
+    $("bay-fields").querySelectorAll("[data-expand]").forEach(b=>b.setAttribute("aria-expanded","false"));
+    $("bay-paper").querySelectorAll(".expanded").forEach(el => el.classList.remove("expanded"));
+    $("bay-trial").hidden = true;
+    $("bay-trial").replaceChildren();
+    $("bay-results").classList.remove("testing");
+    $("bay-test")?.setAttribute("aria-expanded","false");
   }
-  function render(p, a, incomplete) {
-    const {money, percent, signed, duration} = LolaApp.format;
+  function finish() {
+    if (!LolaApp.applySettings()) return;
+    resetView();
+    if (origin?.getClientRects().length) origin.focus();
+    origin = null;
+  }
+  function expand(btn) {
+    resetView();
+    origin = btn.closest(".bay-recap") ? $("row-"+btn.dataset.expand).querySelector(".bay-links button") : btn;
+    section = btn.dataset.expand;
+    const row = $("row-"+section);
+    $("bay-paper").dataset.open = section;
+    row.classList.add("expanded");
+    row.querySelectorAll("[data-expand]").forEach(b=>b.setAttribute("aria-expanded","true"));
+    const focus = btn.dataset.focus && $("bay-input-"+btn.dataset.focus);
+    const target = focus && !focus.disabled ? focus : row.querySelector("input");
+    target.focus({preventScroll:true});
+    row.scrollIntoView({block:"nearest"});
+  }
+  function result(id,label,value,ready) {
+    const target = $("bay-"+id);
+    target.firstElementChild.textContent = label;
+    target.lastElementChild.textContent = ready ? value : "—";
+    target.disabled = !ready;
+  }
+  function render(p,a,checks) {
+    const {money, percent, signed, duration, number} = LolaApp.format;
+    if (trialBase && trialBase !== LolaApp.state.result) resetView();
     const ready = p.price > 0;
     const entry = LolaEntry.read(p);
-    $("bay-city").textContent = p.city || "Choisir la ville";
-    $("bay-building").textContent = ({ existing: "Ancien", new: "Neuf" })[entry.building] || "Neuf ou ancien";
-    $("bay-lease").textContent = ({ bare: "Location nue", furnished: "Location meublée" })[entry.lease] || "Mode de location";
-    const m = Finance.periodStatement(p, a, "monthly");
-    for (const [i, value] of [a.total, m.service, m.noi].entries())
-      $("bay-total-" + groups[i][0]).textContent = ready ? money(value) : "—";
+    const term = duration(p.horizon*12);
+    const incomplete = checks.filter(([key])=>key!=="salary");
+    const m = Finance.periodStatement(p,a,"monthly");
+    const expenses = m.opex * 12;
+    set("bay-city",(p.city || "Choisir la ville")+(p.surface ? " · "+number(p.surface)+" m²":""));
+    set("bay-building",({existing:"Ancien",new:"Neuf"})[entry.building] || "Neuf ou ancien");
+    set("bay-lease",({bare:"Location nue",furnished:"Location meublée"})[entry.lease] || "Mode de location");
+    const otherCosts = expenses - (12*p.charges + p.tax + p.pno);
+    const rest = $("bay-rest");
+    rest.hidden = Math.abs(otherCosts)<0.5;
+    rest.textContent = "Autres charges comprises · "+money(otherCosts);
     const fixed = $("bay-input-acquisition_fee");
-    fixed.placeholder = ready ? money(a.notary).replace(/\s*€$/, "") : "0";
+    fixed.placeholder = ready ? money(a.notary).replace(/\s*€$/,"") : "0";
     fixed.closest(".form-field").querySelector("label").textContent =
       p.acquisition_fee == null ? "Frais de notaire" : "Frais de notaire fixes";
-    fixed.setAttribute("aria-label", "Frais de notaire en euros. " +
-      (p.acquisition_fee == null ? "Calculés à " + percent(p.notary) + ". " : "") + fixed.title);
-    $("bay-sale-name").textContent = p.sell ? "Revente" : "Sans revente";
+    set("bay-title-resale",p.sell?"Revente":"Horizon");
     $("bay-input-sale_fee").disabled = !p.sell;
-    const term = duration(p.horizon * 12);
-    result("month", m.cash <= 0 ? "Effort mensuel · an 1" : "Excédent mensuel · an 1", money(Math.abs(m.cash)), ready);
-    result("gain", (p.sell ? "Gain à " : "Gain hors vente à ") + term, signed(a.gain), ready);
-    result("irr", "TRI sur " + term, Number.isFinite(a.irr) ? percent(a.irr) : "Indisponible", ready);
-    result("be", p.sell ? "Revente sans perte" : "Seuil si vente",
-      a.be == null || a.be > p.horizon * 12 ? "Non atteint" : duration(a.be), ready);
-    $("bay-summary").textContent = ready ? "Voir la synthèse" : "Saisir le prix";
-    const step = Math.min(10000, a.debt);
-    $("bay-test").disabled = !ready || step < .01;
-    $("bay-test").querySelector("span").textContent =
-      !ready ? "Tester un apport" : step < .01 ? "Sans emprunt" : "Tester +" + money(step) + " d’apport";
-    const review = $("bay-review");
-    review.hidden = ready && !incomplete && p.equity <= a.equity;
-    review.textContent = !ready ? "Commencez par le prix et le loyer" : p.equity > a.equity
-      ? "Apport retenu : " + money(a.equity) : "Estimation provisoire · Vérifier les hypothèses →";
-  }
+    set("bay-cost",number(Math.round(expenses)));
+    const links = [money(a.notary),percent(p.insurance),number(p.vacancy)+" mois / an",p.sell?percent(p.sale_fee):"sans vente"];
+    const sums = [money(p.price)+" · Travaux "+money(p.works),a.debt ? money(a.debt)+" sur "+duration(p.years*12)+" · "+percent(p.rate):"Sans emprunt",
+      money(p.rent)+" par mois · "+money(expenses)+" de charges par an",term+" · "+percent(p.growth)+" par an"];
+    const amounts = [a.total,m.service,expenses,a.value];
+    groups.forEach(([id],i)=>{
+      set("link-"+id,links[i]);
+      set("sum-"+id,sums[i]);
+      set("amount-"+id,money(amounts[i]));
+    });
 
+    // Une annonce seule ne justifie pas une projection de gain. Conserver
+    // l'accès aux simulations provisoires et à la confirmation des zéros.
+    const early = !ready || !p.rent && incomplete.some(([k])=>k==="rent") ||
+      incomplete.some(([k])=>k==="rate") || ["charges","tax"].every(k=>incomplete.some(([key])=>key===k));
+    const flow = $("bay-flow");
+    flow.replaceChildren();
+    const add = (name,val) => line(flow,name,money(val));
+    $("bay-exit").hidden = early;
+    $("bay-results").classList.toggle("early",early);
+    const hint = $("bay-hint");
+    hint.hidden = !early && !incomplete.length;
+    hint.textContent = !ready ? "Commencez par le prix et le loyer hors charges." :
+      early ? "À préciser · "+incomplete.slice(0,3).map(([,label])=>label).join(" · ") : "Estimation provisoire · Hypothèses à vérifier";
+    if (early) {
+      result("month","Rendement brut sur prix",percent(a.gross_price),ready && !!p.rent);
+      $("bay-month").disabled = true;
+      if (p.rent) add("Loyer annuel théorique",p.rent*12);
+      if (ready) add("Prix du bien",p.price);
+    } else {
+      result("month",m.cash<=0?"Effort mensuel · Année 1":"Excédent mensuel · Année 1",money(Math.abs(m.cash)),true);
+      add("Loyer net de charges",m.noi);
+      if (m.service) add("Prêt et assurance",-m.service);
+      if (m.capex) add("Travaux ponctuels",-m.capex);
+      if (p.afterTax) add("IR et prélèvements sociaux",-m.incomeTax);
+    }
+    result("gain",(p.sell?"Gain à la revente · ":"Gain hors vente · ")+term,signed(a.gain),ready);
+    set("bay-flat",signed(LolaApp.state.result.flat.gain));
+    result("irr","TRI sur "+term,percent(a.irr),ready);
+    result("be",p.sell?"Revente sans perte":"Seuil si vente",duration(a.be<=p.horizon*12?a.be:null),ready);
+    set("bay-summary",ready?"Voir la synthèse":"Saisir le prix");
+    $("bay-test").disabled = !ready;
+    const review = $("bay-review");
+    review.hidden = !ready || (!incomplete.length && p.equity<=a.equity);
+    review.textContent = p.equity>a.equity ? "Apport retenu · "+money(a.equity) :
+      "Vérifier les hypothèses ("+incomplete.length+") →";
+  }
   function suspend(message) {
-    document.querySelectorAll(".bay-total b,#bay-results strong").forEach(el => el.textContent = "—");
-    $("bay-summary").textContent = "Corriger la saisie";
+    resetTrial();
+    document.querySelectorAll("#bay-results strong,#bay-extra strong,.bay-sumrow b,#bay-cost").forEach(el=>el.textContent="—");
+    $("bay-flow").replaceChildren();
+    $("bay-exit").hidden = true;
+    $("bay-hint").hidden = false;
+    set("bay-hint","Estimation suspendue");
+    $("bay-month").disabled = $("bay-test").disabled = true;
+    set("bay-summary","Corriger la saisie");
     $("bay-review").hidden = true;
     if (!$("project-error").textContent && !$("bay-fields").querySelector('[aria-invalid="true"]'))
-      $("project-error").textContent = message;
+      set("project-error",message);
   }
-
+  function resetTrial() {
+    if (trialBase) resetView();
+  }
   function detail(title, hint) {
     $("bay-dialog-title").textContent = title;
     const body = $("bay-detail");
@@ -150,55 +214,131 @@ window.Bay = (() => {
     add("Solde mensuel", m.cash, true);
     $("bay-dialog").showModal();
   }
+  // La saisie temporaire est hors du contrat data-field et du brouillon.
+  // Les contraintes de l'essai sont empruntées au véritable champ du projet.
+  const tests = {
+    equity: ["Apport personnel", "Nouvel apport", 10000],
+    price: ["Prix d’achat", "Nouveau prix", -5000],
+    rent: ["Loyer hors charges", "Nouveau loyer", 50],
+    years: ["Durée du prêt", "Nouvelle durée", 5],
+    rate: ["Taux nominal", "Nouveau taux", 0.5],
+    vacancy: ["Vacance", "Nouvelle vacance", 1],
+    growth: ["Évolution du prix", "Nouvelle évolution", 0]
+  };
   function trial() {
-    if (!LolaApp.applySettings()) return;
-    const base = LolaApp.state.result;
-    const {inputs:p, result:a} = base;
-    const {money, percent, signed, duration} = LolaApp.format;
-    if (a.debt < .01) return;
-    const equity = Math.floor((a.equity + Math.min(a.debt, 10000)) * 100 + 1e-6) / 100;
-    const body = detail("Tester un apport", scope(p) + " · " + duration(p.horizon * 12) + " · Projet inchangé");
+    if (!LolaApp.applySettings() || !LolaApp.state.inputs.price) return;
+    resetView();
+    origin = $("bay-test");
+    trialBase = LolaApp.state.result;
+    $("bay-paper").dataset.open = "trial";
+    $("bay-test").setAttribute("aria-expanded","true");
+    $("bay-results").classList.add("testing");
+    const box = $("bay-trial");
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="bay-between"><div><small>Projet · ${scope(trialBase.inputs)}</small>
+        <h3>Tester une hypothèse</h3></div>
+        <select id="trial-key" aria-label="Hypothèse à tester">${Object.entries(tests)
+          .map(([k,[name]])=>'<option value="'+k+'">'+name+'</option>').join("")}</select></div>
+      <div class="bay-cells">
+        <div class="form-field"><label for="trial-before">Valeur actuelle</label><div class="input-wrapper"><output id="trial-before"></output></div></div>
+        <div id="trial-host" class="form-field"></div>
+      </div>
+      <div id="trial-table" aria-live="polite"></div>
+      <p id="trial-warning" role="status"></p>
+      <div class="bay-between"><span>Projet initial conservé</span><div class="bay-actions">
+        ${button('data-finish',"Annuler")}${button('id="trial-apply" class="bay-keep"',"Retenir l’essai →")}
+      </div></div>`;
+    if (!trialBase.result.debt) $("trial-key").value = "rent";
+    $("trial-key").onchange = prepareTrial;
+    $("trial-apply").onclick = acceptTrial;
+    prepareTrial();
+    box.scrollIntoView({block:"nearest"});
+  }
+  function prepareTrial() {
+    const key = $("trial-key").value;
+    const source = $("project-"+key);
+    const [,label,delta] = tests[key];
+    const input = source.cloneNode(false);
+    input.id = "trial-value";
+    input.removeAttribute("data-field");
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+    input.setAttribute("aria-label",label+" ("+source.dataset.unit+")");
+    const p = trialBase.inputs;
+    const max = key==="equity" ? trialBase.result.total : source.max ? Number(source.max) : Infinity;
+    const min = key==="price"?1:Number(source.min);
+    let proposed = Math.min(max,Math.max(min,key==="growth"?0:p[key]+delta));
+    if (proposed===p[key]) proposed = Math.max(min,delta?proposed-delta:1);
+    const format = n=>n.toLocaleString("fr-FR",{maximumFractionDigits:6});
+    set("trial-before",format(p[key])+" "+source.dataset.unit);
+    $("trial-host").innerHTML = '<label for="trial-value">'+label+'</label><div class="input-wrapper"><span class="input-unit"></span></div>';
+    $("trial-host").querySelector("span").textContent = source.dataset.unit;
+    $("trial-host").querySelector(".input-wrapper").prepend(input);
+    input.value = format(proposed);
+    input.oninput = updateTrial;
+    input.onkeydown = e=>{
+      if (e.key==="Enter") { e.preventDefault(); if (updateTrial()) $("trial-apply").focus(); }
+    };
+    updateTrial();
+    input.focus({preventScroll:true});
+    input.select();
+  }
+  function updateTrial() {
+    const {inputs:p,result:a} = trialBase;
+    const key = $("trial-key").value;
+    const {money,signed,percent,duration,number} = LolaApp.format;
+    const input = $("trial-value");
+    const apply = $("trial-apply");
+    apply.disabled = true;
+    set("trial-apply",key==="equity"?"Retenir cet apport →":"Retenir l’essai →");
     try {
-      const other = Finance.projection({...p, equity});
+      if (!input.value.trim()) throw Error("Indiquez une valeur.");
+      const v = LolaApp.readField(input);
+      if (key==="price" && !v) throw Error("Le prix doit être positif.");
+      if (key==="equity" && v>a.total) throw Error("Apport maximal · "+money(a.total));
+      const q = {...p,[key]:v};
+      if (key==="rent" && q.fiscal?.manualProvision===false)
+        q.fiscal = {...q.fiscal,provisions:0,checked:false};
+      const b = Finance.projection(q);
+      const warning = [];
+      if (LolaApp.reviewFields(q,b).some(([k])=>k!=="salary")) warning.push("Hypothèses provisoires");
+      if (p.initial_liquidity && p.initial_liquidity-b.equity<p.minimum_reserve) warning.push("Réserve insuffisante");
+      if (q.equity>b.equity) warning.push("Apport plafonné à "+money(b.equity));
+      if (p.afterTax && ["price","rent"].includes(key)) warning.push("Paramètres fiscaux à vérifier");
+      set("trial-warning",warning.join(" · "));
+      const deficit = a.cf_month<=0 && b.cf_month<=0;
+      const irrDiff = Number.isFinite(a.irr) && Number.isFinite(b.irr) ? b.irr-a.irr : null;
+      // Calculer les écarts sur les montants présentés au client.
+      // Les projections, la saisie et la sauvegarde gardent leur précision.
+      const round = x => Math.sign(x)*Math.round(Math.abs(x));
+      const delta = (x,y) => signed(round(y)-round(x));
       const rows = [
-        ["Apport", x => money(x.equity)],
-        ["Emprunt", x => money(x.debt)],
-        ["Solde mensuel · an 1", x => signed(x.cf_month)],
-        [p.sell ? "Gain à la revente" : "Gain hors vente", x => signed(x.gain)],
-        ["TRI investisseur", x => percent(x.irr)],
-        [p.sell ? "Revente sans perte" : "Seuil si vente", x => duration(x.be <= p.horizon * 12 ? x.be : null)]
+        ["Capital emprunté",money(a.debt),money(b.debt),delta(a.debt,b.debt)],
+        [deficit?"Effort mensuel · an 1":"Solde mensuel · an 1",
+          deficit?money(-a.cf_month):signed(a.cf_month),deficit?money(-b.cf_month):signed(b.cf_month),
+          deficit?delta(-a.cf_month,-b.cf_month):delta(a.cf_month,b.cf_month)],
+        ["Gain à "+duration(p.horizon*12),money(a.gain),money(b.gain),delta(a.gain,b.gain)],
+        ["TRI investisseur",percent(a.irr),percent(b.irr),irrDiff==null?"—":(irrDiff>0.005?"+":"")+number(irrDiff)+" pt"]
       ];
-      const table = document.createElement("table");
-      table.innerHTML = "<thead><tr><th>Indicateur</th><th>Projet</th><th>Variante</th></tr></thead>";
-      for (const [label, read] of rows) {
-        const tr = table.insertRow();
-        for (const text of [label, read(a), read(other)]) tr.insertCell().textContent = text;
-      }
-      body.append(table);
-      const note = document.createElement("p");
-      note.textContent = p.initial_liquidity
-        ? "Liquidités après apport " + money(p.initial_liquidity - equity) +
-          (p.initial_liquidity - equity < p.minimum_reserve ? " · Réserve insuffisante" : "")
-        : "Vérifiez votre réserve de trésorerie après apport.";
-      body.append(note);
-      const use = document.createElement("button");
-      use.type = "button";
-      use.className = "button-primary";
-      use.textContent = "Retenir cet apport de " + money(equity);
-      use.onclick = () => {
-        $("bay-dialog").close();
-        if (LolaApp.state.result !== base) return;
-        const field = $("project-equity");
-        field.value = String(equity).replace(".", ",");
-        field.dispatchEvent(new Event("input", { bubbles:true }));
-        LolaApp.applySettings();
-        field.focus({preventScroll:true});
-      };
-      body.append(use);
-    } catch (e) {
-      body.textContent = "Variante indisponible. " + e.message;
+      $("trial-table").innerHTML='<table><thead><tr><th>Indicateur</th><th>Projet actuel</th><th>Essai</th><th>Écart</th></tr></thead><tbody>'+
+        rows.map(([name,...cells])=>'<tr><th scope="row">'+name+'</th>'+cells.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+      apply.disabled = v===p[key];
+      return !apply.disabled;
+    } catch (error) {
+      $("trial-table").replaceChildren();
+      set("trial-warning",error.message);
+      return false;
     }
-    $("bay-dialog").showModal();
+  }
+  function acceptTrial() {
+    if (!LolaApp.applySettings() || !trialBase || trialBase!==LolaApp.state.result || !updateTrial()) return;
+    const field = $("project-"+$("trial-key").value);
+    const value = $("trial-value").value;
+    resetView();
+    field.value = value;
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    if (LolaApp.applySettings()) $("bay-test").focus();
   }
   function reveal(target) {
     for (let box = target.closest("details"); box; box = box.parentElement.closest("details")) box.open = true;
@@ -208,9 +348,14 @@ window.Bay = (() => {
   function bind() {
     $("bay-close").onclick = () => $("bay-dialog").close();
     $("bay-month").onclick = month;
-    $("bay-summary").onclick = () => $("quick-apply").click();
+    $("bay-summary").onclick = () => {
+      if (!LolaApp.applySettings()) return;
+      if (!LolaApp.state.inputs.price) resetView();
+      $("quick-apply").click();
+    };
     $("bay-review").onclick = () => {
       if (!LolaApp.applySettings()) return;
+      resetView();
       if (!LolaApp.state.inputs.price) return reveal($("project-price"));
       reveal($("preview").querySelector(".review summary") || $("quick-apply"));
     };
@@ -221,14 +366,25 @@ window.Bay = (() => {
     };
     for (const [target, original] of [["bay-search","finder-open"],["bay-help","mode-help"],["bay-fiscal","configure-tax"]])
       $(target).onclick = () => $(original).click();
-    $("page-project").addEventListener("click", e => {
-      const btn = e.target.closest("button[data-target]");
-      if (e.target.closest("#bay-test")) return trial();
-      if (!btn || !LolaApp.applySettings()) return;
-      const section = $("settings-" + btn.dataset.target);
-      if (!section) return;
-      reveal(btn.id === "bay-city" ? $("project-city") : section.querySelector("summary"));
+    $("bay-paper").addEventListener("keydown",event=>{
+      if (event.key==="Escape" && (trialBase || section)) {
+        event.preventDefault();
+        finish();
+      }
+    });
+    $("page-project").addEventListener("click",event=>{
+      const btn = event.target.closest("button");
+      if (!btn) return;
+      if (btn.id==="bay-test") return trial();
+      if (btn.hasAttribute("data-finish")) return finish();
+      if (!btn.dataset.target && !btn.dataset.expand) return;
+      if (!LolaApp.applySettings()) return;
+      if (btn.dataset.expand) return expand(btn);
+      const box = $("settings-"+btn.dataset.target);
+      if (!box) return;
+      resetTrial();
+      reveal(btn.id==="bay-city"?$("project-city"):box.querySelector("summary"));
     });
   }
-  return { fields, render, suspend, bind };
+  return {fields,render,suspend,bind,resetView};
 })();
