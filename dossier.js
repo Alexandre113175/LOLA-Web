@@ -2,6 +2,22 @@
    Le dossier ne conserve aucune donnée financière propre. Les vues courtes et
    leurs annexes lisent la même analyse et les mêmes flux que les exports. */
 "use strict";
+// Un seul plafond contractuel dans le modèle : le mois le plus coûteux.
+// L’effort moyen et les chocs ne mesurent pas le respect de ce plafond.
+window.LolaDecision = Object.freeze({
+  reading(a) {
+    const p = a.inputs, peak = a.worst_effort;
+    const month = peak > 0 ? a.cf.findIndex(v => -v === peak) + 1 : 0;
+    const average = Math.max(0, -a.cf_month);
+    const missing = LolaApp.reviewFields(p,a).filter(([key]) => key !== "salary");
+    return {peak, month, average, missing, year:Math.ceil(month/12),
+      gap:p.effort_target-peak, above:peak > p.effort_target + 1e-7,
+      firstGap:p.effort_target-average};
+  },
+  when(month) {
+    return month ? "an "+Math.ceil(month/12)+" · mois "+((month-1)%12+1) : "aucun déficit";
+  }
+});
 window.Dossier = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -69,31 +85,49 @@ window.Dossier = (() => {
       [help("cashflow","Solde mensuel"),signed(m.cash),true]
     ]);
   }
+  let projectionFor=null;
+  function preview(d,missing) {
+    const {inputs:p,result:a}=d, {money,percent}=LolaApp.format;
+    const count=missing.length;
+    return context(p)+'<section class="vc-paper vc-first"><div><small>Première estimation</small>'+
+      '<h2>Que rapporte le bien avant charges ?</h2>'+
+      '<strong>'+(p.rent?percent(a.gross_price):"Loyer à préciser")+'</strong><p>Rendement brut sur prix</p>'+
+      list([["Prix du bien",money(p.price)],["Loyer annuel hors charges",p.rent?money(p.rent*12):"—"]])+
+      '</div><div><h3>'+count+(count===1?" poste à vérifier":" postes à vérifier")+'</h3>'+
+      '<p>Les montants absents comptent pour zéro dans la projection.</p>'+
+      '<div class="vc-todo">'+missing.map(([key,label])=>cmd("check-"+key,esc(label)+" →")).join("")+'</div>'+
+      cmd("review","Saisir ou confirmer les zéros","vc-pill")+'</div></section>'+
+      '<div class="vc-links">'+cmd("project","← Projet")+cmd("estimate","Voir la projection provisoire →")+'</div>';
+  }
   function summary(d,known) {
     const {inputs:p,result:a,personal:h,flat}=d, {money,number,signed,percent}=LolaApp.format;
-    const key=(to,title,value,sub)=>cmd(to,'<span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small>');
+    const k=LolaDecision.reading(a);
+    if(k.missing.length && projectionFor!==a)return preview(d,k.missing);
+    const key=(to,title,value,sub,warn=false)=>cmd(to,'<span>'+title+'</span><strong>'+value+'</strong><small'+(warn?' class="vc-warn"':'')+'>'+sub+'</small>');
     const margin=(to,label,value)=>cmd(to,'<span>'+label+'</span><b>'+value+'</b>');
-    const effort=Math.max(0,-a.cf_month), gap=p.effort_target-effort;
+    const peakGap=k.above ? "Pic au-dessus du plafond" : "Marge au mois le plus coûteux";
+    const monthlyNote=k.firstGap<-.49 ? money(-k.firstGap)+" au-dessus du plafond" :
+      k.above?"Pic de "+money(k.peak)+" en année "+k.year:"Moyenne · année 1";
     const spare=h.available_liquidity, diff=a.irr==null?null:a.irr-p.required_return;
-    const missing=LolaApp.reviewFields(p,a).filter(([k])=>k!=="salary");
+    const missing=k.missing;
     return context(p)+
-      (missing.length?cmd("review","Estimation provisoire · "+missing.map(([,n])=>n).join(" · ")+" →","vc-pending"):"")+
+      (missing.length?cmd("checks","Projection provisoire · "+missing.length+" à vérifier →","vc-pending"):"")+
       '<div class="vc-strip">'+
       key("funding","Coût total",money(a.total),"Apport de "+money(a.equity))+
-      key("accounts",a.cf_month>0?"Excédent mensuel":"Effort mensuel",money(Math.abs(a.cf_month)),"Moyenne · année 1")+
-      key("sale",(p.sell?"Gain à ":"Gain hors vente à ")+horizon(p),signed(a.gain),"TRI investisseur "+percent(a.irr))+
+      key("accounts",a.cf_month>0?"Excédent · an 1":"Effort mensuel · an 1",money(Math.abs(a.cf_month)),monthlyNote,k.above)+
+      key("sale",(p.sell?"Gain à ":"Gain hors vente à ")+horizon(p),signed(a.gain),a.irr==null?"TRI indéterminé":"TRI "+percent(a.irr)+" · cible "+percent(p.required_return),diff!==null && diff<0)+
       key(known?"personal":"budget","Épargne après projet",known?money(h.savings_after):"À préciser",known?"Par mois · année 1":"Saisir le budget →")+'</div>'+
       '<div class="vc-split"><div><div class="vc-between"><h2>'+cmd("accounts","Le mois moyen ↗")+'</h2><small>Année 1</small></div>'+
       monthly(d)+'<div class="vc-between"><small>'+ (p.afterTax?"Impôt estimé inclus":"Hors impôt sur les revenus")+'</small>'+cmd("accounts","Tous les flux →")+'</div></div>'+
       '<div><div class="vc-between"><h2>'+cmd("sale",p.sell?"Gain à la revente ↗":"Gain hors vente ↗")+'</h2><small class="vc-keyline">Projet <i></i> Prix stable</small></div>'+
       plot(d)+'<div class="vc-between">'+help("breakeven",(p.sell?"Sans perte":"Seuil si vente")+" · "+threshold(a))+
       cmd("performance","Gain à prix stable <b>"+signed(flat.gain)+"</b>")+'</div></div></div>'+
-      '<div class="vc-margins">'+margin("risk",gap<0?"Plafond dépassé · an 1":"Marge mensuelle · an 1",money(Math.abs(gap)))+
+      '<div class="vc-margins">'+margin("risk",peakGap,money(Math.abs(k.gap)))+
       margin("savings",!p.initial_liquidity?"Réserve disponible":spare<0?"Manque sur la réserve":"Au-delà de la réserve",p.initial_liquidity?money(Math.abs(spare)):"À préciser")+
-      margin("performance","TRI vs cible de "+percent(p.required_return),diff===null?"Indisponible":(diff>=0?"+":"")+number(diff)+" pts")+'</div>'+
+      margin("performance","VAN à "+percent(p.required_return),signed(a.van))+'</div>'+
       '<div class="vc-links">'+cmd("review-inputs","Hypothèses du projet ↗")+
       cmd("fiscal",p.afterTax?"Impact fiscal · "+signed(-a.taxTotal):"Étudier la fiscalité")+
-      cmd("full","Les quatre questions")+cmd("performance","Analyse détaillée →")+'</div>';
+      cmd("full","Détails du bilan")+cmd("optimization","Optimiser le projet →")+'</div>';
   }
   function cashTable(d) {
     const {inputs:p,result:a}=d;
@@ -124,8 +158,11 @@ window.Dossier = (() => {
     const col = [before,...options.map(o=>o.result)];
     const row = (title,read,total)=>[title,col.map(read),total];
     const delta=focus<0?null:col[focus+1].gain-before.gain;
-    return ["Quel effet sur le gain ?",delta===null?"À vérifier":signed(delta),
-      "Régime choisi · "+esc(Fiscality.label(p.fiscal))+" · "+horizon(p),
+    const alt=options.find(o=>o.regime!==p.fiscal.regime);
+    const gap=selected && alt ? alt.result.gain-selected.result.gain : null;
+    return [gap===null?"Quel effet sur le gain ?":"Quel écart entre les régimes ?",gap!==null?signed(gap):delta===null?"À vérifier":signed(delta),
+      gap!==null?esc(Fiscality.label(alt.fiscal))+" par rapport à "+esc(Fiscality.label(p.fiscal))+" · "+horizon(p):
+      "Écart avec la vue avant impôt · "+horizon(p),
       p.fiscal.household?"Calcul différentiel du foyer":"Estimation à TMI fixe de "+percent(p.fiscal.tmi),
       table(["Indicateur","Avant impôt",...options.map(o=>esc(Fiscality.label(o.fiscal)))],[
         row("Solde mensuel · an 1",r=>signed(r.cf_month)),
@@ -177,11 +214,15 @@ window.Dossier = (() => {
         return [title,["Hors périmètre","—","—"]];
       }
     });
+    const k=LolaDecision.reading(a);
     const delta=peak-p.effort_target;
-    return ["Le plafond de "+money(p.effort_target)+" tient-il ?",money(Math.abs(delta))+(delta>0?" de plus":" de marge"),
-      "Effort mensuel · scénario le plus coûteux en an 1","Effort en année 1 et rendement sur "+horizon(p),
+    const worst=k.peak ? "Pic prévu · "+LolaDecision.when(k.month)+" · travaux inclus" : "Aucun mois déficitaire";
+    const variation=variants.length>1 ? "Scénarios en année 1 · "+money(peak)+"/mois au maximum" : "Année 1 · "+money(peak)+"/mois";
+
+    return ["Le plafond de "+money(p.effort_target)+" tient-il ?",money(k.peak),
+      worst+" · "+money(Math.abs(k.gap))+(k.above?" de dépassement":" de marge"),"Effort moyen en année 1 et TRI sur "+horizon(p),
       table(["Hypothèse","Effort par mois","Marge par mois","TRI annuel"],rows,2),
-      (invalid?"Certains scénarios sont exclus. ":"")+"Projet retenu · pic sur la détention de "+money(a.worst_effort)+" sur un mois, travaux inclus.",
+      (invalid?"Certains scénarios sont exclus. ":"")+variation+(delta>0?" · "+money(delta)+" au-dessus du plafond.":"."),
       ["scenarios","Tester d’autres hypothèses"],["objectives","Modifier le plafond"]];
   }
   function study(d,key) {
@@ -242,19 +283,27 @@ window.Dossier = (() => {
   function present(second=false) {
     const d=LolaApp.state.result;
     const {inputs:p,result:a,flat}=d, {money,percent,signed}=LolaApp.format;
-    const title=second?"Le mois moyen en année 1":"L’investissement en quatre repères";
+    const third=second==="stable";
+    const title=third?"Si le prix reste stable":second?"Le mois moyen en année 1":"L’investissement en quatre repères";
     const note=LolaApp.reviewFields(p,a).some(([k])=>k!=="salary")?"Hypothèses à vérifier":"Simulation indicative";
-    const main=second?
+    const main=third?
+      '<div class="vc-paper">'+table(["Hypothèse","Projet","Prix stable"],[
+        ["Variation annuelle",[percent(p.growth),percent(0)]],
+        ["Valeur du bien à "+horizon(p),[money(a.value),money(flat.value)]],
+        ["Gain net à "+horizon(p),[signed(a.gain),signed(flat.gain)],true],
+        ["TRI investisseur",[percent(a.irr),percent(flat.irr)]],
+        ...(p.sell?[["Première revente sans perte",[threshold(a),threshold(flat)]]]:[])
+      ],1)+'<div class="vc-footnote">Écart de gain · '+signed(a.gain-flat.gain)+' · mêmes loyers et financement</div></div>':second?
       '<div class="vc-paper">'+monthly(d)+'<div class="vc-footnote">Solde de l’année 1 · '+signed(a.annual[0].cashflow)+' &nbsp; / &nbsp; Vacance · '+LolaApp.format.number(p.vacancy)+' mois par an</div></div>':
       '<div class="vc-strip"><span>Gain estimé · '+(p.sell?"vente à ":"hors vente à ")+horizon(p)+'</span><strong>'+signed(a.gain)+'</strong><span>'+signed(flat.gain)+' à prix stable</span></div>'+
       list([["Coût total de l’opération<small>Apport de "+money(a.equity)+" · prêt de "+money(a.debt)+"</small>",money(a.total)],
         [a.cf_month>0?"Excédent mensuel · an 1":"Effort mensuel · an 1",money(Math.abs(a.cf_month))],
-        ["TRI investisseur · "+horizon(p),percent(a.irr)],["Première revente sans perte",threshold(a)]]);
+        ["TRI investisseur · "+horizon(p),percent(a.irr)],[p.sell?"Première revente sans perte":"Seuil si vente",threshold(a)]]);
     meeting.innerHTML='<div class="dossier"><div class="vc-top"><h2>Villa Candia &nbsp; / &nbsp; LOLA</h2><small>'+
       horizon(p)+' · '+mode(p)+'</small>'+cmd("leave","Quitter","vc-pill")+'</div>'+
-      '<div class="vc-between"><h1 tabindex="-1">'+title+'</h1><span>'+(second?2:1)+' / 2</span></div>'+
-      main+'<div class="vc-links">'+cmd("interactive","Tester une variante")+'<small>'+note+' · données personnelles masquées</small>'+
-      (second?cmd("present","← Retour aux repères"):cmd("month","Le mois moyen →"))+'</div></div>';
+      '<div class="vc-between"><h1 tabindex="-1">'+title+'</h1><span>'+(third?3:second?2:1)+' / 3</span></div>'+
+      (note==="Hypothèses à vérifier"?'<p class="vc-unverified">Projection provisoire · Hypothèses à vérifier</p>':"")+main+'<div class="vc-links">'+(third?cmd("interactive","Tester une variante"):second?cmd("present","← Repères"):cmd("interactive","Tester une variante"))+'<small>'+note+' · données personnelles masquées</small>'+
+      (third?cmd("month","← Le mois moyen"):second?cmd("stable","Prix stable →"):cmd("month","Le mois moyen →"))+'</div></div>';
     for(const button of meeting.querySelectorAll("[data-metric]"))button.replaceWith(button.textContent);
     if(!meeting.open)meeting.showModal();
     meeting.scrollTop=0;
@@ -343,13 +392,26 @@ window.Dossier = (() => {
   }
   function action(key) {
     const app=LolaApp, state=app.state;
+    if(key==="estimate" || key==="checks") {
+      projectionFor=key==="estimate"?state.result.result:null;
+      paint(state);
+      return focusView();
+    }
+    if(key.startsWith("check-")){
+      const field=key.slice(6);
+      app.showPage("project",false);
+      const el=$("preview").querySelector('[data-edit="'+field+'"]');
+      if(el)el.click();else $("bay-review").click();
+      return;
+    }
     if(topics[key] || related[key]){
       app.showAnalysis(key);
       focusView();
     } else if(key==="summary" || key==="project"){
       app.showPage(key);
       focusView();
-    } else if(key==="present" || key==="month")present(key==="month");
+    } else if(key==="stable")present("stable");
+    else if(key==="present" || key==="month")present(key==="month");
     else if(key==="leave")meeting.close();
     else if(key==="interactive"){meeting.close();VillaDocs.present();}
     else if(["full","less","schedule","years","personal"].includes(key)){

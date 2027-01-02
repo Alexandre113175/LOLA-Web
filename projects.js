@@ -1,4 +1,4 @@
-/* LOLA V32.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V33.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -471,10 +471,20 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="compare-empty">
         <h2>${items.length?"Ajoutez un second projet":"Choisissez deux projets"}</h2>
         <p>Deux à quatre simulations · même durée et même budget</p>
-        <button type="button" id="compare-library">Mes simulations</button>
-        <button type="button" id="compare-create">${app.state.inputs.price?"Modifier le projet":"Créer un projet"}</button></div>`;
+        <button type="button" id="compare-library">Choisir une simulation</button>
+        <button type="button" id="compare-create">${app.state.inputs.price?"Créer une variante":"Créer un projet"}</button></div>`;
       $("compare-library").onclick=()=>{$("open-library").click();};
-      $("compare-create").onclick=()=>app.showPage("project");
+      $("compare-create").onclick=()=>{
+        if(!app.state.inputs.price)return app.showPage("project");
+        $("open-library").click();
+        if(library.open) {
+          makingVariant=true;
+          $("snapshot-label").textContent="Référence à conserver avant de créer la variante";
+          $("save-copy").textContent="Enregistrer et tester";
+          name.focus();
+          name.select();
+        }
+      };
       return;
     }
     const wanted=startWith??previous?.ids[0];
@@ -497,7 +507,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <button id="multi-print" type="button">PDF · 2 pages</button>
           <button id="multi-xlsx" type="button">Excel</button>
         </div>
-        <span>Exports anonymes · hors revenus</span>
+        <span id="vc-scope-note">Gain immobilier seul · placement exclu</span>
         <label class="vc-consent"><input type="checkbox" id="vc-export-budget">Inclure budget et sensibilité</label>
         <label id="focus-label" hidden>Graphique PDF<select id="focus19"></select></label>
       </section>
@@ -727,11 +737,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const privacy=$("vc-public").checked;
 
         $("vc-scope").textContent="Tous les projets · "+active.length;
+        $("vc-scope-note").textContent="Gain immobilier seul · placement exclu";
         $("vc-export-budget").closest("label").hidden=privacy;
         $("focus19").replaceChildren();
         for(const c of m.columns.slice(1))$("focus19").add(new Option(c.label+" face à A",String(m.columns.indexOf(c))));
         $("vc-export-budget").onchange=()=>{
           m.includeBudget=!privacy && $("vc-export-budget").checked;
+          $("vc-scope-note").textContent=m.includeBudget?"Budget commun et placement inclus":"Gain immobilier seul · placement exclu";
           $("focus-label").hidden=!m.includeBudget||!m.budget.valid||active.length<3;
         };
         $("multi-xlsx").onclick = guard(()=>exportMatrix(m));
@@ -893,7 +905,8 @@ document.addEventListener("DOMContentLoaded", () => {
       row.className = "shelf-row";
       row.dataset.id = item.id;
       const date = new Date(item.updatedAt);
-      const info = ["LOLA",item.dossier?.folder,item.dossier?.series,Villa.code(Villa.record(item.dossier)),item.city, !masked && item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)];
+      const info = [item.dossier?.folder,item.dossier?.series,Villa.code(Villa.record(item.dossier)),item.city, !masked && item.price && money(item.price), Number.isFinite(date.getTime()) && dateFormat.format(date)]
+        .filter((v,i,all)=>v && !item.name.includes(v) && all.indexOf(v)===i);
       const open = document.createElement("button"), more = document.createElement("button");
       open.type = more.type = "button";
       open.className = "shelf-open";
@@ -951,14 +964,16 @@ document.addEventListener("DOMContentLoaded", () => {
     $("draft-info").hidden = comparing || action !== "save" || !app.state.inputs.price;
     $("draft-text").textContent = $("settings-save-status").dataset.status === "error"
       ? "Sauvegarde automatique indisponible. Exportez votre projet."
-      : "La saisie courante évolue avec vos modifications. Nommez une copie pour figer cette version.";
+      : "Brouillon automatique sur cet appareil. Enregistrez une variante pour la conserver.";
     library.classList.toggle("comparing", comparing && hasA);
     $("shelf").hidden = comparing || action !== "save";
     $("saved-projects").hidden = !comparing || !hasA;
     $("snapshot").hidden = action === "save" && (!app.state.inputs.price || (comparing && hasA));
     $("pair-mode").hidden = !comparing && !hasA;
+    $("pair-mode").parentElement.hidden=$("pair-mode").hidden;
+    if(comparing)$("pair-mode").parentElement.open=true;
     $("library-title").textContent = comparing ? "Comparer" : "Mes simulations";
-    $("pair-mode").textContent = comparing ? "← Mes simulations" : "Comparer deux variantes";
+    $("pair-mode").textContent = comparing ? "← Mes simulations" : "Tester un écart";
     $("pair-start-guide").hidden = !comparing || hasA || !app.state.inputs.price;
     $("open-holdings").disabled = action !== "save";
     $("library-switch").hidden = action !== "save";
@@ -1068,7 +1083,21 @@ document.addEventListener("DOMContentLoaded", () => {
     right.focus({ preventScroll: true });
   });
 
+  let makingVariant=false;
+  function suggestedName() {
+    const p=app.state.inputs;
+    if(!p.price)return "";
+    const base=[p.city?.split(" · ")[0],p.surface?number(p.surface)+" m²":"",!masked?money(p.price):""]
+      .filter(Boolean).join(" · ").slice(0,86) || "Simulation";
+    const names=store.listProjects({summary:true}).map(t=>fold(t.name));
+    let label=base;
+    for(let i=2;names.includes(fold(label));i++)label=base+" · "+i;
+    return label;
+  }
   function edit(mode) {
+    makingVariant=false;
+    $("case-options").open=false;
+    $("case-options").hidden=mode==="rename";
     action = mode;
     const currentRecord=mode==="save" ? app.state.dossier : Villa.record(catalogue.find(x=>x.id===left.value)?.dossier);
     $("case-create").hidden=mode==="rename";
@@ -1077,14 +1106,14 @@ document.addEventListener("DOMContentLoaded", () => {
     modeLayout();
     const current = left.selectedOptions[0]?.text || "";
     const labels = {
-      save: ["Nommer une copie du brouillon", "Enregistrer"],
+      save: ["Nom de la variante", "Enregistrer"],
       copy: ["Nom de la copie", "Dupliquer"],
       rename: ["Nouveau nom", "Renommer"],
     };
     $("snapshot-label").textContent = labels[mode][0];
     $("save-copy").textContent = labels[mode][1];
     $("cancel-copy").hidden = mode === "save";
-    name.value = mode === "rename" ? current : mode === "copy" ? current.slice(0, 91) + " — Copie" : "";
+    name.value = mode === "rename" ? current : mode === "copy" ? current.slice(0, 91) + " — Copie" : suggestedName();
     left.disabled = mode !== "save";
     resetActions();
     $("transfer-actions").hidden = mode !== "save";
@@ -1174,8 +1203,17 @@ document.addEventListener("DOMContentLoaded", () => {
       id = result.id;
       other = previous;
     }
+    const startTrial=makingVariant && action==="save";
     edit("save");
     refresh(id, other);
+    if(startTrial) {
+      startWith=id;
+      filterGroup="";
+      library.close();
+      app.showPage("project");
+      $("bay-test").click();
+      return;
+    }
     library.scrollTop = 0;
     report("« " + label + " » enregistrée sur cet appareil.");
     focusSelection();

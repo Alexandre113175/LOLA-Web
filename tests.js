@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V32.0.0
+   Web V33.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "32.0.0";
+  const VERSION = "33.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,8 +1967,33 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V32.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V33.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
+    check("V33 · Le plafond couvre le mois des travaux, même après la première année",()=>{
+      const a=Finance.projection({price:100000,equity:100000,rent:500,
+        exceptional:32000,exceptional_year:3,horizon:5,effort_target:300});
+      const k=LolaDecision.reading(a);
+      close(k.peak,31500);close(k.gap,-31200);close(k.average,0);
+      assert(k.above && k.month===36 && k.year===3,"Pic mal daté");
+    });
+    check("V33 · La date de sortie borne le pic",()=>{
+      const a=Finance.projection({price:100000,equity:100000,rent:500,
+        exceptional:32000,exceptional_year:3,horizon:2});
+      const k=LolaDecision.reading(a);
+      assert(!k.above && !k.month && !k.peak,"Travaux après terme");
+    });
+    check("V33 · Le taux zéro confirmé ne bloque pas la synthèse",()=>{
+      const a=Finance.projection({price:200000,rent:1100});
+      const k=LolaDecision.reading(a);
+      close(a.gross_price,6.6);
+      assert(k.missing.some(([key])=>key==="rate"),"Taux non saisi");
+      const b=Finance.projection({...a.inputs,confirmedZeros:["rate"]});
+      assert(!LolaDecision.reading(b).missing.some(([key])=>key==="rate"),"Taux confirmé oublié");
+    });
+    check("V33 · La fiche prévient des hypothèses non renseignées",()=>{
+      const d=Finance.analyze({price:200000,rent:1100});
+      assert(LolaProjects.sheetHTML(d).includes("ESTIMATION PROVISOIRE"),"Statut absent de la fiche");
+    });
     test("Parcours V12", "Une intention n’active ni l’impôt ni des frais", () => {
       const base = Finance.projection(sample.inputs);
       for (const [lease, regime] of [["bare", "micro"], ["bare", "real"], ["furnished", "lmnp"], ["furnished", "bic"]]) {

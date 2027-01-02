@@ -26,7 +26,8 @@ window.VillaDocs = (() => {
     const summary=article("Décision","Fiche de décision",header,rows(
       ["Gain net",a.gain],["Solde mensuel moyen en année 1",a.cf_month,"€/mois"],
       ["Effort moyen sur la détention",a.effort/(12*n),"€/mois"],
-      ["Effort mensuel maximal simulé",a.worst_effort],...(p.vacancy && !p.vacancy_actual?[["Pic en vacance regroupée",Villa.stress(d)]]:[]),
+      ["Effort mensuel maximal simulé",a.worst_effort],
+      ["Date du pic",LolaDecision.when(LolaDecision.reading(a).month)," "],...(p.vacancy && !p.vacancy_actual?[["Pic en vacance regroupée",Villa.stress(d)]]:[]),
       ["TRI investisseur",a.irr,"%/an"],["Objectif de rendement",p.required_return,"%/an"],
       ["Valeur actuelle nette",a.van],["Équilibre à la revente",a.be!=null&&a.be<=n*12?a.be:"Non atteint","mois"],
       ["Rendement locatif brut",a.gross_yield,"%"],["Rendement net de charges · an 1",a.net_yield,"%"],
@@ -237,12 +238,18 @@ window.VillaDocs = (() => {
         <button id="vc-private" aria-pressed="${privateMode}">Travail privé</button></div>
         <p class="vc-note">${privateMode?"Le budget et les comparaisons de résidence sont confidentiels. Vérifiez la sélection avant tout envoi.":"Sans noms, adresse ni revenus du foyer. Les résultats fiscaux restent visibles."}</p>
         ${focus?`<p class="vc-note">Sélection adaptée à la rubrique. Les exports reprennent la durée du projet, indépendamment du curseur.${focus.ids.includes("study")&&!study?" Détail indisponible. Vérifiez les paramètres de l’analyse et le mode de confidentialité.":""}</p>`:""}
-        <div class="cap-pack"><button id="vc-simple">Fiche seule</button><button id="vc-all">Dossier complet sans budget privé</button></div>
-        <div id="vc-list">${list.map((x,i)=>`<div class="vc-line"><label><input type="checkbox" value="${x.id}" ${selectedIds.includes(x.id)&&x.tabs.length?"checked":""} ${!x.tabs.length?"disabled":""}>
+        <div class="cap-pack" role="group" aria-label="Pièces à inclure">
+          <button id="vc-simple">Fiche seule</button><button id="vc-meeting">Rendez-vous</button>
+          <button id="vc-all">Dossier complet</button>
+        </div>
+        <details id="vc-pieces" ${privateMode||focus?"open":""}>
+          <summary><span id="vc-count"></span><span>Personnaliser</span></summary>
+          <div id="vc-list">${list.map((x,i)=>`<div class="vc-line"><label><input type="checkbox" value="${x.id}" ${selectedIds.includes(x.id)&&x.tabs.length?"checked":""} ${!x.tabs.length?"disabled":""}>
           <span><b>${x.title}</b><small>${x.tabs.length?x.sub:x.id==="credit"?"Sans emprunt":"Configurez la vue après impôt"}</small></span></label>
-          ${x.tabs.length?`<button data-look="${i}">Aperçu</button><button data-xls="${i}">Excel</button><button data-pdf="${i}">PDF</button>`:""}</div>`).join("")}</div>
-        <div class="vc-actions"><button id="vc-pack">Télécharger le dossier</button><button id="vc-print">Imprimer / PDF</button><button id="vc-excel">Classeur Excel</button></div>
-        <p class="vc-note" id="vc-message" role="status">Sélectionnez les pièces. Le ZIP contient les tableaux HTML autonomes et le classeur Excel. Pour un PDF, choisissez Imprimer.</p>`:""}
+          ${x.tabs.length?`<button data-look="${i}" aria-label="Aperçu · ${esc(x.title)}">Aperçu</button>`:""}</div>`).join("")}</div>
+        </details>
+        <p class="vc-note" id="vc-message" role="status"></p>
+        <div class="vc-actions"><button id="vc-print">Imprimer / PDF</button><button id="vc-excel">Excel</button><button id="vc-pack">ZIP · HTML + Excel</button></div>`:""}
       <button id="vc-comparison-doc">Comparaison des investissements · PDF et Excel →</button>
       ${!saved?`<button id="vc-raw">Sauvegarde JSON privée · revenus inclus →</button>`:""}
       <div id="vc-preview"></div>`);
@@ -253,13 +260,32 @@ window.VillaDocs = (() => {
     }
     if(!saved)$("vc-raw").onclick=()=>{dialog().close();$("export-project").click();};
     if(!has)return;
-    for(const id of ["vc-simple","vc-all"])$(id).onclick=()=>{
+    const presets={
+      "vc-simple":["decision"],
+      "vc-meeting":["decision","finance","flows","tax","stress"],
+      "vc-all":list.filter(x=>!confidential(x)).map(x=>x.id)
+    };
+    for(const id of Object.keys(presets))$(id).onclick=()=>{
       for (const field of $("vc-list").querySelectorAll("input")) {
         const item=list.find(s=>s.id===field.value);
-        field.checked=!field.disabled && (id==="vc-simple"?item.id==="decision":!confidential(item));
+        field.checked=!field.disabled && presets[id].includes(item.id) && !confidential(item);
       }
+      syncSelection();
     };
     const selected=()=>list.filter(x=>$("vc-list").querySelector('[value="'+x.id+'"]').checked);
+    function syncSelection(){
+      const items=selected();
+      $("vc-count").textContent=items.length+(items.length>1?" pièces":" pièce");
+      $("vc-message").textContent=items.length?items.map(x=>x.title).join(" · "):"Choisissez une pièce à exporter.";
+      for(const [id,ids] of Object.entries(presets)){
+        const active=list.every(x=>!x.tabs.length || items.includes(x)===ids.includes(x.id));
+        $(id).setAttribute("aria-pressed",String(active));
+      }
+      for(const id of ["vc-print","vc-excel","vc-pack"])$(id).disabled=!items.length;
+      $("vc-preview").replaceChildren();
+    }
+    $("vc-list").onchange=syncSelection;
+    syncSelection();
     const choose=async(fn,items=selected())=>{
       if(!items.length){$("vc-message").textContent="Choisissez au moins une pièce.";return;}
       if(items.some(confidential)&&!confirm("Cette sélection contient des données de budget privées. Continuer ?"))return;
@@ -273,10 +299,7 @@ window.VillaDocs = (() => {
     $("vc-excel").onclick=()=>choose(xls);
     $("vc-list").onclick=e=>{
       const target=e.target.closest("button");if(!target)return;
-      const {pdf,look,xls:index}=target.dataset;
-      const item=list[pdf??look??index];
-      if(pdf!=null)return choose(items=>printPages(d,items),[item]);
-      if(index!=null)return choose(xls,[item]);
+      const item=list[target.dataset.look];
       $("vc-preview").innerHTML='<button id="vc-up">↑ Documents</button>'+(item.id==="decision"?clientSheet(d):item.tabs.map(table).join(""));
       $("vc-up").onclick=()=>dialog().scrollTop=0;
       $("vc-up").focus();$("vc-preview").scrollIntoView({block:"start"});

@@ -126,7 +126,7 @@ window.Encre = (() => {
     if(!p.price) throw Error("Renseignez un prix dans Projet avant de générer la fiche.");
     const label=rom?"ROMÉO · Malraux":"Investissement locatif";
     const h=years(p.horizon), n=12*p.horizon, cf=(rom?.cf||a.cf).slice(0,n);
-    const net=sum(cf), first=sum(cf.slice(0,12))/12, delta=-first-p.effort_target;
+    const net=sum(cf), first=sum(cf.slice(0,12))/12;
     const gain=rom?.gain??a.gain, irr=rom?rom.irr:a.irr;
     const mode=p.afterTax?Fiscality.label(p.fiscal)+"   ·   Après impôt estimé":"Avant impôt";
     const caution=rom?[]:LolaApp.reviewFields(p,a).filter(([k])=>k!=="salary").map(([,s])=>s);
@@ -140,7 +140,7 @@ window.Encre = (() => {
       (rom.p.illustration?"Illustration":"Éligibilité déclarative")+" · réduction encaissée "+money(rom.saving)) :
       caution.length?"Estimation provisoire · À vérifier : "+caution.join(", "):"";
     const ratio=a.total?a.equity/a.total:0;
-    let cover=text(43,105,label,25,N,425,"start",274,true,"ink-place")+
+    let cover=(caution.length?end(552,84,"ESTIMATION PROVISOIRE",8.6,W,750):"")+text(43,105,label,25,N,425,"start",274,true,"ink-place")+
       text(43,127,asset,10,M,500,"start",252)+end(552,104,(p.sell?"Revente à ":"Conservation sur ")+h,12,N,700,221)+
       end(552,127,mode,9.5,M,550,237)+text(43,147,"",8.6,M,500,"start",510,false,"sheet-local")+rule(157)+
       part(1,189,"Apport initial",money(a.equity))+
@@ -153,9 +153,10 @@ window.Encre = (() => {
       end(552,273,(100-Math.round(100*ratio))+" %")+
       text(300,298,"Capital emprunté",9.6,M)+end(552,298,money(a.debt)) +rule(322);
     const peak=Math.max(0,...cf.map(v=>-v));
-    const budget = delta>.49 ? money(delta)+" au-dessus du plafond" :
-      peak>p.effort_target+.49 ? "Pic au-dessus du plafond · "+money(peak) :
-      first>0 ? "Excédent moyen en année 1" : "Marge sur le plafond   "+money(-delta);
+    const peakAt=cf.findIndex(v=>-v===peak)+1;
+    const budget = peak>p.effort_target+.49
+      ? "Pic "+money(peak)+" · an "+Math.ceil(peakAt/12)+" · mois "+((peakAt-1)%12+1)
+      : first>0 && !peak ? "Excédent moyen en année 1" : "Marge au pic   "+money(p.effort_target-peak);
     cover+=part(2,355,first>0?"Solde mensuel":"Effort mensuel",money(Math.abs(first)))+
       text(66,424,"Année 1   ·   Plafond de "+money(p.effort_target),9.7,M,550,"start",200)+
       text(66,451,budget,10,peak>p.effort_target+.49?W:P,730,"start",204)+effortChart(cf,p)+rule(484);

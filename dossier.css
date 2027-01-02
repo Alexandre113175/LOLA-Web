@@ -293,3 +293,51 @@ body.vc-annex #page-summary #overview:has(#empty-project[hidden]) {display:none!
 #bay-paper .bay-subfields .form-field #city-status:empty {display:none}
 #bay-fields .bay-row .bay-subfields .form-field>label {margin:0;min-height:19px}
 #bay-paper .bay-cells .form-field,#bay-paper .bay-subfields .form-field {scroll-margin-top:114px}
+
+/* V33 · les contraintes apparaissent au niveau des chiffres concernés. */
+#bay-paper .bay-links button {display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;min-height:30px}
+#bay-paper .bay-links button span:last-child {color:#75451f;font-weight:720;white-space:nowrap}
+#bay-results #bay-limit {font:620 12px Manrope,sans-serif;min-height:36px;color:#ffe4ba;background:none;border:0;text-align:left;padding:0}
+#bay-results #bay-limit:hover {text-decoration:underline}
+#bay-results #bay-limit[hidden],#library :is(#case-options,.vc-advanced)[hidden] {display:none!important}
+#main-content .dossier .vc-strip .vc-warn {color:#ffda99;font-weight:760}
+#main-content .dossier .vc-term,#main-content .dossier .vc-between:last-child button {min-height:38px}
+#main-content .dossier .vc-lines .vc-term {margin-block:-9px}
+#main-content .dossier .vc-first {display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:clamp(24px,4vw,55px)}
+#main-content .dossier .vc-first>div {min-width:0}
+#main-content .dossier .vc-first>div+div {border-left:1px solid var(--hair);padding-left:12%}
+#main-content .dossier .vc-first :is(h2,h3) {font:460 clamp(23px,2.1vw,34px)/1.2 var(--serif);margin:10px 0}
+#main-content .dossier .vc-first strong {display:block;font:435 clamp(39px,4.7vw,68px)/1.12 var(--serif);margin-top:32px;color:#245861}
+#main-content .dossier .vc-first :is(p,small) {font:550 14px/1.5 Manrope,sans-serif;color:var(--muted);margin:0 0 16px}
+#main-content .dossier .vc-todo button {display:block;width:100%;text-align:left;border-bottom:1px solid var(--hair);min-height:43px;color:#77421e;font-weight:670;font-size:14px}
+#main-content .dossier .vc-first .vc-pill {background:#342921;color:white;margin-top:22px;padding:12px 20px}
+#main-content .dossier .vc-pending,.vc-unverified {color:#88452d;font-weight:700}
+#main-content .dossier .vc-lead>div:last-child span {max-width:45ch;line-height:1.55}
+#main-content #vc-show .vc-strip {background-image:linear-gradient(90deg,#211f1cf2,#2a2621b0 42%,#1816123d),url(assets/cadaques.webp)}
+#page-compare.vc-wide #multi-panel #multi-reading:not(.without-picture *) {background-image:linear-gradient(90deg,#342921 55%,#342921e3 65%,#241f19ab),url(assets/cadaques.webp);background-position:center,right 32%}
+#page-compare.vc-wide #multi-panel #multi-reading>.vc-deltas {display:flex;gap:12px 30px;flex-wrap:wrap;margin:8px 0}
+#page-compare.vc-wide #multi-panel #multi-reading .vc-deltas b {font:480 28px var(--serif);display:block;text-transform:none;letter-spacing:0;margin:7px 0;color:#ffdfb6}
+#page-compare #multi-reading .vc-only-two {display:block;margin-top:10px;color:#ffefd6;font-weight:650}
+#page-compare #vc-matrix .vc-col-price {display:block;white-space:normal;font:580 12px/1.5 Manrope,sans-serif;color:#64564b;margin-top:5px}
+#page-compare #vc-matrix .col-ref {display:none}
+#library #case-options>summary,#library .vc-advanced>summary {cursor:pointer;font:630 13px Manrope;min-height:36px;padding:10px 0 4px}
+#library #case-options>summary {color:#f5dec2}
+#vc-content #vc-pieces {border-block:1px solid #dcd5ca;margin:18px 0 12px}
+#vc-content #vc-pieces summary {display:flex;justify-content:space-between;padding:15px 0;cursor:pointer;font:680 14px Manrope}
+#vc-content #vc-pieces summary span:last-child:after {content:"  ＋"}
+#vc-content #vc-pieces[open] summary span:last-child:after {content:"  −"}
+#vc-dialog #vc-content #vc-print,#vc-dialog #vc-content .cap-pack [aria-pressed=true] {background:#342921;color:white;border-color:#342921}
+#vc-dialog #vc-content .vc-actions {border-bottom:1px solid #dfd9cf;padding-bottom:20px}
+#vc-content #vc-message {line-height:1.65}
+#vc-content #vc-list .vc-line label {flex:1}
+#vc-content #vc-list .vc-line {flex-wrap:nowrap}
+@media (max-width:760px) {
+  #main-content .dossier .vc-first {grid-template-columns:1fr;gap:22px;padding:20px}
+  #main-content .dossier .vc-first>div+div {border:0;padding:0}
+  #main-content .dossier .vc-first strong {margin-top:14px}
+  #bay-paper .bay-links button {min-height:38px}
+  #main-content .dossier .vc-strip small {font-size:11.5px;line-height:1.45}
+  #main-content .dossier .vc-strip button {justify-content:flex-start}
+  #main-content .dossier .vc-lines .vc-term {min-height:41px}
+  #page-compare.vc-wide #multi-panel #multi-reading:not(.without-picture *) {background-size:cover}
+}

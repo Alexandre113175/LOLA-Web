@@ -39,8 +39,9 @@ window.Bay = (() => {
           ${i===2?'<div class="bay-charge"><span>Charges · an 1</span><button type="button" data-expand="rental" data-focus="charges" aria-label="Détailler les charges annuelles"><b id="bay-cost"></b> €/an ›</button></div>':""}
           </div>
           <div class="bay-links">
-            ${button(`data-expand="${id}" data-focus="${["acquisition_fee","insurance","charges","sale_fee"][i]}"`,link+' <b id="link-'+id+'"></b> ›')}
-            ${button(`data-expand="${id}"`,"Détails ⌄")}
+            <button type="button" data-expand="${id}" aria-label="Détails · ${title}">
+              <span>${link} <b id="link-${id}"></b></span><span>Détails ⌄</span>
+            </button>
           </div>
           <div class="bay-subfields">${extra.map(input).join("")}</div>
           ${i===2?'<small id="bay-rest" hidden></small>':""}
@@ -155,7 +156,11 @@ window.Bay = (() => {
     plan.replaceChildren();
     line(plan,"Apport personnel",ready ? money(a.equity) : "—");
     line(plan,"Capital emprunté",ready ? money(a.debt) : "—");
-    line(plan,"Prêt assuré · mois moyen en an 1",ready ? money(m.service) : "—");
+    const loanKnown=!incomplete.some(([k])=>k==="rate" || k==="insurance");
+    line(plan,"Prêt assuré · mois moyen en an 1",ready ? loanKnown ? money(m.service) : "À préciser" : "—");
+    const limit=$("bay-limit");
+    limit.hidden=early;
+    limit.textContent="Plafond "+money(p.effort_target)+" / mois  ·  Modifier →";
     const flow = $("bay-flow");
     flow.replaceChildren();
     const add = (name,val) => line(flow,name,money(val));
@@ -195,6 +200,7 @@ window.Bay = (() => {
     $("bay-exit").hidden = true;
     $("bay-hint").hidden = false;
     set("bay-hint","Estimation suspendue");
+    $("bay-limit").hidden=true;
     set("bay-total","—");
     $("bay-plan").replaceChildren();
     $("bay-month").disabled = $("bay-test").disabled = true;

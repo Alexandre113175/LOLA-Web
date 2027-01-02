@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function editFrom(link) {
     const key = link.dataset.edit;
-    const origin = link.closest("#preview, #decision-more, #decision, #provisional, #empty-project, #project-identity, .financial-section");
+    const origin = link.closest("#bay-results, #preview, #decision-more, #decision, #provisional, #empty-project, #project-identity, .financial-section");
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);

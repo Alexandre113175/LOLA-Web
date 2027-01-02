@@ -208,13 +208,13 @@ window.Villa = (() => {
         <input type="checkbox" data-metric="${k}" ${selected.includes(k)?"checked":""}>
         ${esc(rows[k].label)}</label>`).join("")}</fieldset>`).join("")}</div>`;
   }
-  function metricHeadline(m) {
+  function metricHeadline(m,index=1) {
     const key=m.lead??24;
-    if(key===24)return ["Patrimoine à "+m.horizon+(m.horizon===1?" an":" ans"),spread(m)];
+    if(key===24)return ["Écart de patrimoine à "+m.horizon+(m.horizon===1?" an":" ans"),spread(m,index)];
     const row=metricRows(m,[key])[0];
-    const [a,b]=row.values;
+    const a=row.values[0], b=row.values[index];
     const label=key===0 ? "Gain net à "+m.horizon+(m.horizon===1?" an":" ans") : row.label;
-    return [label, m.budget.valid && Number.isFinite(a) && Number.isFinite(b)
+    return ["Écart · "+label, m.budget.valid && Number.isFinite(a) && Number.isFinite(b)
       ? LolaApp.format.signed(b-a)+(row.unit==="€/mois"?" / mois":"") : "Écart suspendu"];
   }
 
@@ -257,6 +257,7 @@ window.Villa = (() => {
     }).join("");
     const cols=columns.map((c,i)=>`<th scope="col">
       <div class="column-name"><b>${labels[i]}</b><select aria-label="${i?"Alternative "+c.label:"Référence"} · ${labels[i]}" data-col="${i}"></select></div>
+      <small class="vc-col-price">${c.label}${i?"":" · Réf."} · ${esc(LolaApp.format.money(c.d.inputs.price))}</small>
       <small class="col-ref" hidden>${c.label}${i?"":" · Référence"}</small></th>`).join("");
     const flags=columns.map((c,i)=>{
       const start=b.base[i].first;
@@ -279,10 +280,17 @@ window.Villa = (() => {
     const [heading,amount]=metricHeadline(m);
     const custom=m.selection && m.selection.join()!==presets.Essentiel.join();
     const short=custom?metricRows(m,m.selection):essentials(m);
+    // Garder les excédents visibles même si l’effort exigé est nul.
+    if(!custom && r[2].values.some(v=>v>0))short[3]=r[2];
+    const multi=columns.length>2;
+    const differences=columns.slice(1).map((c,i)=>
+      '<span>'+esc(c.label)+' − A <b>'+esc(metricHeadline(m,i+1)[1])+'</b></span>').join("");
+    const hint=m.warning?.startsWith("Vue A et B")?'<small class="vc-only-two">'+esc(m.warning)+'</small>':"";
+    const top=multi?'<div class="vc-deltas">'+differences+'</div><div>Référence A · '+labels[0]+'</div>':
+      '<strong class="'+(!b.valid||b.base.slice(0,2).some(x=>x.first!==null)?"no-gap":"")+'">'+esc(amount)+'</strong><div>'+labels[1]+' moins '+labels[0]+'</div>';
     return `<div id="multi-reading" aria-live="polite">
         <span>${esc(heading)}</span>
-        <strong class="${!b.valid||b.base.slice(0,2).some(x=>x.first!==null)?"no-gap":""}">${esc(amount)}</strong>
-        <div>${labels[1]} vs ${labels[0]}</div>
+        ${top}${hint}
       </div>
       <div class="matrix-tabs" role="group" aria-label="Niveau de détail">
         <button type="button" data-view-index="0" aria-controls="vc-short">${custom?"Ma sélection":"Essentiel"}</button>
