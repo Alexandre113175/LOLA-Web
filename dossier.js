@@ -43,13 +43,12 @@ window.Dossier = (() => {
     const entry = LolaEntry.read(p);
     const caption = [entry.building==="existing"?"Ancien":entry.building==="new"?"Neuf":"",
       p.afterTax ? esc(Fiscality.label(p.fiscal)) : ({bare:"Location nue",furnished:"Location meublée"})[entry.lease], horizon(p)];
-    const toggle = '<div class="vc-modes" role="group" aria-label="Fiscalité">'+["before","after"].map((id,i)=>
-      '<button type="button" data-vue="'+id+'" aria-pressed="'+(Boolean(i)===p.afterTax)+'">'+(i?"Après":"Avant")+' impôt</button>').join("")+'</div>';
+    caption.push(mode(p));
     return '<div class="vc-top"><div class="vc-name"><h1 tabindex="-1">'+(study ? topics[study] : city(p))+'</h1><span>'+
       (study ? [city(p),horizon(p),mode(p)].join(" &nbsp; / &nbsp; ") : caption.filter(Boolean).join(" &nbsp; · &nbsp; "))+
       '</span></div><div class="vc-commands">'+(study ?
-        cmd("configure-tax","Fiscalité","vc-quiet")+cmd("export-analysis","Documents ↗","vc-pill") :
-        toggle+cmd("present","Présenter","vc-pill")+cmd("open-sheet","Fiche A4","vc-pill"))+'</div></div>';
+        cmd("export-analysis","Documents ↗","vc-pill") :
+        cmd("present","Présenter","vc-pill")+cmd("open-sheet","Fiche A4","vc-pill"))+'</div></div>';
   }
   function plot(d) {
     const {inputs:p,result:a,flat}=d, end=p.horizon*12;
@@ -96,7 +95,7 @@ window.Dossier = (() => {
       '</div><div><h3>'+count+(count===1?" poste à vérifier":" postes à vérifier")+'</h3>'+
       '<p>Les montants absents comptent pour zéro dans la projection.</p>'+
       '<div class="vc-todo">'+missing.map(([key,label])=>cmd("check-"+key,esc(label)+" →")).join("")+'</div>'+
-      cmd("review","Saisir ou confirmer les zéros","vc-pill")+'</div></section>'+
+      cmd("review","Compléter l’analyse","vc-pill")+'</div></section>'+
       '<div class="vc-links">'+cmd("project","← Projet")+cmd("estimate","Voir la projection provisoire →")+'</div>';
   }
   function summary(d,known) {
@@ -147,7 +146,7 @@ window.Dossier = (() => {
     const {inputs:p,result:a}=d, {money,signed,percent}=LolaApp.format;
     if(!p.fiscal?.regime || p.fiscal.checked===false && !p.afterTax || FiscalDecision.needsProvisionReview(p))
       return ["Quelle fiscalité retenir ?","À préciser","Aucun impôt déduit par défaut","Paramètres nécessaires",
-        list([["Mode de location",cmd("lease","Choisir ou modifier →")],["Régime et foyer",cmd("configure-tax","Configurer →")]]),
+        list([["Mode de location",cmd("configure-tax","Modifier la location →")],["Régime et foyer",cmd("tax-home","Modifier le foyer →")]]),
         "La comparaison utilise les revenus ou la tranche marginale renseignés.",["configure-tax","Configurer la fiscalité"],["project","Revoir le projet"]];
     const comp=FiscalDecision.compare(p,p.fiscal);
     const before = !p.afterTax ? a : Finance.projection({...p,afterTax:false},{limit:p.horizon});
@@ -172,7 +171,7 @@ window.Dossier = (() => {
         row("Première vente sans perte",threshold)
       ],focus<0?1:focus+2),
       !comp.supported || comp.good.length<2?"Comparaison incomplète. Vérifiez le périmètre et les plafonds.":"À droit constant · frais propres à chaque régime. Vérifiez les conditions d’éligibilité.",
-      ["analyse-taxes","Vérifier le calcul"],["configure-tax","Modifier la fiscalité"]];
+      ["analyse-taxes",p.afterTax?"Vérifier le calcul":"Revoir et appliquer ce régime"],["configure-tax","Modifier la fiscalité"]];
   }
   // Chaque ligne réutilise la valeur terminale de cette année. Le dernier
   // flux ne doit jamais cumuler les produits de deux cessions différentes.
@@ -256,6 +255,7 @@ window.Dossier = (() => {
     }
   }
   function analysis(d,key) {
+    if(key==="fiscal" && !d.inputs.fiscal?.regime)return context(d.inputs,key);
     const [question,value,caption,name,body,note,cta,edit]=study(d,key);
     const choices={funding:["optimization","Négociation"],accounts:["full","Tous les postes"],sale:["strategy","Résidence principale"],
       performance:["risk","Tester les risques"],risk:["full","Marché, DPE et impayés"],fiscal:["review-inputs","Hypothèses"]};
@@ -263,7 +263,7 @@ window.Dossier = (() => {
       '<div class="vc-lead"><div><small>'+topics[key]+'</small><h2 tabindex="-1">'+question+'</h2></div><div><strong>'+value+'</strong><span>'+caption+'</span></div></div>'+
       '<div class="vc-paper"><h3>'+name+'</h3>'+body+'</div>'+
       '<div class="vc-footnote"><span>'+note+'</span>'+cmd(cta[0],cta[1]+" →")+'</div>'+
-      '<div class="vc-links">'+cmd("summary","← Synthèse")+cmd(...choices[key])+cmd(edit[0],edit[1]+" ↗")+'</div>';
+      '<div class="vc-links">'+cmd("summary","← Synthèse")+cmd(...choices[key])+(key==="fiscal" && d.inputs.afterTax ? cmd("exclude-tax","Retirer l’impôt de la simulation"):"")+cmd(edit[0],edit[1]+" ↗")+'</div>';
   }
   function annual(d) {
     const {inputs:p,result:a}=d,{money,signed}=LolaApp.format;
@@ -335,6 +335,7 @@ window.Dossier = (() => {
     if (!nav.hidden) $("vc-topic").value=related[key]||key;
     $("vc-topic").hidden=nav.hidden;
     $("vc-less").hidden=!expanded || !active;
+    LolaApp.showFiscalEditor(isStudy && key==="fiscal");
     if(!compact)return;
     host.dataset.question=isStudy?key:"";
     const {inputs:p,result:a}=d;
@@ -376,23 +377,14 @@ window.Dossier = (() => {
     const app=LolaApp;
     app.showPage("project",false);
     if(app.state.page!=="project")return;
-    if(key==="review")return $("bay-review").click();
-    if(key==="budget" || key==="savings")key="personal";
-    if(key==="lease")return $("bay-lease").click();
-    if(["rental","resale","financing"].includes(key)){
-      const button=$("row-"+key).querySelector(".bay-links button:last-child");
-      button.click();
-      return;
-    }
-    $("bay-more").open=true;
-    const target=$("settings-"+key);
-    target.open=true;
-    target.querySelector("summary").focus();
-    target.scrollIntoView({block:"start"});
+    if(key==="review")return Bay.review();
+    Bay.locate(({budget:"salary",savings:"initial_liquidity",objectives:"effort_target",
+      financing:"equity",rental:"rent",resale:"horizon",lease:"rent"})[key]);
   }
   function action(key) {
     const app=LolaApp, state=app.state;
-    if(key==="estimate" || key==="checks") {
+    if(key==="checks")return edit("review");
+    if(key==="estimate") {
       projectionFor=key==="estimate"?state.result.result:null;
       paint(state);
       return focusView();
@@ -400,10 +392,11 @@ window.Dossier = (() => {
     if(key.startsWith("check-")){
       const field=key.slice(6);
       app.showPage("project",false);
-      const el=$("preview").querySelector('[data-edit="'+field+'"]');
-      if(el)el.click();else $("bay-review").click();
+      if(app.state.page==="project")Bay.locate(field);
       return;
     }
+    if(key==="tax-home")return app.configureTax("",false,"home");
+    if(key==="exclude-tax")return app.excludeTax();
     if(topics[key] || related[key]){
       app.showAnalysis(key);
       focusView();

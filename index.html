@@ -8,10 +8,10 @@
     <meta name="description" content="Simulez votre achat immobilier locatif. Estimez votre effort mensuel, l’effet de la fiscalité et le gain à la revente." />
     <title>Villa Candia · Les simulateurs immobiliers</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./rivage.css?v=33.0.0" />
-    <link rel="stylesheet" href="./accueil.css?v=33.0.0" />
-    <script defer src="./storage.js?v=33.0.0"></script>
-    <script defer src="./accueil.js?v=33.0.0"></script>
+    <link rel="stylesheet" href="./rivage.css?v=34.0.0" />
+    <link rel="stylesheet" href="./accueil.css?v=34.0.0" />
+    <script defer src="./storage.js?v=34.0.0"></script>
+    <script defer src="./accueil.js?v=34.0.0"></script>
     <style>@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
   </head>
   <body id="accueil">
@@ -35,7 +35,7 @@
     </header>
     <main>
       <section class="cover" aria-labelledby="title">
-        <div class="coast" aria-hidden="true"></div>
+        <div class="coast" aria-hidden="true"><video muted loop playsinline preload="none" poster="./assets/portlligat.jpg"></video></div>
         <div class="message wrap">
           <p class="eyebrow">Investissement immobilier</p>
           <h1 id="title">La pierre,<br /><em>en perspective.</em></h1>
@@ -49,7 +49,7 @@
           <a href="./romeo.html"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 68H69M16 68V36Q16 23 40 8Q64 23 64 36V68M16 43C16 34 25 32 28 26C32 32 40 34 40 43C40 34 49 32 52 26C55 32 64 34 64 43M40 43V68M36 47H44M36 63H44M23 42V61M57 42V61"/><circle cx="40" cy="23" r="4"/></svg>ROMÉO</a>
           <a href="./lazare.html" data-fiche="2"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 68V34A25 25 0 0 1 65 34V68M9 68H71M65 36H53V44H41V52H29V60H16M15 45H31M15 39H24"/><circle cx="39" cy="29" r="8"/></svg>LAZARE</a>
           </nav>
-          <span class="place" aria-label="Illustration inspirée de Cadaqués, Costa Brava">◇  Cadaqués, Costa Brava</span>
+          <span class="place"><button type="button" id="change-scene">Portlligat</button><button type="button" id="pause-sea" aria-label="Animer l’eau" hidden>▷</button></span>
         </div>
       </section>
       <section id="simulateurs" class="wrap" aria-labelledby="collection" tabindex="-1">

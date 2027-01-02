@@ -185,6 +185,7 @@ window.LolaStudio = (() => {
     const finder = $("finder"), list = $("finder-list"), query = $("finder-query");
     const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const jump = el => {
+      if(el.dataset.field)Bay.locate(el.dataset.field,false);
       for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
       if (!el.matches("button,input,select,summary")) el.tabIndex = -1;
       el.focus({ preventScroll: true });

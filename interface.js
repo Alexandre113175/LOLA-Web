@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const fromSummary = app.state.page === "summary";
     if (!origin || !app.applySettings()) return;
     if (fromSummary) app.showPage("project", false);
-    Bay.resetView();
+    Bay.locate(key,false);
     const field = $("project-" + key);
     if (!field) return;
     for (let group = field.closest("details"); group; group = group.parentElement.closest("details"))
@@ -126,11 +126,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   $("jump-estimate").addEventListener("click", jumpToEstimate);
   quick.addEventListener("keydown", e => {
-    if (e.key !== "Enter" || e.isComposing || !e.target.matches("input") ||
+    if (e.defaultPrevented || e.key !== "Enter" || e.isComposing || !e.target.matches("input[data-field]:not([type=checkbox])") ||
         e.target.closest(".form-field")?.querySelector("#field-return")) return;
     e.preventDefault();
     if (!app.applySettings()) return;
-    const fields = [...quick.querySelectorAll("input:not(:disabled)")].filter(el => el.getClientRects().length);
+    const fields = [...quick.querySelectorAll("input[data-field]:not(:disabled):not([type=checkbox])")].filter(el => el.getClientRects().length);
     const next = fields[fields.indexOf(e.target) + 1];
     if (next) {
       next.focus();

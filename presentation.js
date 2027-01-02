@@ -167,13 +167,10 @@ window.VillaMeeting=(()=>{
       text("prop",[p.city,p.surface?number(p.surface)+" m²":"",p.fiscal?.regime?Fiscality.label(p.fiscal):"Investissement locatif"].filter(Boolean).join("   /   "));
       text("initial","Prix initial · "+euro(p.price));
       cases.forEach((v,j)=>mark("choice"+j,i===j));
-      mark("before",!current.after);mark("after",current.after);
-      $("after").disabled=!p.fiscal?.regime;
       setPrice();draw();
     }
     $("choices").innerHTML=cases.map((_,j)=>`<button id="choice${j}" aria-label="Projet ${labels[j]}"><span class="mobileHide">Projet </span>${labels[j]}</button>`).join("");
     cases.forEach((c,j)=>$("choice"+j).onclick=()=>switchCase(j));
-    [$("before"),$("after")].forEach((el,k)=>el.onclick=()=>{current.after=!!k;switchCase(i);});
     $("reset").onclick=()=>{for(const k of keys)current.values[k]=String(origin()[k]);switchCase(i);};
     $("price").onkeydown=e=>{
       if(!["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"].includes(e.key))return;

@@ -128,14 +128,17 @@ window.VillaReport=(()=>{
             </svg>Villa Candia</span><div class="logo"><svg class="seal" aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 64V35a25 25 0 1 1 50 0V64M9 69H71M15 47Q24 41 40 47T65 47M15 54Q24 48 40 54T65 54M15 61Q24 55 40 61T65 61"/><circle cx="47" cy="32" r="7"/></svg> LOLA <i></i> ${i?"Analyse des écarts":"Étude comparative"}</div></header>
       <section>${page}</section><footer class="row"><span>Villa Candia &nbsp; / &nbsp; LOLA &nbsp; · &nbsp; ${new Date().toLocaleDateString("fr-FR")} &nbsp; · &nbsp; Estimations indicatives</span><strong>0${i+1} &nbsp; / &nbsp; 02</strong></footer></article>`).join("");
   }
-  function mount(paper,m){
+  function mount(paper,m,append=false){
     const el=document.createElement("div");
     el.className="report19";
     const root=el.attachShadow({mode:"open"});
     root.append(document.getElementById("report-design").content.cloneNode(true));
     root.querySelector(".frame").innerHTML=overview(m);
-    paper.replaceChildren(el);
-    document.documentElement.classList.add("print-sheet-only","print-arbitrage");
+    if(append)paper.append(el);
+    else {
+      paper.replaceChildren(el);
+      document.documentElement.classList.add("print-sheet-only","print-arbitrage");
+    }
     for(const article of root.querySelectorAll("article")){
       const content=article.querySelector("section");
       const limit=article.querySelector("footer").getBoundingClientRect().top-10;

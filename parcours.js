@@ -114,8 +114,8 @@ window.LolaEntry = (() => {
         ["bare", "Location nue", "Sans mobilier", "Vos loyers relèvent des revenus fonciers."],
         ["furnished", "Location meublée", "Avec mobilier", "Prévoyez le coût des meubles. Les recettes relèvent des bénéfices industriels et commerciaux."],
       ] : options(pending.lease);
-      $("entry-stage").textContent = ["Le bien", "La location", "La fiscalité"][index] + " · " + (step + 1) + " sur 3";
-      $("entry-progress").style.setProperty("--progress", ((step + 1) * 100 / 3) + "%");
+      $("entry-stage").textContent = ["Le bien", "La location", "La fiscalité"][index] + " · " + (step + 1) + " sur 2";
+      $("entry-progress").style.setProperty("--progress", ((step + 1) * 100 / 2) + "%");
       title.textContent = ["Quel bien achetez-vous ?", "Quel type de location ?", "Quel régime étudier ?"][index];
       $("entry-intro").textContent = property
         ? "Ce choix guide la saisie. Vous indiquerez vous-même les frais d’achat."
@@ -132,14 +132,14 @@ window.LolaEntry = (() => {
         button.onclick = () => {
           if (property) {
             pending.building = value;
-            show(1);
+            if(autoGuide)show(1);else finish();
           } else if (rental) {
             if (pending.lease !== value) {
               const initial = read(inputs());
               pending.regime = initial.lease === value ? initial.regime : "";
             }
             pending.lease = value;
-            show(2);
+            finish();
           } else {
             pending.regime = pending.regime === value && !inputs().fiscal?.regime ? "" : value;
             guidance();
@@ -147,7 +147,7 @@ window.LolaEntry = (() => {
         };
         choices.append(button);
       }
-      $("entry-back").hidden = property;
+      $("entry-back").hidden = property || !autoGuide;
       $("entry-details").hidden = $("entry-note").hidden = !taxStep;
       $("entry-details").open = false;
       $("entry-review").hidden = true;
@@ -160,8 +160,10 @@ window.LolaEntry = (() => {
       if (dialog.open) title.focus({ preventScroll: true });
     }
 
+    let autoGuide=false;
     function start(auto = false, first = 0, trigger = $("entry-open")) {
       if (!apply() || document.querySelector("dialog[open]")) return;
+      autoGuide=auto;
       pending = read(inputs());
       origin = auto ? $("project-price") : trigger;
       $("entry-close").textContent = auto ? "Saisie directe" : "Annuler";
@@ -181,7 +183,7 @@ window.LolaEntry = (() => {
       if (review) tax();
     }
     $("bay-building").onclick = e => start(false, 0, e.currentTarget);
-    $("bay-lease").onclick = e => start(false, 1, e.currentTarget);
+    $("bay-lease").onclick = e => inputs().fiscal?.regime ? $("configure-tax").click() : start(false, 1, e.currentTarget);
     $("entry-open").onclick = () => start();
     $("entry-tax").onclick = () => tax();
     $("entry-back").onclick = () => show(step - 1);
@@ -189,7 +191,7 @@ window.LolaEntry = (() => {
       dialog.close();
       origin.focus({ preventScroll: true });
     };
-    $("entry-next").onclick = () => step === 0 ? show(1) : finish();
+    $("entry-next").onclick = () => step === 0 && autoGuide ? show(1) : finish();
     $("entry-review").onclick = () => finish(true);
     dialog.oncancel = () => requestAnimationFrame(() => origin.focus({ preventScroll: true }));
 

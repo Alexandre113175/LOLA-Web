@@ -1,13 +1,13 @@
 /* =========================================================
    LOLA — IMMOBILIER & PATRIMOINE
    Contrôles financiers et tests de cohérence
-   Web V33.0.0
+   Web V34.0.0
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const VERSION = "33.0.0";
+  const VERSION = "34.0.0";
 
   const TOLERANCE = 0.05;
 
@@ -1967,8 +1967,19 @@
   }
 
   function testIntegratedProjects() {
-    const check = (title, fn) => test("Intégration V33.0.0", title, fn);
+    const check = (title, fn) => test("Intégration V34.0.0", title, fn);
     const sample = { inputs: { price: 210000.55, rent: 912.32, vacancy: 0.25, capex_events: [[2, 912.65]] } };
+    check("V34 · Les lignes client restent indépendantes du budget commun",()=>{
+      const inputs={price:150000,rent:760,rate:3,years:20,horizon:12};
+      const study=LolaProjects.compareMany([inputs,{...inputs,horizon:18,rent:850}]);
+      const rows=Villa.metricRows(study,[0,30,4]);
+      assert(study.horizon===12 && rows.length===3,"Horizon ou sélection modifié");
+      study.columns.forEach(({d},i)=>{
+        close(rows[0].values[i],d.result.gain);
+        close(rows[1].values[i],Math.max(0,-d.result.cf_month));
+        close(rows[2].values[i],d.result.equity);
+      });
+    });
     check("V33 · Le plafond couvre le mois des travaux, même après la première année",()=>{
       const a=Finance.projection({price:100000,equity:100000,rent:500,
         exceptional:32000,exceptional_year:3,horizon:5,effort_target:300});
@@ -2359,22 +2370,14 @@
       catch { invalid = true; }
       assert(invalid, "Carte incomplète acceptée");
     });
-    check("La baie · 24 champs synchronisés et une seule clé par hypothèse", () => {
-      const fields = [...document.querySelectorAll("#settings-panel [data-field]")].map(
-        (e) => e.dataset.field,
-      );
-      assert(fields.length === new Set(fields).size + 24, "Nombre de vues inattendu.");
-      for (const detail of document.querySelectorAll("#bay-fields input:not(#project-city)")) {
-        const key = detail.dataset.field;
-        const original = document.getElementById((detail.id.startsWith("bay-input-") ? "project-" : "detail-") + key);
-        assert(detail && original && detail.value === original.value, "Désynchronisation de " + key);
-        assert(detail.labels.length && original.labels.length, "Libellé absent pour " + key);
-      }
-      const keys = [...document.querySelectorAll("#bay-fields input:not(#project-city)")].map((e) => e.dataset.field);
-      assert(
-        keys.join(",") === "price,works,surface,notary,agency,furniture,acquisition_fee,equity,years,rate,insurance,bank,rent,vacancy,charges,tax,pno,upkeep,management,rent_growth,cost_growth,horizon,growth,sale_fee",
-        "Essentiels absents ou dans le désordre.",
-      );
+    check("V34 · Un champ par hypothèse dans les quatre volets",()=>{
+      const fields=[...document.querySelectorAll("#settings-panel [data-field]")];
+      assert(fields.length>=50 && new Set(fields.map(f=>f.dataset.field)).size===fields.length,"Saisie en double ou incomplète");
+      for(const field of fields)assert(field.closest("#bay-fields .bay-row") && field.labels.length,field.id);
+    });
+    check("V34 · Budget et objectifs dans les volets",()=>{
+      for(const [id,key] of [["salary","financing"],["initial_liquidity","financing"],["effort_target","resale"],["charges","rental"],["notary","acquisition"]])
+        assert(document.getElementById("project-"+id)?.closest("#row-"+key),"Champ absent : "+id);
     });
     check("Projet · Les quatre rubriques restent dans l’ordre du dossier", () => {
       const ids = [...document.querySelectorAll("#bay-fields .bay-row")].map(row => row.id);
@@ -2826,12 +2829,9 @@
         "Arrondi des demi-euros incorrect.",
       );
     });
-    check("Sélecteur global synchronisé", () => {
-      const active = document.querySelectorAll('.mode-switch [aria-pressed="true"]');
-      assert(
-        active.length === 1 && active[0].id === (window.LolaApp.state.inputs.afterTax ? "after" : "before"),
-        "Mode fiscal incohérent.",
-      );
+    check("V34 · Éditeur intégré à Analyse",()=>{
+      assert(document.querySelector("#page-analysis section#tax-dialog #tax-form"),"Éditeur absent");
+      assert(!document.querySelector("#vue-bilan .vc-modes"),"Sélecteur en double");
     });
     const project = {
       price: 210000,

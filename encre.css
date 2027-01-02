@@ -50,3 +50,6 @@
   #print-copy .vc-page tr {break-inside:avoid}
   #print-copy .vc-page {page:lola}
 }
+@media print {
+  html.print-villa #print-copy .report19 {page:candia19!important;break-before:page;margin:0!important;padding:0!important;max-width:none!important}
+}

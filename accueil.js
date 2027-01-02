@@ -55,3 +55,45 @@
   };
   if (location.hash === "#methode") method.open = true;
 })();
+(() => {
+  const film=document.querySelector(".coast video");
+  const swap=document.getElementById("change-scene");
+  const play=document.getElementById("pause-sea");
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+  let scene="portlligat", stopped=reduce.matches || !!navigator.connection?.saveData;
+  try { if (localStorage.getItem("vc.background")==="cadaques") scene="cadaques"; } catch {}
+  function sync(){
+    play.textContent=film.paused?"▷":"Ⅱ";
+    play.setAttribute("aria-label",film.paused?"Animer l’eau":"Mettre en pause");
+  }
+  function start(){
+    if(!film.hasAttribute("src"))film.src="./assets/"+scene+".mp4";
+    film.muted=true;
+    film.play().catch(sync);
+  }
+  function display(){
+    film.pause();
+    film.removeAttribute("src");
+    film.poster="./assets/"+scene+".jpg";
+    film.parentElement.style.backgroundImage='url("'+film.poster+'")';
+    film.load();
+    swap.textContent=scene==="portlligat"?"Portlligat":"Cadaqués";
+    swap.setAttribute("aria-label",swap.textContent+" · Voir "+(scene==="portlligat"?"Cadaqués":"Portlligat"));
+    play.hidden=false;
+    if(!stopped)start();
+  }
+  swap.onclick=()=>{
+    scene=scene==="portlligat"?"cadaques":"portlligat";
+    try { localStorage.setItem("vc.background",scene); } catch {}
+    display();
+  };
+  play.onclick=()=>{stopped=!film.paused; if(stopped)film.pause();else start();};
+  film.onpause=film.onplay=sync;
+  film.onerror=()=>{play.hidden=true;film.style.visibility="hidden";};
+  film.onloadeddata=()=>{film.style.visibility="visible";};
+  reduce.addEventListener("change",()=>{if(reduce.matches){stopped=true;film.pause();}});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)film.pause();else if(!stopped)start();
+  });
+  display();
+})();

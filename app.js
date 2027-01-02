@@ -1,7 +1,7 @@
 /* =========================================================
  LOLA — IMMOBILIER & PATRIMOINE
  Interface et interactions
- Web V33.0.0
+ Web V34.0.0
  ========================================================= */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
@@ -571,17 +571,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Deux vues, une seule clé. La dernière zone éditée reste celle à valider
   // pour que le message d’erreur et le focus reviennent au bon endroit.
-  const editedViews = new Map();
-  const essentials = ["price", "rent", "equity", "works", "years", "rate"];
   let refreshNearby;
   function renderSettings() {
     const fields = Object.values(FIELDS).flat();
-    editedViews.clear();
-    const grid = (defs, detailed = false) =>
-      '<div class="form-grid">' + defs.map((f) =>
-        fieldHtml(f, draft, detailed && essentials.includes(f.key) ? "detail" : "project")
-      ).join("") + "</div>";
-    Bay.fields(fields, draft, fieldHtml, essentials);
+    Bay.fields(fields,draft,fieldHtml);
+    $("rent-slot").append(rentHelper);
+    const grid=defs=>'<div class="form-grid">'+defs.filter(f=>!Bay.primary.has(f.key)).map(f=>fieldHtml(f,draft,"project")).join("")+'</div>';
     // Garder tous les champs montés et une seule clé par hypothèse.
     const priorities = {
       acquisition: ["city", "propertyType", "surface", "dpe", "price", "notary", "works", "furniture"],
@@ -631,13 +626,6 @@ document.addEventListener("DOMContentLoaded", () => {
     refreshNearby = Secteur.bindNearby($("nearby"));
     Notaire.bind(draft);
     $("lease-check-date").oninput = () => energyNote(state.inputs);
-    $("inputs-rental").querySelector(".form-grid").insertAdjacentHTML("afterend",
-      '<button class="jump-rent" type="button">Convertir le loyer de l’annonce →</button>');
-    $("inputs-rental").querySelector(".jump-rent").onclick = () => {
-      rentHelper.open = true;
-      adRent.focus();
-      adRent.scrollIntoView({ block: "center" });
-    };
     const rateHelp = $("project-notary").closest(".form-field").querySelector(".field-help");
     rateHelp.id = "fee-mode";
     $("project-notary").setAttribute("aria-describedby", rateHelp.id);
@@ -925,9 +913,7 @@ document.addEventListener("DOMContentLoaded", () => {
     else delete draft.feeGuide;
     panel.querySelectorAll("[data-field]").forEach((element) => {
       const key = element.dataset.field;
-      if (element.disabled || element.id.startsWith("detail-") || element.id.startsWith("bay-input-")) return;
-      const source = editedViews.get(key) || element;
-      draft[key] = readField(source);
+      if (!element.disabled) draft[key]=readField(element);
     });
     panel.querySelectorAll("[data-capex-year]").forEach((element) => {
       draft.capex_events[Number(element.dataset.capexYear)][0] = readField(element);
@@ -983,17 +969,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (key && Array.isArray(draft.confirmedZeros))
       draft.confirmedZeros = draft.confirmedZeros.filter(name => name !== key);
-    const mirror = essentials.includes(key) ? $("detail-" + key) : $("bay-input-" + key);
-    if (mirror) {
-      const other = field === mirror ? $("project-" + key) : mirror;
-      // Copier le texte formaté, y compris la virgule en cours de frappe.
-      // L’écriture de .value ne redéclenche pas input.
-      other.value = field.value;
-      $("project-" + key).classList.toggle("wide-number", field.value.length >= 10);
-      mirror.classList.toggle("wide-number", field.value.length >= 10);
-      other.removeAttribute("aria-invalid");
-      editedViews.set(key, field);
-    }
+    if (key) field.classList.toggle("wide-number",field.value.length>=10);
     queueSettings();
   });
   document.addEventListener("click", event => {
@@ -1005,8 +981,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const keys = Array.isArray(draft.confirmedZeros) ? draft.confirmedZeros : [];
     draft.confirmedZeros = [...new Set([...keys, key])];
     panel.classList.add("dirty");
-    if (applySettings()) (host.querySelector(".review summary") ||
-      $(state.page === "project" ? "quick-apply" : "open-sheet")).focus({ preventScroll: true });
+    if(applySettings() && state.page==="project")$("project-"+key)?.focus({preventScroll:true});
   });
   window.addEventListener("pagehide", () => applySettings(false));
   function taxFallback(error) {
@@ -1086,6 +1061,7 @@ document.addEventListener("DOMContentLoaded", () => {
       text("quick-preview", "Estimation suspendue. " + message);
       Bay.suspend(message);
       if (focus) {
+        if(el) Bay.locate(el.id,false);
         for (let box = el?.closest("details"); box; box = box.parentElement.closest("details"))
           box.open = true;
         if (el) {
@@ -1204,7 +1180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   document.addEventListener("input", (e) => {
-    if (e.target.closest("#page-analysis,#page-strategy") && !e.target.closest("#offer-lab, #market-data, #credit-plan, #arrears"))
+    if (!e.target.closest("#tax-dialog") && e.target.closest("#page-analysis,#page-strategy") && !e.target.closest("#offer-lab, #market-data, #credit-plan, #arrears"))
       e.target.dataset.editing = "true";
   });
   function row(label, value, type = "", metric = "") {
@@ -2117,7 +2093,15 @@ document.addEventListener("DOMContentLoaded", () => {
     acceptPeriod: value => {acceptedPeriod = value;}
   });
   function configureTax(error = "", solo = false, review = false) {
-    if (applySettings()) fiscalUI.open(error, solo, review);
+    if(!applySettings())return;
+    if(state.page!=="analysis" || state.analysis!=="fiscal")showAnalysis("fiscal");
+    fiscalUI.open(error, solo, review);
+  }
+  function showFiscalEditor(enabled){
+    fiscalUI.route(enabled);
+  }
+  function excludeTax(){
+    if(state.inputs.afterTax)setTax(false);
   }
   $("analyse-taxes").onclick = () => configureTax("", false, "report");
   function syncBudget() {
@@ -2138,7 +2122,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function setTax(afterTax, fiscal = state.inputs.fiscal, salary = state.inputs.salary) {
     if (afterTax && !fiscal?.regime) return configureTax();
-    if (afterTax && !$("tax-dialog").open && FiscalDecision.needsProvisionReview(state.inputs))
+    if (afterTax && $("tax-dialog").hidden && FiscalDecision.needsProvisionReview(state.inputs))
       return configureTax("",false,"report");
     try {
       const next = Finance.normalize({ ...state.inputs, fiscal, afterTax, salary });
@@ -2158,13 +2142,13 @@ document.addEventListener("DOMContentLoaded", () => {
         $("project-salary").value = number(salary);
       }
       syncBudget();
-      $("tax-dialog").close();
+      fiscalUI.close();
 
       renderCurrentPage();
       persist();
       return true;
     } catch (e) {
-      if (!$("tax-dialog").open) configureTax(e.message);
+      if ($("tax-dialog").hidden) configureTax(e.message);
       else {
         text("tax-error", e.message);
         $("tax-error").focus();
@@ -2194,19 +2178,11 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCurrentPage();
     persist();
   }
-  bind("before", "click", () => {
-    if (applySettings() && state.inputs.afterTax) setTax(false);
-  });
-  bind("after", "click", () => {
-    if (applySettings() && !state.inputs.afterTax) setTax(true);
-  });
   bind("configure-tax", "click", () => configureTax());
-  bind("close-tax", "click", () => $("tax-dialog").close());
+  bind("close-tax", "click", () => {fiscalUI.close();fiscalUI.route(state.analysis==="fiscal");});
   function taxSummary() {
     const { afterTax, fiscal, price, horizon } = state.inputs,
       a = state.result.result;
-    $("before").setAttribute("aria-pressed", String(!afterTax));
-    $("after").setAttribute("aria-pressed", String(afterTax));
     $("tax-context").hidden = !fiscal || !!fiscalWarning;
     $("tax-warning").hidden = !fiscalWarning;
     const title = fiscal?.regime ? Fiscality.label(fiscal) : "Foyer fiscal";
@@ -4192,7 +4168,7 @@ document.addEventListener("DOMContentLoaded", () => {
     readField,
     cashStatement,
     taxReading,
-    showAnalysis,
+    showAnalysis, configureTax, showFiscalEditor, excludeTax,
     refreshDraft,
     persist,
     projectData,
@@ -4221,7 +4197,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   refreshDraft();
   if (state.inputs.price > 0) text("settings-save-status", "Brouillon repris sur cet appareil");
-  text("app-version", "V33.0.0");
+  text("app-version", "V34.0.0");
   showPage("project", false);
   window.LolaApp.ready = true;
   LolaStudio.start();

@@ -341,3 +341,65 @@ body.vc-annex #page-summary #overview:has(#empty-project[hidden]) {display:none!
   #main-content .dossier .vc-lines .vc-term {min-height:41px}
   #page-compare.vc-wide #multi-panel #multi-reading:not(.without-picture *) {background-size:cover}
 }
+
+/* V34 · un seul formulaire, quatre volets */
+#bay-more,#page-project .utilities,#bay-paper .bay-details {display:none!important}
+#bay-paper .expanded .bay-details {display:block!important;min-width:0}
+#bay-paper .expanded .bay-content {gap:12px}
+#bay-paper .bay-content {min-width:0}
+#bay-paper .bay-row.expanded {justify-content:start;scroll-margin-top:26px}
+#bay-fields .bay-row.expanded .bay-content>h3 {margin-top:5px}
+#bay-paper .bay-details .form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:12px}
+#bay-paper .bay-details .form-grid:empty {display:none}
+#bay-paper .bay-details .form-field {display:flex;flex-direction:column;min-width:0}
+#bay-paper .bay-details .form-field label:not(.checkbox-label){min-height:1.55em;display:block;text-align:left}
+#bay-paper .bay-details .form-field .field-help {display:block;font:480 12px/1.45 Manrope,sans-serif;color:#6b6258;margin-top:5px}
+#bay-paper .bay-details .form-field .field-help:empty {display:none}
+#bay-paper .bay-details select {max-width:100%;width:100%;font-size:14px;padding:0 27px 0 10px;height:44px;background-color:#faf8f3;border:1px solid #e4ded5;border-radius:8px;margin-top:7px}
+#bay-paper .bay-details .input-wrapper {height:44px}
+#bay-paper .bay-details .checkbox-label {display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}
+#bay-paper .bay-details .checkbox-label input {width:18px;height:18px;flex-shrink:0;accent-color:#594533}
+#bay-paper .bay-details .full-width {grid-column:1/-1}
+#bay-paper .bay-details :is(.fine-tune,#rent-helper,#fee-helper){margin:12px 0 0;padding:0;border:0;border-top:1px solid var(--fine);background:none;box-shadow:none;border-radius:0}
+#bay-paper .bay-details :is(.fine-tune,#rent-helper,#fee-helper)>summary {padding:13px 0;color:#62492f;cursor:pointer;font:680 14px/1.45 Manrope,sans-serif}
+#bay-paper .bay-details #capex-editor {margin:14px 0;padding:12px;background:#f8f6f0;border-radius:10px}
+#bay-paper .bay-details #capex-editor h3 {font-size:19px}
+#bay-paper .bay-details .form-field:has(#project-city:focus) {z-index:7}
+#bay-paper [data-accept-zero] {color:#73461e;margin:3px 0;align-self:start;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+#bay-paper .bay-finish {flex-wrap:wrap}
+#bay-paper .bay-details #fee-mode button {text-align:left}
+#bay-scope {display:block;color:#ffdfb6;font-size:12px;margin:8px 0}
+#page-project #bay-results {align-self:start;min-height:clamp(535px,72vh,720px);position:sticky;top:24px}
+#page-project #bay-results .bay-photo {background-image:linear-gradient(#34291f,transparent 35%,transparent 60%,#151623b5),url("assets/cadaques.jpg");background-position:82% 55%}
+#bay-paper :is(#rent-helper,#fee-helper) input {max-width:100%}
+#bay-paper .bay-details #city-list button {display:block;width:100%;text-align:left;padding:9px}
+#bay-paper .bay-details #city-list button[aria-selected=true] {background:#f2e8d9;color:#35271a}
+#bay-paper .bay-details #city-status:empty {display:none}
+@media(max-width:950px){
+  #page-project #bay-results{position:relative;top:auto;min-height:0;align-self:stretch}
+  #bay-paper .bay-row.expanded {scroll-margin-top:120px}
+}
+@media(max-width:600px){
+  #bay-paper .bay-details .form-grid {grid-template-columns:minmax(0,1fr);gap:10px}
+  #bay-paper .bay-details .form-field select {font-size:16px}
+}
+@media screen {
+  body.vc-reading #main-content #page-analysis>#tax-dialog:not([hidden]) {display:block!important}
+  #page-analysis #tax-dialog:not([hidden]) {background:#fffefa;position:relative;inset:auto;overflow:visible;max-height:none;max-width:960px;width:100%;padding:0 clamp(14px,3vw,34px) 25px;margin:18px auto 42px;border-radius:16px;border:1px solid #ded9ce;scroll-margin-top:95px;box-shadow:none;font:500 14px/1.55 Manrope,sans-serif}
+  #page-analysis #tax-dialog .dialog-header {position:static;background:none;margin:0;padding:17px 0 10px;color:#31271f;display:flex;align-items:center;justify-content:space-between}
+  #page-analysis #tax-dialog .dialog-header h2 {font:465 26px/1.2 var(--serif);color:inherit;margin:0}
+  #page-analysis #tax-dialog #close-tax {font:650 13px Manrope,sans-serif;color:#67492b;width:auto;background:none;border:0;padding:0}
+  #page-analysis #tax-dialog #fiscal-nav {position:static;inset:auto;margin:0 0 22px;padding:0}
+  #page-analysis #tax-dialog #fiscal-nav button {padding:8px 4px;min-width:0;font-size:13px}
+  #page-analysis #tax-dialog form {margin:0}
+  #page-analysis #tax-dialog :is(h3,summary) {scroll-margin-top:138px}
+  #page-analysis #tax-dialog #tax-form label:not(.tax-tick) {text-align:left;align-items:stretch}
+  #vc-dialog #vc-pairing {padding:12px 0;border-block:1px solid #ddd6cc}
+  #vc-dialog #vc-pairing summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:690}
+  #vc-pair-count {color:#765028;font-size:13px}
+  #vc-pairing label {display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;overflow-wrap:anywhere}
+  #vc-pairing small,#vc-pair-info:not(:empty) {display:block;margin:10px 0;font:500 13px/1.5 Manrope,sans-serif}
+  #vc-pairing input {width:17px;height:17px;accent-color:#423222}
+}
+.utilities[hidden] {display:none!important}
+#bay-paper .bay-details .form-field label:not(.checkbox-label){width:100%;margin-inline:0;text-align:left!important;align-self:start}

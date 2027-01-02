@@ -188,7 +188,10 @@ window.Villa = (() => {
     Patrimoine: [24,25,26,27,28,29,6]
   };
   function metricRows(m,keys) {
-    const pool=[...m.rows,...budgetRows(m),{...essentials(m)[3],unit:"€/mois",label:"Effort mensuel · an 1"}];
+    const pool=[...m.rows];
+    if(m.budget)pool.push(...budgetRows(m));
+    const values=m.rows[2].values.map(v=>Math.max(0,-v));
+    pool[30]={label:"Effort mensuel · an 1",unit:"€/mois",values,cells:values.map(v=>LolaApp.format.money(v))};
     return keys.map(k=>pool[k]);
   }
   function metricEditor(m,selected) {

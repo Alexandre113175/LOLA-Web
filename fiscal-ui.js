@@ -170,7 +170,7 @@ window.FiscalUI = (() => {
         text("chosen-regime","Comparaison des régimes");
       }
     }
-    function go(next) {
+    function go(next,focus=true) {
       clearTaxError();
       phase=next;
       for(const [id,key] of [["ir-property","property"],["ir-home","home"],["ir-report","review"]]) hide(id,key!==phase);
@@ -185,10 +185,30 @@ window.FiscalUI = (() => {
         $("ir-personal-result").open=solo;
         liveHome();
       }
-      dlg.scrollTop=0;
+      $("close-tax").hidden=!state.inputs.fiscal?.regime && !solo;
+      if(!focus)return;
+      dlg.scrollIntoView({block:"start",behavior:"instant"});
       dlg.querySelector("form > section:not([hidden]) > h3").focus({preventScroll:true});
     }
+    let editing=null;
+    function close(){
+      dlg.hidden=true;
+      editing=null;
+      cleanup();report=null;cachedHome=null;
+    }
+    function route(active) {
+      if (editing && editing!==state.inputs) close();
+      dlg.hidden=!active || !editing;
+      if (active && !editing && !state.inputs.fiscal?.regime && state.inputs.price) open("",false,"inline");
+    }
     function open(error="",personal=false,review=false) {
+      if (editing===state.inputs && !personal && !solo && !error) {
+        dlg.hidden=false;
+        if(review==="report") calculate();
+        else go(review==="home" && val("lease") ? "home":"property");
+        return;
+      }
+      editing=state.inputs;
       const q=source(),entry=LolaEntry.read(state.inputs);
       form.reset();
       dlg.querySelectorAll("details").forEach(d=>d.open=false);
@@ -206,8 +226,8 @@ window.FiscalUI = (() => {
       text("ir-save",q.regime?"Actualiser mes revenus et garder ce régime":"Enregistrer mes revenus sans choisir de bien");
       solo=personal; compareBoth=false; selected=entry.regime; report=null; switchReal=q.switchReal===true;
       labReady=false;
-      dlg.showModal();
-      go(solo || (review && entry.lease) ? "home":"property");
+      dlg.hidden=false;
+      go(solo || (review && review!=="inline" && entry.lease) ? "home":"property",review!=="inline");
       if (review==="report" && entry.regime && q.regime) {
         if (D.needsProvisionReview(state.inputs)) {
           $("regime-settings").open=true;
@@ -478,7 +498,7 @@ window.FiscalUI = (() => {
         if(!setTax(true,item.fiscal,salary)) return;
         saveReference(item.fiscal.household);
         if(state.inputs.price) {
-          showPage("summary",false);
+          showPage("summary");
           window.scrollTo({top:0,behavior:"instant"});
           const heading=$("page-summary").querySelector("h1");
           heading.tabIndex=-1;
@@ -592,8 +612,8 @@ window.FiscalUI = (() => {
       $("fiscal-paper").replaceChildren();
     }
     window.addEventListener("afterprint",cleanup);
-    dlg.addEventListener("close",()=>{cleanup();report=null;cachedHome=null;});
-    return {open,overview};
+
+    return {open,overview,close,route};
   }
   return {bind,sheet};
 })();

@@ -181,7 +181,8 @@ window.VillaDocs = (() => {
     const paper=$("print-copy");
     paper.replaceChildren();
     for(const entry of selection) {
-      if(entry.id!=="decision")paper.insertAdjacentHTML("beforeend",entry.tabs.map(table).join(""));
+      if(entry.id==="comparison")VillaReport.mount(paper,entry.study,true);
+      else if(entry.id!=="decision")paper.insertAdjacentHTML("beforeend",entry.tabs.map(table).join(""));
       else paper.insertAdjacentHTML("beforeend",clientSheet(d));
     }
     document.documentElement.classList.add("print-sheet-only","print-villa");
@@ -230,6 +231,13 @@ window.VillaDocs = (() => {
     const study=has && focus && (privateMode||focus.key!=="strategy") ? context(d,focus.key):null;
     if(study)list.unshift({id:"study",title:study.title.split("·").at(-1).trim(),sub:"Détail de l’analyse en cours",tabs:[study],confidential:focus.key==="strategy"});
     const available=focus?.ids.filter(id=>list.some(x=>x.id===id&&x.tabs.length));
+    const compare={id:"comparison",title:"Comparaison des projets",tabs:[]};
+    const alternatives=has && !$("meeting19").open ? LolaStorage.listProjects({summary:true}):[];
+    let active=null;
+    if(!saved && has && !$("meeting19").open) {
+      try {active=LolaProjects.documentComparison(data);} catch { /* Ancien comparatif indisponible. */ }
+    }
+    const canCompare=active || alternatives.length;
     const selectedIds=focus?available:["decision"];
     show(focus?"Exporter · "+focus.title:"Documents",`
       <p class="vc-note">${has?esc([Villa.code(data.dossier),Villa.caption(d.inputs)].filter(Boolean).join(" · ")):"Saisissez un prix ou ouvrez une simulation pour préparer un dossier."}</p>
@@ -242,6 +250,12 @@ window.VillaDocs = (() => {
           <button id="vc-simple">Fiche seule</button><button id="vc-meeting">Rendez-vous</button>
           <button id="vc-all">Dossier complet</button>
         </div>
+        ${canCompare?`<details id="vc-pairing">
+          <summary>Comparaison des projets <span id="vc-pair-count"></span></summary>
+          ${active?`<label><input id="vc-use-current" type="checkbox"> Reprendre le comparateur · ${active.study.columns.length} projets sur ${active.study.horizon} ans</label>`:""}
+          <div id="vc-alternatives"><small>A · Dossier ouvert · ${d.inputs.horizon} ans. Choisissez jusqu’à trois variantes.</small>
+          ${alternatives.map(x=>`<label><input type="checkbox" value="${esc(x.id)}">${esc(x.name)}</label>`).join("")}</div>
+          <small id="vc-pair-info" role="status"></small></details>`:""}
         <details id="vc-pieces" ${privateMode||focus?"open":""}>
           <summary><span id="vc-count"></span><span>Personnaliser</span></summary>
           <div id="vc-list">${list.map((x,i)=>`<div class="vc-line"><label><input type="checkbox" value="${x.id}" ${selectedIds.includes(x.id)&&x.tabs.length?"checked":""} ${!x.tabs.length?"disabled":""}>
@@ -266,22 +280,53 @@ window.VillaDocs = (() => {
       "vc-all":list.filter(x=>!confidential(x)).map(x=>x.id)
     };
     for(const id of Object.keys(presets))$(id).onclick=()=>{
+      if(id==="vc-simple" && canCompare){
+        for(const box of $("vc-pairing").querySelectorAll("input"))box.checked=false;
+        syncCompare();
+      }
       for (const field of $("vc-list").querySelectorAll("input")) {
         const item=list.find(s=>s.id===field.value);
         field.checked=!field.disabled && presets[id].includes(item.id) && !confidential(item);
       }
       syncSelection();
     };
-    const selected=()=>list.filter(x=>$("vc-list").querySelector('[value="'+x.id+'"]').checked);
+    function syncCompare(){
+      const reuse=$("vc-use-current")?.checked;
+      const choices=[...$("vc-alternatives").querySelectorAll("input")];
+      const ids=choices.filter(x=>x.checked).map(x=>x.value);
+      choices.forEach(x=>x.disabled=!x.checked && ids.length>=3);
+      $("vc-alternatives").hidden=!!reuse;
+      compare.tabs=[];compare.invalid=false;
+      let info="";
+      if(reuse || ids.length) {
+        try {
+          const picked=LolaProjects.documentComparison(data,reuse?null:ids);
+          if(!picked)throw Error("Ouvrez Comparer pour actualiser les projets.");
+          Object.assign(compare,picked);
+          info=picked.labels.map((v,i)=>"ABCD"[i]+" · "+v).join("  /  ")+" — "+picked.study.horizon+" ans · hors budget du foyer.";
+        } catch(e){info=e.message;compare.invalid=true;}
+      }
+      $("vc-pair-info").textContent=info;
+      $("vc-pair-count").textContent=compare.tabs.length?compare.study.columns.length+" projets inclus":"Facultatif";
+    }
+    if(canCompare){
+      if(active && app().state.page==="compare"){
+        $("vc-use-current").checked=true;
+        $("vc-pairing").open=true;
+      }
+      $("vc-pairing").onchange=()=>{syncCompare();syncSelection();};
+      syncCompare();
+    }
+    const selected=()=>list.filter(x=>$("vc-list").querySelector('[value="'+x.id+'"]').checked).concat(compare.tabs.length?[compare]:[]);
     function syncSelection(){
       const items=selected();
       $("vc-count").textContent=items.length+(items.length>1?" pièces":" pièce");
       $("vc-message").textContent=items.length?items.map(x=>x.title).join(" · "):"Choisissez une pièce à exporter.";
       for(const [id,ids] of Object.entries(presets)){
-        const active=list.every(x=>!x.tabs.length || items.includes(x)===ids.includes(x.id));
+        const active=!(id==="vc-simple" && compare.tabs.length) && list.every(x=>!x.tabs.length || items.includes(x)===ids.includes(x.id));
         $(id).setAttribute("aria-pressed",String(active));
       }
-      for(const id of ["vc-print","vc-excel","vc-pack"])$(id).disabled=!items.length;
+      for(const id of ["vc-print","vc-excel","vc-pack"])$(id).disabled=!items.length || !!compare.invalid;
       $("vc-preview").replaceChildren();
     }
     $("vc-list").onchange=syncSelection;

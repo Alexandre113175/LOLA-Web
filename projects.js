@@ -1,4 +1,4 @@
-/* LOLA V33.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
+/* LOLA V34.0.0 · Simulations locales et fiche A4. Aucun résultat calculé n’est sauvegardé. */
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
   const app = window.LolaApp,
@@ -399,13 +399,34 @@ document.addEventListener("DOMContentLoaded", () => {
       rows:Villa.metricRows(m,keys).map(r=>[r.label,r.unit,...r.values]),
       widths:[42,14,...m.columns.map(()=>24)]}];
   }
-  function exportMatrix(m) {
-    LolaWorkbook.download([{
+  function comparisonSheets(m) {
+    return [{
       name: "Arbitrage", title: "LOLA   /   Comparaison sur " + years(m.horizon),
       note: "Écart = projet − A. " + exportNote(m)+" "+m.warning,
       headings: ["Indicateur", "Unité", ...m.columns.map(c=>c.label)],
       rows: exportedRows(m).map(r=>[r.label, r.unit, ...r.values]), widths: [42,14,...m.columns.map(()=>24)],
-    },...selectionSheet(m),...Arbitrages.sheets(m)],"Villa-Candia-comparaison");
+    },...selectionSheet(m),...Arbitrages.sheets(m)];
+  }
+  function exportMatrix(m) {
+    LolaWorkbook.download(comparisonSheets(m),"Villa-Candia-comparaison");
+  }
+  function documentComparison(data, ids=null) {
+    let study, labels;
+    if(ids===null) {
+      if(!matrix?.source)return null;
+      const source=matrix.source;
+      if(!source.every(item=>same(snapshot(item.id).inputs,item.inputs)))return null;
+      study={...matrix,includeBudget:false};
+      labels=source.map(c=>c.name);
+    } else {
+      const alternatives=ids.map(snapshot);
+      if(alternatives.some(p=>p.taxNotice))throw Error("Vérifiez la fiscalité suspendue dans Comparer.");
+      study=compareMany([data.inputs,...alternatives.map(x=>x.inputs)]);
+      study.includeBudget=false;
+      study.selection=layout.keys;
+      labels=["Dossier ouvert",...ids.map(id=>store.listProjects({summary:true}).find(i=>i.id===id)?.name)];
+    }
+    return {study,labels,tabs:comparisonSheets(study)};
   }
   // Ne modifier ni les enregistrements ni le régime fiscal pour homogénéiser
   // des hypothèses. Les foyers incompatibles restent signalés par compare().
@@ -506,6 +527,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <button id="multi-meeting" type="button">Présenter</button>
           <button id="multi-print" type="button">PDF · 2 pages</button>
           <button id="multi-xlsx" type="button">Excel</button>
+          <button type="button" id="multi-pack" ${app.state.inputs.price?"":"hidden"}>Joindre au dossier</button>
         </div>
         <span id="vc-scope-note">Gain immobilier seul · placement exclu</span>
         <label class="vc-consent"><input type="checkbox" id="vc-export-budget">Inclure budget et sensibilité</label>
@@ -688,6 +710,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return {...p,horizon:options.years,afterTax:options.tax==="keep"?p.afterTax:options.tax==="after"};
         });
         matrix=compareMany(adjusted);
+        matrix.source=active.map((id,i)=>({id,name:names[i],inputs:copies[i].inputs}));
         matrix.options=options;
         for(const c of matrix.columns) {
           const d=c.d;
@@ -747,6 +770,7 @@ document.addEventListener("DOMContentLoaded", () => {
           $("focus-label").hidden=!m.includeBudget||!m.budget.valid||active.length<3;
         };
         $("multi-xlsx").onclick = guard(()=>exportMatrix(m));
+        $("multi-pack").onclick=()=>VillaDocs.open();
         $("multi-print").onclick = printDocument;
         $("multi-meeting").onclick=guard(()=>VillaMeeting.start(
           copies.map((c,i)=>({...c,inputs:adjusted[i]})),{budget:options,
@@ -1775,5 +1799,5 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
   }
-  window.LolaProjects = Object.freeze({ printMeeting, openComparator, navigate, comparisonDocuments, alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
+  window.LolaProjects = Object.freeze({ printMeeting, openComparator, navigate, comparisonDocuments, documentComparison, alignInputs, compareMany, comparisonBreakdown, keyRows, importCopies, compareOffer, compare, comparisonCSV, sheetHTML, expenseReport, precise, printDocument });
 });

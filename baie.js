@@ -4,31 +4,29 @@
 window.Bay = (() => {
   const $ = id => document.getElementById(id);
   const groups = [
-    ["acquisition","Achat", [["price","Prix du bien"],["works","Travaux initiaux"]],
-      [["surface","Surface"],["notary","Taux indicatif"],["agency","Agence hors prix"],["furniture","Mobilier"],["acquisition_fee","Frais de notaire fixes"]],
-      "Frais de notaire","Détails du bien","Bien et frais d’achat"],
-    ["financing","Financement", [["equity","Apport"],["years","Durée"],["rate","Taux nominal"]],
-      [["insurance","Assurance","% / an"],["bank","Frais bancaires et garantie"]],
-      "Emprunt","Frais de financement","Conditions du prêt"],
-    ["rental","Location", [["rent","Loyer hors charges","€/mois"],["vacancy","Vacance","mois / an"]],
-      [["charges","Copropriété non récupérable","€/mois"],
-       ["tax","Taxe foncière nette","€/an"],["pno","Assurance propriétaire","€/an"],
-       ["upkeep","Entretien"],["management","Gestion locative"],["rent_growth","Évolution du loyer"],["cost_growth","Évolution des charges"]],
-      "Charges du bien · an 1","Détail des charges","Détail de la location"],
-    ["resale","Revente", [["horizon","Horizon"],["growth","Évolution du prix","% / an"]],
-      [["sale_fee","Frais de vente"]],"Frais de vente","Hypothèses de revente","Détail de la revente"]
+    ["acquisition","Achat", [["price","Prix du bien"],["works","Travaux initiaux"]],"Frais de notaire","Bien et frais d’achat"],
+    ["financing","Financement", [["equity","Apport"],["years","Durée"],["rate","Taux nominal"]],"Emprunt","Prêt et budget"],
+    ["rental","Location", [["rent","Loyer hors charges","€/mois"],["vacancy","Vacance","mois / an"]],"Charges · an 1","Location et dépenses"],
+    ["resale","Revente", [["horizon","Horizon"],["growth","Évolution du prix","% / an"]],"Frais de vente","Horizon et revente"]
+  ];
+  const primary = new Set(groups.flatMap(g=>g[2].map(f=>f[0])));
+  const panels = [
+    '<div id="inputs-acquisition"></div>',
+    '<div id="inputs-financing"></div><details class="fine-tune"><summary>Budget du foyer et épargne</summary><div id="inputs-personal"></div><div id="inputs-savings"></div></details>',
+    '<div id="rent-slot"></div><div id="inputs-rental"></div><div id="inputs-expenses"></div>',
+    '<div id="inputs-resale"></div><details class="fine-tune"><summary>Objectifs et plafonds</summary><div id="inputs-objectives"></div></details>'
   ];
   let section = "", trialBase = null, origin = null;
   const set = (id, value) => { $(id).textContent = value; };
   const button = (attrs,text) => '<button type="button" '+attrs+'>'+text+'</button>';
 
-  function fields(definitions, draft, fieldHtml, essentials) {
+  function fields(definitions, draft, fieldHtml) {
     resetView();
     const input = ([key,label,unit]) => {
       const def = definitions.find(f => f.key === key);
-      return fieldHtml({...def,label,unit:unit || def.unit,help:""},draft,essentials.includes(key) ? "project" : "bay-input");
+      return fieldHtml({...def,label,unit:unit || def.unit,help:""},draft,"project");
     };
-    $("bay-fields").innerHTML = groups.map(([id,title,main,extra,link,more,heading],i) =>
+    $("bay-fields").innerHTML = groups.map(([id,title,main,link,heading],i) =>
       `<section class="bay-row" id="row-${id}">
         <h2><span>0${i+1}</span><b id="bay-title-${id}">${title}</b></h2>
         <div class="bay-recap"><span id="sum-${id}"></span>
@@ -36,18 +34,17 @@ window.Bay = (() => {
         <div class="bay-content">
           <h3>${heading}</h3>
           <div class="bay-cells">${main.map(input).join("")}
-          ${i===2?'<div class="bay-charge"><span>Charges · an 1</span><button type="button" data-expand="rental" data-focus="charges" aria-label="Détailler les charges annuelles"><b id="bay-cost"></b> €/an ›</button></div>':""}
           </div>
           <div class="bay-links">
             <button type="button" data-expand="${id}" aria-label="Détails · ${title}">
               <span>${link} <b id="link-${id}"></b></span><span>Détails ⌄</span>
             </button>
           </div>
-          <div class="bay-subfields">${extra.map(input).join("")}</div>
+          <div class="bay-details">${panels[i]}</div>
           ${i===2?'<small id="bay-rest" hidden></small>':""}
           <div class="bay-sumrow"><span>${["Coût total","Mensualité moyenne · an 1","Total annuel des charges","Valeur du bien à terme"][i]}</span><b id="amount-${id}"></b></div>
           <div class="bay-finish">
-            ${button(`data-target="${id}"`,["Marché local, DPE et notaire","Autres conditions","Autres charges et travaux","Options de cession"][i]+" ›")}
+            ${i<3?button(`data-expand="${groups[i+1][0]}"`,groups[i+1][1]+" →"):button('data-summary',"Voir la synthèse →")}
             ${button('data-finish class="bay-keep"',"Replier ⌃")}
           </div>
         </div>
@@ -56,25 +53,8 @@ window.Bay = (() => {
         ${button('data-target="personal"','<svg viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>Budget et objectifs ›')}
         ${button('id="bay-test" aria-controls="bay-trial"','<svg viewBox="0 0 24 24"><path d="M3 6h5c4 0 4 12 9 12h4m-4-4 4 4-4 4M3 18h4c1 0 2-1 3-3M14 9c1-2 2-3 3-3h4m-4-4 4 4-4 4"/></svg>Tester une hypothèse')}
       </div>`;
-    const fee = $("bay-input-acquisition_fee");
-    fee.closest(".form-field").insertAdjacentHTML("beforeend",'<small id="bay-fee-note">Vide = taux du bien.</small>');
-    fee.setAttribute("aria-describedby","bay-fee-note");
-  }
-
-  // Déplacer les contrôles eux-mêmes conserve la liste des villes, le code
-  // INSEE et les gestionnaires d’événements. Il n’existe qu’une commune.
-  const relocated = [];
-  function placeLocalFields(row) {
-    for (const id of ["project-propertyType","project-city"]) {
-      const field = $(id).closest(".form-field");
-      const marker = document.createComment(id);
-      field.before(marker);
-      row.querySelector(".bay-subfields").prepend(field);
-      relocated.push([marker,field]);
-    }
   }
   function resetView() {
-    for(const [marker,field] of relocated.splice(0)) marker.replaceWith(field);
     trialBase = null;
     section = "";
     $("bay-paper").removeAttribute("data-open");
@@ -93,18 +73,18 @@ window.Bay = (() => {
   }
   function expand(btn) {
     resetView();
-    origin = btn.closest(".bay-recap") ? $("row-"+btn.dataset.expand).querySelector(".bay-links button") : btn;
+    origin = $("row-"+btn.dataset.expand).querySelector(".bay-links button");
     section = btn.dataset.expand;
     const row = $("row-"+section);
     $("bay-paper").dataset.open = section;
     row.classList.add("expanded");
-    if (section==="acquisition") placeLocalFields(row);
+
     row.querySelectorAll("[data-expand]").forEach(b=>b.setAttribute("aria-expanded","true"));
     $("bay-more").open = false;
-    const focus = btn.dataset.focus && $("bay-input-"+btn.dataset.focus);
+    const focus = btn.dataset.focus && $("project-"+btn.dataset.focus);
     const target = focus && !focus.disabled ? focus : row.querySelector("input");
     target.focus({preventScroll:true});
-    row.scrollIntoView({block:"nearest"});
+    row.scrollIntoView({block:"start",behavior:"instant"});
   }
   function result(id,label,value,ready) {
     const target = $("bay-"+id);
@@ -128,15 +108,24 @@ window.Bay = (() => {
     const rest = $("bay-rest");
     rest.hidden = Math.abs(otherCosts)<0.5;
     rest.textContent = "Autres charges comprises · "+money(otherCosts);
-    const fixed = $("bay-input-acquisition_fee");
+    const fixed = $("project-acquisition_fee");
     fixed.placeholder = ready ? money(a.notary).replace(/\s*€$/,"") : "0";
     fixed.closest(".form-field").querySelector("label").textContent =
       p.acquisition_fee == null ? "Forfait facultatif" : "Frais fixes retenus";
-    $("bay-input-notary").closest(".form-field").querySelector("label").textContent =
+    $("project-notary").closest(".form-field").querySelector("label").textContent =
       p.acquisition_fee == null ? "Frais de notaire" : "Taux non appliqué";
     set("bay-title-resale",p.sell?"Revente":"Horizon");
-    $("bay-input-sale_fee").disabled = !p.sell;
-    set("bay-cost",number(Math.round(expenses)));
+    $("project-sale_fee").disabled = !p.sell;
+    set("bay-scope",scope(p));
+    for (const btn of document.querySelectorAll("[data-accept-zero]")) btn.remove();
+    for (const [key,label] of checks) {
+      const field = $("project-"+key);
+      if(!field || !ready) continue;
+      const btn=document.createElement("button");
+      btn.type="button";btn.dataset.zero=key;btn.dataset.acceptZero="";
+      btn.textContent="Confirmer 0";btn.setAttribute("aria-label","Confirmer zéro · "+label);
+      field.closest(".form-field").append(btn);
+    }
     const links = [money(a.notary),money(a.debt),money(expenses),p.sell?percent(p.sale_fee):"sans vente"];
     const sums = [money(p.price)+" · Travaux "+money(p.works),a.debt ? money(a.debt)+" sur "+duration(p.years*12)+" · "+percent(p.rate):"Sans emprunt",
       money(p.rent)+" par mois · "+money(expenses)+" de charges par an",term+" · "+percent(p.growth)+" par an"];
@@ -377,10 +366,20 @@ window.Bay = (() => {
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"center", behavior:"instant"});
   }
+  function locate(key, focus=true) {
+    const field = $("project-"+key) || $(key);
+    const row = field?.closest(".bay-row");
+    if (!row) return false;
+    if (!row.classList.contains("expanded")) expand(row.querySelector(".bay-links button"));
+    for (let box=field.closest("details"); box; box=box.parentElement.closest("details")) box.open=true;
+    if (focus) reveal(field);
+    return true;
+  }
+  function review() {
+    const key=LolaApp.reviewFields(LolaApp.state.inputs,LolaApp.state.result.result)[0]?.[0];
+    locate(key || "price");
+  }
   function bind() {
-    $("bay-more").addEventListener("toggle", () => {
-      if ($("bay-more").open && section==="acquisition") resetView();
-    });
     $("bay-close").onclick = () => $("bay-dialog").close();
     $("bay-month").onclick = month;
     $("bay-summary").onclick = () => {
@@ -388,17 +387,11 @@ window.Bay = (() => {
       if (!LolaApp.state.inputs.price) resetView();
       $("quick-apply").click();
     };
-    $("bay-review").onclick = () => {
-      if (!LolaApp.applySettings()) return;
-      resetView();
-      if (!LolaApp.state.inputs.price) return reveal($("project-price"));
-      reveal($("preview").querySelector(".review summary") || $("quick-apply"));
-    };
-    $("bay-settings").onclick = () => {
-      if (!LolaApp.applySettings()) return;
-      LolaApp.showPage("project", false);
-      $("bay-more").open = true;
-      reveal($("bay-more").querySelector("summary"));
+    $("bay-review").onclick=()=>{if(LolaApp.applySettings())review();};
+    $("bay-settings").onclick=()=>{
+      if(!LolaApp.applySettings())return;
+      LolaApp.showPage("project",false);
+      locate("price");
     };
     for (const [target, original] of [["bay-search","finder-open"],["bay-help","mode-help"],["bay-fiscal","configure-tax"]])
       $(target).onclick = () => $(original).click();
@@ -411,6 +404,7 @@ window.Bay = (() => {
     $("page-project").addEventListener("click",event=>{
       const btn = event.target.closest("button");
       if (!btn) return;
+      if(btn.hasAttribute("data-summary"))return $("bay-summary").click();
       if (btn.id==="bay-test") return trial();
       if (btn.hasAttribute("data-finish")) return finish();
       if (!btn.dataset.target && !btn.dataset.expand) return;
@@ -422,13 +416,8 @@ window.Bay = (() => {
         return;
       }
       if (btn.dataset.expand) return expand(btn);
-      const box = $("settings-"+btn.dataset.target);
-      if (!box) return;
-      resetView();
-      $("bay-more").open = true;
-      for (const other of document.querySelectorAll("#hypotheses > details")) other.open = other === box;
-      reveal(box.querySelector("summary"));
+      if(btn.dataset.target==="personal")locate("salary");
     });
   }
-  return {fields,render,suspend,bind,resetView};
+  return {fields,render,suspend,bind,resetView,locate,review,primary};
 })();
